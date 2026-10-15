@@ -1,0 +1,1164 @@
+{
+ "dialect_head": {
+  "input": {
+   "wav": [
+    1,
+    48000
+   ],
+   "seconds": 3.0,
+   "sample_rate": 16000
+  },
+  "frontend": {
+   "desc": "MelSpectrogram(n_fft=400, hop=160, n_mels=80) → log → CMN",
+   "out_shape": [
+    1,
+    80,
+    301
+   ],
+   "params": 0
+  },
+  "config": {
+   "n_mels": 80,
+   "channels": 256,
+   "embed_dim": 192,
+   "n_classes": 4,
+   "sample_rate": 16000,
+   "dropout": 0.1
+  },
+  "fx_nodes": [
+   {
+    "name": "feats",
+    "op": "placeholder",
+    "inputs": [],
+    "shape": [
+     1,
+     80,
+     301
+    ],
+    "layer": 0,
+    "target": "feats",
+    "desc": "placeholder",
+    "params": 0,
+    "macs": 0,
+    "group": null,
+    "order": 0
+   },
+   {
+    "name": "mask",
+    "op": "placeholder",
+    "inputs": [],
+    "shape": [
+     1,
+     301
+    ],
+    "layer": 0,
+    "target": "mask",
+    "desc": "placeholder",
+    "params": 0,
+    "macs": 0,
+    "group": null,
+    "order": 1
+   },
+   {
+    "name": "blocks_0_conv",
+    "op": "call_module",
+    "inputs": [
+     "feats"
+    ],
+    "shape": [
+     1,
+     256,
+     301
+    ],
+    "layer": 1,
+    "target": "blocks.0.conv",
+    "desc": "Conv1d(80→256, k=5, d=1)",
+    "params": 102656,
+    "macs": 30822400,
+    "group": "blocks.0",
+    "order": 0
+   },
+   {
+    "name": "blocks_0_bn",
+    "op": "call_module",
+    "inputs": [
+     "blocks_0_conv"
+    ],
+    "shape": [
+     1,
+     256,
+     301
+    ],
+    "layer": 2,
+    "target": "blocks.0.bn",
+    "desc": "BatchNorm1d(256)",
+    "params": 512,
+    "macs": 0,
+    "group": "blocks.0",
+    "order": 0
+   },
+   {
+    "name": "blocks_0_act",
+    "op": "call_module",
+    "inputs": [
+     "blocks_0_bn"
+    ],
+    "shape": [
+     1,
+     256,
+     301
+    ],
+    "layer": 3,
+    "target": "blocks.0.act",
+    "desc": "ReLU",
+    "params": 0,
+    "macs": 0,
+    "group": "blocks.0",
+    "order": 0
+   },
+   {
+    "name": "blocks_0_drop",
+    "op": "call_module",
+    "inputs": [
+     "blocks_0_act"
+    ],
+    "shape": [
+     1,
+     256,
+     301
+    ],
+    "layer": 4,
+    "target": "blocks.0.drop",
+    "desc": "Dropout(p=0.1)",
+    "params": 0,
+    "macs": 0,
+    "group": "blocks.0",
+    "order": 0
+   },
+   {
+    "name": "blocks_1_conv",
+    "op": "call_module",
+    "inputs": [
+     "blocks_0_drop"
+    ],
+    "shape": [
+     1,
+     256,
+     301
+    ],
+    "layer": 5,
+    "target": "blocks.1.conv",
+    "desc": "Conv1d(256→256, k=3, d=2)",
+    "params": 196864,
+    "macs": 59179008,
+    "group": "blocks.1",
+    "order": 0
+   },
+   {
+    "name": "blocks_1_bn",
+    "op": "call_module",
+    "inputs": [
+     "blocks_1_conv"
+    ],
+    "shape": [
+     1,
+     256,
+     301
+    ],
+    "layer": 6,
+    "target": "blocks.1.bn",
+    "desc": "BatchNorm1d(256)",
+    "params": 512,
+    "macs": 0,
+    "group": "blocks.1",
+    "order": 0
+   },
+   {
+    "name": "blocks_1_act",
+    "op": "call_module",
+    "inputs": [
+     "blocks_1_bn"
+    ],
+    "shape": [
+     1,
+     256,
+     301
+    ],
+    "layer": 7,
+    "target": "blocks.1.act",
+    "desc": "ReLU",
+    "params": 0,
+    "macs": 0,
+    "group": "blocks.1",
+    "order": 0
+   },
+   {
+    "name": "blocks_1_drop",
+    "op": "call_module",
+    "inputs": [
+     "blocks_1_act"
+    ],
+    "shape": [
+     1,
+     256,
+     301
+    ],
+    "layer": 8,
+    "target": "blocks.1.drop",
+    "desc": "Dropout(p=0.1)",
+    "params": 0,
+    "macs": 0,
+    "group": "blocks.1",
+    "order": 0
+   },
+   {
+    "name": "blocks_2_conv",
+    "op": "call_module",
+    "inputs": [
+     "blocks_1_drop"
+    ],
+    "shape": [
+     1,
+     256,
+     301
+    ],
+    "layer": 9,
+    "target": "blocks.2.conv",
+    "desc": "Conv1d(256→256, k=3, d=3)",
+    "params": 196864,
+    "macs": 59179008,
+    "group": "blocks.2",
+    "order": 0
+   },
+   {
+    "name": "blocks_2_bn",
+    "op": "call_module",
+    "inputs": [
+     "blocks_2_conv"
+    ],
+    "shape": [
+     1,
+     256,
+     301
+    ],
+    "layer": 10,
+    "target": "blocks.2.bn",
+    "desc": "BatchNorm1d(256)",
+    "params": 512,
+    "macs": 0,
+    "group": "blocks.2",
+    "order": 0
+   },
+   {
+    "name": "blocks_2_act",
+    "op": "call_module",
+    "inputs": [
+     "blocks_2_bn"
+    ],
+    "shape": [
+     1,
+     256,
+     301
+    ],
+    "layer": 11,
+    "target": "blocks.2.act",
+    "desc": "ReLU",
+    "params": 0,
+    "macs": 0,
+    "group": "blocks.2",
+    "order": 0
+   },
+   {
+    "name": "blocks_2_drop",
+    "op": "call_module",
+    "inputs": [
+     "blocks_2_act"
+    ],
+    "shape": [
+     1,
+     256,
+     301
+    ],
+    "layer": 12,
+    "target": "blocks.2.drop",
+    "desc": "Dropout(p=0.1)",
+    "params": 0,
+    "macs": 0,
+    "group": "blocks.2",
+    "order": 0
+   },
+   {
+    "name": "blocks_3_conv",
+    "op": "call_module",
+    "inputs": [
+     "blocks_2_drop"
+    ],
+    "shape": [
+     1,
+     256,
+     301
+    ],
+    "layer": 13,
+    "target": "blocks.3.conv",
+    "desc": "Conv1d(256→256, k=1, d=1)",
+    "params": 65792,
+    "macs": 19726336,
+    "group": "blocks.3",
+    "order": 0
+   },
+   {
+    "name": "blocks_3_bn",
+    "op": "call_module",
+    "inputs": [
+     "blocks_3_conv"
+    ],
+    "shape": [
+     1,
+     256,
+     301
+    ],
+    "layer": 14,
+    "target": "blocks.3.bn",
+    "desc": "BatchNorm1d(256)",
+    "params": 512,
+    "macs": 0,
+    "group": "blocks.3",
+    "order": 0
+   },
+   {
+    "name": "blocks_3_act",
+    "op": "call_module",
+    "inputs": [
+     "blocks_3_bn"
+    ],
+    "shape": [
+     1,
+     256,
+     301
+    ],
+    "layer": 15,
+    "target": "blocks.3.act",
+    "desc": "ReLU",
+    "params": 0,
+    "macs": 0,
+    "group": "blocks.3",
+    "order": 0
+   },
+   {
+    "name": "blocks_3_drop",
+    "op": "call_module",
+    "inputs": [
+     "blocks_3_act"
+    ],
+    "shape": [
+     1,
+     256,
+     301
+    ],
+    "layer": 16,
+    "target": "blocks.3.drop",
+    "desc": "Dropout(p=0.1)",
+    "params": 0,
+    "macs": 0,
+    "group": "blocks.3",
+    "order": 0
+   },
+   {
+    "name": "pool_attn_0",
+    "op": "call_module",
+    "inputs": [
+     "blocks_3_drop"
+    ],
+    "shape": [
+     1,
+     128,
+     301
+    ],
+    "layer": 17,
+    "target": "pool.attn.0",
+    "desc": "Conv1d(256→128, k=1, d=1)",
+    "params": 32896,
+    "macs": 9863168,
+    "group": "pool",
+    "order": 0
+   },
+   {
+    "name": "pool_attn_1",
+    "op": "call_module",
+    "inputs": [
+     "pool_attn_0"
+    ],
+    "shape": [
+     1,
+     128,
+     301
+    ],
+    "layer": 18,
+    "target": "pool.attn.1",
+    "desc": "Tanh",
+    "params": 0,
+    "macs": 0,
+    "group": "pool",
+    "order": 0
+   },
+   {
+    "name": "pool_attn_2",
+    "op": "call_module",
+    "inputs": [
+     "pool_attn_1"
+    ],
+    "shape": [
+     1,
+     256,
+     301
+    ],
+    "layer": 19,
+    "target": "pool.attn.2",
+    "desc": "Conv1d(128→256, k=1, d=1)",
+    "params": 33024,
+    "macs": 9863168,
+    "group": "pool",
+    "order": 0
+   },
+   {
+    "name": "getitem",
+    "op": "call_function",
+    "inputs": [
+     "mask"
+    ],
+    "shape": [
+     1,
+     1,
+     301
+    ],
+    "layer": 1,
+    "target": "getitem",
+    "desc": "getitem",
+    "params": 0,
+    "macs": 0,
+    "group": "pool",
+    "order": 1
+   },
+   {
+    "name": "invert",
+    "op": "call_function",
+    "inputs": [
+     "getitem"
+    ],
+    "shape": [
+     1,
+     1,
+     301
+    ],
+    "layer": 2,
+    "target": "invert",
+    "desc": "invert",
+    "params": 0,
+    "macs": 0,
+    "group": "pool",
+    "order": 1
+   },
+   {
+    "name": "masked_fill",
+    "op": "call_method",
+    "inputs": [
+     "pool_attn_2",
+     "invert"
+    ],
+    "shape": [
+     1,
+     256,
+     301
+    ],
+    "layer": 20,
+    "target": "masked_fill",
+    "desc": "masked_fill",
+    "params": 0,
+    "macs": 0,
+    "group": "pool",
+    "order": 0
+   },
+   {
+    "name": "softmax",
+    "op": "call_function",
+    "inputs": [
+     "masked_fill"
+    ],
+    "shape": [
+     1,
+     256,
+     301
+    ],
+    "layer": 21,
+    "target": "softmax",
+    "desc": "softmax",
+    "params": 0,
+    "macs": 0,
+    "group": "pool",
+    "order": 0
+   },
+   {
+    "name": "mul",
+    "op": "call_function",
+    "inputs": [
+     "softmax",
+     "blocks_3_drop"
+    ],
+    "shape": [
+     1,
+     256,
+     301
+    ],
+    "layer": 22,
+    "target": "mul",
+    "desc": "mul",
+    "params": 0,
+    "macs": 0,
+    "group": "pool",
+    "order": 0
+   },
+   {
+    "name": "sum_1",
+    "op": "call_function",
+    "inputs": [
+     "mul"
+    ],
+    "shape": [
+     1,
+     256
+    ],
+    "layer": 23,
+    "target": "sum",
+    "desc": "sum",
+    "params": 0,
+    "macs": 0,
+    "group": "pool",
+    "order": 0
+   },
+   {
+    "name": "mul_1",
+    "op": "call_function",
+    "inputs": [
+     "softmax",
+     "blocks_3_drop"
+    ],
+    "shape": [
+     1,
+     256,
+     301
+    ],
+    "layer": 22,
+    "target": "mul",
+    "desc": "mul",
+    "params": 0,
+    "macs": 0,
+    "group": "pool",
+    "order": 1
+   },
+   {
+    "name": "mul_2",
+    "op": "call_function",
+    "inputs": [
+     "mul_1",
+     "blocks_3_drop"
+    ],
+    "shape": [
+     1,
+     256,
+     301
+    ],
+    "layer": 23,
+    "target": "mul",
+    "desc": "mul",
+    "params": 0,
+    "macs": 0,
+    "group": "pool",
+    "order": 1
+   },
+   {
+    "name": "sum_2",
+    "op": "call_function",
+    "inputs": [
+     "mul_2"
+    ],
+    "shape": [
+     1,
+     256
+    ],
+    "layer": 24,
+    "target": "sum",
+    "desc": "sum",
+    "params": 0,
+    "macs": 0,
+    "group": "pool",
+    "order": 0
+   },
+   {
+    "name": "mul_3",
+    "op": "call_function",
+    "inputs": [
+     "sum_1"
+    ],
+    "shape": [
+     1,
+     256
+    ],
+    "layer": 24,
+    "target": "mul",
+    "desc": "mul",
+    "params": 0,
+    "macs": 0,
+    "group": "pool",
+    "order": 1
+   },
+   {
+    "name": "sub",
+    "op": "call_function",
+    "inputs": [
+     "sum_2",
+     "mul_3"
+    ],
+    "shape": [
+     1,
+     256
+    ],
+    "layer": 25,
+    "target": "sub",
+    "desc": "sub",
+    "params": 0,
+    "macs": 0,
+    "group": "pool",
+    "order": 0
+   },
+   {
+    "name": "clamp",
+    "op": "call_method",
+    "inputs": [
+     "sub"
+    ],
+    "shape": [
+     1,
+     256
+    ],
+    "layer": 26,
+    "target": "clamp",
+    "desc": "clamp",
+    "params": 0,
+    "macs": 0,
+    "group": "pool",
+    "order": 0
+   },
+   {
+    "name": "sqrt",
+    "op": "call_function",
+    "inputs": [
+     "clamp"
+    ],
+    "shape": [
+     1,
+     256
+    ],
+    "layer": 27,
+    "target": "sqrt",
+    "desc": "sqrt",
+    "params": 0,
+    "macs": 0,
+    "group": "pool",
+    "order": 0
+   },
+   {
+    "name": "cat",
+    "op": "call_function",
+    "inputs": [
+     "sum_1",
+     "sqrt"
+    ],
+    "shape": [
+     1,
+     512
+    ],
+    "layer": 28,
+    "target": "cat",
+    "desc": "cat",
+    "params": 0,
+    "macs": 0,
+    "group": "pool",
+    "order": 0
+   },
+   {
+    "name": "embed_0",
+    "op": "call_module",
+    "inputs": [
+     "cat"
+    ],
+    "shape": [
+     1,
+     192
+    ],
+    "layer": 29,
+    "target": "embed.0",
+    "desc": "Linear(512→192)",
+    "params": 98496,
+    "macs": 98304,
+    "group": "embed",
+    "order": 0
+   },
+   {
+    "name": "embed_1",
+    "op": "call_module",
+    "inputs": [
+     "embed_0"
+    ],
+    "shape": [
+     1,
+     192
+    ],
+    "layer": 30,
+    "target": "embed.1",
+    "desc": "BatchNorm1d(192)",
+    "params": 384,
+    "macs": 0,
+    "group": "embed",
+    "order": 0
+   },
+   {
+    "name": "classifier",
+    "op": "call_module",
+    "inputs": [
+     "embed_1"
+    ],
+    "shape": [
+     1,
+     4
+    ],
+    "layer": 31,
+    "target": "classifier",
+    "desc": "Linear(192→4)",
+    "params": 772,
+    "macs": 768,
+    "group": "classifier",
+    "order": 0
+   },
+   {
+    "name": "output",
+    "op": "output",
+    "inputs": [
+     "classifier",
+     "embed_1"
+    ],
+    "shape": null,
+    "layer": 32,
+    "target": "output",
+    "desc": "output",
+    "params": 0,
+    "macs": 0,
+    "group": null,
+    "order": 0
+   }
+  ],
+  "groups": {
+   "blocks.0": {
+    "params": 103168,
+    "macs": 30822400
+   },
+   "blocks.1": {
+    "params": 197376,
+    "macs": 59179008
+   },
+   "blocks.2": {
+    "params": 197376,
+    "macs": 59179008
+   },
+   "blocks.3": {
+    "params": 66304,
+    "macs": 19726336
+   },
+   "pool": {
+    "params": 65920,
+    "macs": 19726336
+   },
+   "embed": {
+    "params": 98880,
+    "macs": 98304
+   },
+   "classifier": {
+    "params": 772,
+    "macs": 768
+   }
+  },
+  "total_params": 729796,
+  "total_macs": 188732160,
+  "size_fp32_mb": 2.942,
+  "size_dynamic_int8_mb": 2.646,
+  "linear_layers": 2,
+  "conv_layers": 6,
+  "linear_params": 99268,
+  "conv_params": 628096,
+  "torch_version": "2.14.1+cu130"
+ },
+ "system": {
+  "lanes": [
+   "Audio",
+   "Recognition",
+   "Dialect",
+   "Text guard",
+   "Translation",
+   "Output"
+  ],
+  "nodes": [
+   {
+    "id": "wav",
+    "lane": 0,
+    "col": 0,
+    "label": "Waveform",
+    "kind": "dsp",
+    "facts": [
+     [
+      "float32 (T,), 16 kHz mono, any input SR resampled",
+      "code"
+     ]
+    ],
+    "module": "telugu_asr.audio.io"
+   },
+   {
+    "id": "vad",
+    "lane": 0,
+    "col": 1,
+    "label": "VAD + split",
+    "kind": "dsp",
+    "facts": [
+     [
+      "energy (−40 dB rel. peak) or Silero",
+      "code"
+     ],
+     [
+      "segments ≤ 20 s, ≥ 0.3 s",
+      "code"
+     ]
+    ],
+    "module": "telugu_asr.audio.vad"
+   },
+   {
+    "id": "enc",
+    "lane": 1,
+    "col": 2,
+    "label": "IndicConformer encoder",
+    "kind": "neural",
+    "facts": [
+     [
+      "Conformer, hybrid CTC + RNNT, 22 languages",
+      "card"
+     ],
+     [
+      "600M parameters (multilingual)",
+      "card"
+     ],
+     [
+      "layers, d_model, heads, subsampling: not stated on card",
+      "missing"
+     ],
+     [
+      "Telugu-only checkpoint size: not verified",
+      "missing"
+     ],
+     [
+      "no Telugu WER on card; Hindi 13.2 on Vaani [asr-architecture-audit]",
+      "doc"
+     ]
+    ],
+    "module": "telugu_asr.asr.indicconformer"
+   },
+   {
+    "id": "ctc",
+    "lane": 1,
+    "col": 3,
+    "label": "CTC head",
+    "kind": "neural",
+    "facts": [
+     [
+      "selected by asr.decoder: ctc",
+      "code"
+     ],
+     [
+      "vocabulary size: not stated",
+      "missing"
+     ]
+    ],
+    "module": "telugu_asr.asr.indicconformer"
+   },
+   {
+    "id": "rnnt",
+    "lane": 1,
+    "col": 4,
+    "label": "RNNT head",
+    "kind": "neural",
+    "facts": [
+     [
+      "selected by asr.decoder: rnnt",
+      "code"
+     ],
+     [
+      "prediction/joint sizes: not stated",
+      "missing"
+     ]
+    ],
+    "module": "telugu_asr.asr.indicconformer"
+   },
+   {
+    "id": "mel",
+    "lane": 2,
+    "col": 1,
+    "label": "Log-mel frontend",
+    "kind": "dsp",
+    "facts": [
+     [
+      "80 mels, 25 ms / 10 ms, per-utterance mean norm",
+      "traced"
+     ]
+    ],
+    "module": "telugu_asr.dialect.model"
+   },
+   {
+    "id": "did",
+    "lane": 2,
+    "col": 2,
+    "label": "DialectHead",
+    "kind": "neural",
+    "facts": [
+     [
+      "see layer graph below (traced)",
+      "traced"
+     ],
+     [
+      "untrained: no checkpoint yet",
+      "code"
+     ]
+    ],
+    "module": "telugu_asr.dialect.model",
+    "traced": true
+   },
+   {
+    "id": "norm",
+    "lane": 3,
+    "col": 5,
+    "label": "Normalize",
+    "kind": "text",
+    "facts": [
+     [
+      "NFC, Telugu digits → ASCII, danda → '.', ZWJ kept",
+      "code"
+     ]
+    ],
+    "module": "telugu_asr.text.normalize"
+   },
+   {
+    "id": "protect",
+    "lane": 3,
+    "col": 6,
+    "label": "Protect + glossary",
+    "kind": "text",
+    "facts": [
+     [
+      "{var}, %s, tags, URLs → XPH<n>X",
+      "code"
+     ],
+     [
+      "glossary terms → sentinel + suffix",
+      "code"
+     ]
+    ],
+    "module": "telugu_asr.text.placeholders"
+   },
+   {
+    "id": "chunk",
+    "lane": 3,
+    "col": 7,
+    "label": "Chunk",
+    "kind": "text",
+    "facts": [
+     [
+      "≤ 256 source tokens per chunk",
+      "code"
+     ]
+    ],
+    "module": "telugu_asr.text.chunking"
+   },
+   {
+    "id": "ip",
+    "lane": 4,
+    "col": 7,
+    "label": "IndicProcessor",
+    "kind": "text",
+    "facts": [
+     [
+      "tel_Telu → eng_Latn / hin_Deva tags + script normalisation",
+      "code"
+     ]
+    ],
+    "module": "telugu_asr.mt.indictrans2"
+   },
+   {
+    "id": "it2",
+    "lane": 4,
+    "col": 8,
+    "label": "IndicTrans2-Dist",
+    "kind": "neural",
+    "facts": [
+     [
+      "Transformer encoder–decoder (no architectural novelty) [translation-model-audit]",
+      "doc"
+     ],
+     [
+      "te→en: indic-en-dist-200M, ~211M params [translation-model-audit]",
+      "doc"
+     ],
+     [
+      "te→hi: indic-indic-dist-320M, ~350M params [translation-model-audit]",
+      "doc"
+     ],
+     [
+      "Dist layer dims: not retrieved (config fetch failed)",
+      "missing"
+     ],
+     [
+      "teacher 1.1B: 18 + 18 layers, d = 1024, FFN 8192 [translation-model-audit]",
+      "doc"
+     ],
+     [
+      "community INT8 ONNX 257 MB, RAM < 300 MB [translation-model-audit]",
+      "doc"
+     ]
+    ],
+    "module": "telugu_asr.mt.indictrans2"
+   },
+   {
+    "id": "beam",
+    "lane": 4,
+    "col": 9,
+    "label": "Beam search",
+    "kind": "text",
+    "facts": [
+     [
+      "num_beams 5, max_new_tokens 256, optional dynamic INT8",
+      "code"
+     ]
+    ],
+    "module": "telugu_asr.mt.indictrans2"
+   },
+   {
+    "id": "restore",
+    "lane": 5,
+    "col": 9,
+    "label": "Restore",
+    "kind": "text",
+    "facts": [
+     [
+      "missing sentinels appended + warned, never dropped",
+      "code"
+     ]
+    ],
+    "module": "telugu_asr.text.placeholders"
+   },
+   {
+    "id": "out",
+    "lane": 5,
+    "col": 10,
+    "label": "PipelineResult",
+    "kind": "io",
+    "facts": [
+     [
+      "telugu, translation, dialect, warnings, timings_ms",
+      "code"
+     ]
+    ],
+    "module": "telugu_asr.types"
+   }
+  ],
+  "edges": [
+   [
+    "wav",
+    "vad",
+    "float32 (T,)"
+   ],
+   [
+    "vad",
+    "enc",
+    "(1, ≤320k)"
+   ],
+   [
+    "enc",
+    "ctc",
+    "frames"
+   ],
+   [
+    "enc",
+    "rnnt",
+    "frames"
+   ],
+   [
+    "ctc",
+    "norm",
+    "str / chunk"
+   ],
+   [
+    "rnnt",
+    "norm",
+    "str / chunk"
+   ],
+   [
+    "wav",
+    "mel",
+    "(1, T)"
+   ],
+   [
+    "mel",
+    "did",
+    "(1, 80, F)"
+   ],
+   [
+    "did",
+    "out",
+    "(label, conf)"
+   ],
+   [
+    "norm",
+    "protect",
+    "str"
+   ],
+   [
+    "protect",
+    "chunk",
+    "str + table"
+   ],
+   [
+    "chunk",
+    "ip",
+    "list[str]"
+   ],
+   [
+    "ip",
+    "it2",
+    "(B, ≤256)"
+   ],
+   [
+    "it2",
+    "beam",
+    "logits"
+   ],
+   [
+    "beam",
+    "restore",
+    "list[str]"
+   ],
+   [
+    "restore",
+    "out",
+    "str"
+   ]
+  ]
+ },
+ "meta": {
+  "commit": "3a83b2e",
+  "generated": "2026-10-15 19:03 UTC"
+ }
+}
