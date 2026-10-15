@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# Data and models: never commit audio, checkpoints or corpora
+data/
+models/
+checkpoints/
+*.nemo
+*.onnx
+*.pt
+*.bin
+*.safetensors
+*.wav
+*.flac
+*.mp3
+
+# Experiment outputs
+runs/
+outputs/
+wandb/
+mlruns/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+.env

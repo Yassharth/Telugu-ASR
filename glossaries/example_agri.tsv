@@ -1,0 +1,8 @@
+# source_te	target_en	target_hi	kind
+# Example domain glossary. Lines starting with # are comments. Columns are tab-separated.
+# kind: term (translate to target) | keep (copy source verbatim) | entity (named entity, transliterate upstream)
+వరి	paddy	धान	term
+పత్తి	cotton	कपास	term
+ఎరువు	fertilizer	उर्वरक	term
+రైతు బంధు	Rythu Bandhu	रायथु बंधु	entity
+పంట బీమా	crop insurance	फसल बीमा	term

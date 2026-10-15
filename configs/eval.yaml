@@ -1,0 +1,24 @@
+# Evaluation harness config (WP1-WP4).
+manifest: data/manifests/respin_te_test.jsonl
+hypotheses: runs/baseline_ctc_fp32/hyps.jsonl   # {"id": ..., "hyp": ...} per line
+output_dir: runs/baseline_ctc_fp32/report
+
+group_by: dialect          # dialect | dialect3 | gender | domain
+bootstrap:
+  n_resamples: 1000
+  cluster: speaker         # speaker-level cluster bootstrap; utterances within a speaker are correlated
+  seed: 13
+  ci: 0.95
+
+metrics: [wer, cer, wer_nospace, pswer]
+
+pswer:
+  lexicon_path: null       # word -> phone-string TSV (RESPIN dialect-aware lexicon); null -> grapheme folding only
+  fold_anusvara: true
+  fold_arasunna: true
+  fold_archaic_ra: true
+  soft_substitution: false # true -> substitution cost = normalized phonetic edit distance.
+                           # Off by default: it would also discount genuine char-level slips.
+
+# Optional: paired comparison against a second system (e.g. INT8 or RNNT)
+compare_to: null           # runs/baseline_ctc_int8/hyps.jsonl

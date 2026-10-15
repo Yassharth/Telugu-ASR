@@ -1,0 +1,42 @@
+# Inference pipeline config. Every field maps to telugu_asr.config.PipelineConfig.
+audio:
+  sample_rate: 16000          # IndicConformer and the dialect head both expect 16 kHz mono
+  max_segment_s: 20.0         # VAD segments longer than this are split before ASR
+  min_segment_s: 0.3
+  vad: energy                 # energy | silero | none
+  energy_threshold_db: -40.0
+
+asr:
+  backend: hf_multilingual    # hf_multilingual | nemo_telugu
+  model_id: ai4bharat/indic-conformer-600m-multilingual
+  nemo_path: null             # path to indicconformer_stt_te_hybrid_ctc_rnnt_large .nemo file
+  language: te
+  decoder: ctc                # ctc | rnnt  (research variable: WP2)
+  device: cpu
+
+dialect:
+  enabled: true
+  checkpoint: null            # trained DialectHead weights; null -> dialect step skipped with a warning
+  labels: [D1, D2, D3, D4]  # RESPIN codes: D1 Central/Coastal, D2 Southern (Rayalaseema), D3 Telangana, D4 Uttarandhra
+  min_confidence: 0.0
+
+text:
+  normalize: true
+  strip_zero_width: false     # keep ZWJ/ZWNJ for MT input; scoring strips them separately
+  glossary_path: null         # e.g. glossaries/example_agri.tsv
+
+mt:
+  target: en                  # en | hi
+  model_ids:
+    en: ai4bharat/indictrans2-indic-en-dist-200M
+    hi: ai4bharat/indictrans2-indic-indic-dist-320M
+  src_lang: tel_Telu
+  tgt_langs:
+    en: eng_Latn
+    hi: hin_Deva
+  num_beams: 5
+  max_input_tokens: 256       # IndicTrans2 max source length; longer sentences are re-chunked
+  max_new_tokens: 256
+  batch_size: 8
+  device: cpu
+  quantize_int8: false        # torch dynamic INT8 on nn.Linear (CPU)

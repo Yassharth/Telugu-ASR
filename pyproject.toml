@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "telugu-asr"
+version = "0.1.0"
+description = "Edge-deployable, dialect-aware Telugu speech -> English/Hindi text translation (cascade: IndicConformer + IndicTrans2)."
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "Ken (Yassharth)" }]
+# Core deps are deliberately light so the text/eval stack runs on any laptop and in CI.
+dependencies = [
+    "numpy>=1.26",
+    "pyyaml>=6.0",
+    "sacrebleu>=2.4",
+]
+
+[project.optional-dependencies]
+# Neural inference (ASR + MT). Install on the machine that runs models.
+models = [
+    "torch>=2.3",
+    "torchaudio>=2.3",
+    "soundfile>=0.12",
+    "transformers>=4.44",
+    "sentencepiece>=0.2",
+    "IndicTransToolkit>=1.0",
+]
+# Telugu-only IndicConformer checkpoint and fine-tuning use AI4Bharat's NeMo fork.
+nemo = ["nemo_toolkit[asr]"]
+# Optional VAD + export runtimes.
+edge = [
+    "onnx>=1.16",
+    "onnxruntime>=1.18",
+    "silero-vad>=5.1",
+]
+dev = ["pytest>=8", "ruff>=0.5"]
+
+[project.scripts]
+telugu-asr = "telugu_asr.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning:torch.*", "ignore:torch.ao.quantization is deprecated:DeprecationWarning"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]  # Telugu/ambiguous-unicode chars are intentional

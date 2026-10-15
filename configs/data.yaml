@@ -1,0 +1,24 @@
+# Data preparation config.
+respin:
+  # Kaldi-style data dir per split (wav.scp, text, utt2spk). VERIFY against your RESPIN release:
+  # the exact layout of the copy you hold has not been confirmed.
+  root: data/raw/respin_te
+  splits: [train, dev, test]
+  # How a dialect label is derived from an utterance/speaker id. RESPIN encodes dialect as D1..D4.
+  dialect_regex: "(D[1-4])"
+  out_dir: data/manifests
+
+# Native RESPIN 4-way labels -> 3-way regional labels used in the supervisor's brief.
+# D1 + D4 -> coastal_andhra is a JUDGEMENT CALL (Uttarandhra is linguistically distinct); confirm before use.
+dialect3_map:
+  D1: coastal_andhra
+  D2: rayalaseema
+  D3: telangana
+  D4: coastal_andhra
+
+augmentation:
+  noise_dir: data/noise        # MUSAN-style noise wavs
+  rir_dir: data/rir            # room impulse responses
+  snr_db: [0, 5, 10, 15, 20]
+  p_noise: 0.6
+  p_rir: 0.3
