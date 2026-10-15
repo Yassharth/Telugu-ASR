@@ -9,13 +9,13 @@ Each entry: decision, alternatives, evidence, and what would reverse it.
 - **Reverse if:** code-switched field data dominates the target use case and an edge-sized E2E model with a permissive licence appears.
 
 ## ADR-002 IndicConformer as ASR family
-- **Decision:** 600M multilingual for zero-shot pilots; ~120M Telugu-only NeMo model for fine-tuning and INT8.
+- **Decision:** 600M multilingual for zero-shot pilots; Telugu-only NeMo model (size not verified) for fine-tuning and INT8.
 - **Alternatives:** Whisper fine-tunes (vasista22), SraVaani-1.0, Indic-Transcribe-core (gated, 1.2B), from-scratch E-Branchformer.
 - **Evidence:** RESPIN in-domain parity between scratch and fine-tuned (21.17–21.92); Whisper-small worst among tuned models (27.82) [scratch-vs-finetune].
 - **Reverse if:** the same-scorer baseline (roadmap phase 2) shows SraVaani or a scratch model within the pre-registered tolerance at smaller size.
 
 ## ADR-003 Decoupled dialect-ID head
-- **Decision:** separate ~0.6M-param TDNN + attentive-stats head on log-mel.
+- **Decision:** separate TDNN + attentive-stats head on log-mel (729,796 params, traced in docs/GRAPHS.md).
 - **Alternatives:** dialect token prefix in ASR target; Kumar et al. fusion; Prabhu et al. accent codebooks; adversarial accent-invariance.
 - **Evidence:** prefix methods hurt ASR on wrong guesses; adversarial training underperformed codebooks on seen (14.0 vs 13.6) and unseen (23.4 vs 22.9) accents (earlier project chat).
 - **Reverse if:** encoder-embedding DID beats the log-mel head by a margin worth its cost, or conditioning ASR on dialect measurably reduces disparity.

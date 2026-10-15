@@ -3,7 +3,7 @@
 * ``HFIndicConformer``  - ``ai4bharat/indic-conformer-600m-multilingual`` via transformers
   ``trust_remote_code`` (MIT, HF-gated: accept the terms and ``huggingface-cli login`` first).
   Call signature per the model card: ``model(wav[1, T], "te", "ctc" | "rnnt")``.
-* ``NeMoIndicConformer`` - Telugu-only ``indicconformer_stt_te_hybrid_ctc_rnnt_large`` (~120M)
+* ``NeMoIndicConformer`` - Telugu-only ``indicconformer_stt_te_hybrid_ctc_rnnt_large`` (size not verified)
   ``.nemo`` checkpoint, loaded with AI4Bharat's NeMo fork. This is the backend used for
   fine-tuning and for torch dynamic INT8 experiments, because its modules are plain PyTorch.
 

@@ -22,7 +22,7 @@ flowchart LR
     A[Audio file / mic<br/>any SR, any channels] --> B[audio.io<br/>16 kHz mono, validate]
     B --> C[audio.vad<br/>energy or Silero<br/>split > 20 s]
     C --> D[asr.IndicConformer<br/>CTC or RNNT head]
-    B --> E[dialect.DialectHead<br/>log-mel → TDNN → ASP<br/>~0.6M params]
+    B --> E[dialect.DialectHead<br/>log-mel → TDNN → ASP<br/>0.73M params]
     D --> F[text.normalize_for_mt<br/>NFC, digits, ZW policy]
     F --> G[text.placeholders.protect<br/>vars, tags, URLs]
     G --> H[text.glossary.apply<br/>domain terms → sentinels]
@@ -61,7 +61,7 @@ output for the dialect audit, (c) each stage can be quantized and swapped indepe
 
 ### 3.2 ASR: IndicConformer (FastConformer encoder, hybrid CTC + RNNT)
 - 600M multilingual (`ai4bharat/indic-conformer-600m-multilingual`, MIT, gated) for zero-shot
-  baselines; ~120M Telugu-only NeMo checkpoint for fine-tuning and INT8 work.
+  baselines; Telugu-only NeMo checkpoint (parameter count not verified) for fine-tuning and INT8 work.
 - Conformer-family encoders with CTC/TDT heads dominate the efficiency end of the Open ASR
   Leaderboard; Parakeet TDT 0.6B is 0.42 WER points behind the best speech-LLM at 8.1× RTFx
   (English only) [asr-architecture-audit].
@@ -74,7 +74,7 @@ Kumar et al. (Interspeech 2025) show text-prefix DID degrades ASR when the diale
 their fused model reached 82.23% Telugu DID with WER 23.56 → 22.61 (figures from an earlier project
 chat; the paper is not in the project knowledge base, so re-verify). The abstract-level figure in the
 KB is 81.63% average DID over 8 languages / 33 dialects [scratch-vs-finetune].
-This repo starts with the cheapest safe design: a separate ~0.6M-param x-vector-style head on
+This repo starts with the cheapest safe design: a separate 0.73M-param (729,796) x-vector-style head on
 log-mel features. It can later feed adapters/codebooks into the encoder (Prabhu et al. codebooks:
 up to 37% relative WER gain on seen accents, ~16% extra inference time) once the baseline audit
 justifies the cost.
@@ -145,7 +145,8 @@ src/telugu_asr/
   quant/            dynamic INT8, sensitivity scan, stratified calibration
   pipeline.py       orchestration with injected components
   cli.py            translate | prepare-respin | audit | decode | eval
-tests/              44 model-free tests (fakes for ASR/MT)
+tests/              48 model-free tests (fakes for ASR/MT) + architecture guards
+tools/              build_graphs.py (code + model graphs), graph_viewer.html
 ```
 
 ## 7. Known gaps (do not smooth over)

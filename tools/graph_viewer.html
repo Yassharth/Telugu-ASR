@@ -1,0 +1,573 @@
+<title>Telugu-ASR Graphs</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: schematic sheet. Header strip, tab bar, then a scrollable drawing beside an inspector panel. */
+:root {
+  --bg: #eef1f4; --surface: #ffffff; --ink: #15202b; --muted: #5a6775; --faint: #8b97a3;
+  --line: #ccd4dc; --grid: #e2e7ec; --accent: #0b6f6a; --accent-ink: #ffffff; --warn: #a15c00;
+  --pk-core: #4a5868; --pk-audio: #0e7490; --pk-asr: #1d4ed8; --pk-dialect: #7c3aed; --pk-text: #a16207;
+  --pk-mt: #be185d; --pk-data: #15803d; --pk-eval: #c2410c; --pk-quant: #7a5a33; --pk-tests: #6b7280;
+  --pv-code: #4a5868; --pv-traced: #0b6f6a; --pv-card: #1d4ed8; --pv-doc: #7c3aed; --pv-missing: #b42318;
+  --f-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e1317; --surface: #151c22; --ink: #e2e8ed; --muted: #9aa7b3; --faint: #6c7985;
+  --line: #2b3640; --grid: #1b242b; --accent: #3cc4b9; --accent-ink: #062321; --warn: #f2b45a;
+  --pk-core: #a3b1bf; --pk-audio: #38c6e0; --pk-asr: #7aa7ff; --pk-dialect: #b49bff; --pk-text: #f0bf4c;
+  --pk-mt: #f47ab4; --pk-data: #5fd38a; --pk-eval: #ff9a5c; --pk-quant: #cfa77a; --pk-tests: #a1a8b3;
+  --pv-code: #a3b1bf; --pv-traced: #3cc4b9; --pv-card: #7aa7ff; --pv-doc: #b49bff; --pv-missing: #ff7a6b;
+  color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0e1317; --surface: #151c22; --ink: #e2e8ed; --muted: #9aa7b3; --faint: #6c7985;
+  --line: #2b3640; --grid: #1b242b; --accent: #3cc4b9; --accent-ink: #062321; --warn: #f2b45a;
+  --pk-core: #a3b1bf; --pk-audio: #38c6e0; --pk-asr: #7aa7ff; --pk-dialect: #b49bff; --pk-text: #f0bf4c;
+  --pk-mt: #f47ab4; --pk-data: #5fd38a; --pk-eval: #ff9a5c; --pk-quant: #cfa77a; --pk-tests: #a1a8b3;
+  --pv-code: #a3b1bf; --pv-traced: #3cc4b9; --pv-card: #7aa7ff; --pv-doc: #b49bff; --pv-missing: #ff7a6b;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 14px; line-height: 1.5; }
+.wrap { max-width: 1440px; margin: 0 auto; padding-block: 20px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; margin-bottom: 14px; }
+h1 { font-family: var(--f-display); font-weight: 600; font-size: 26px; letter-spacing: 0.01em; margin: 0; text-wrap: balance; }
+.meta { font-family: var(--f-mono); font-size: 12px; color: var(--muted); }
+.meta b { color: var(--ink); font-weight: 500; }
+h2 { font-family: var(--f-display); font-weight: 600; font-size: 18px; margin: 0; }
+h3 { font-family: var(--f-display); font-weight: 600; font-size: 15px; margin: 0; }
+.lede { color: var(--muted); max-width: 68ch; margin: 4px 0 0; }
+code, .mono { font-family: var(--f-mono); font-size: 12.5px; }
+
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
+.tab { appearance: none; border: 0; background: none; color: var(--muted); font: 600 15px var(--f-display);
+  padding: 8px 14px 9px; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.tab:focus-visible, button:focus-visible, .chip:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 10px 0 12px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font: 500 12px var(--f-mono); color: var(--ink);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; cursor: pointer; }
+.chip .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.chip[aria-pressed="true"] { border-color: var(--ink); }
+.toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.toggle input { accent-color: var(--accent); }
+
+.split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+.sheet { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: auto; min-width: 0;
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px; background-position: -1px -1px; }
+.sheet svg { display: block; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; min-width: 0;
+  }
+#code-panel { columns: 3 280px; column-gap: 28px; }
+#code-panel > * { break-inside: avoid; }
+#code-panel .head { column-span: all; }
+.panel h3 { word-break: break-all; }
+.panel .sub { color: var(--muted); font-size: 13px; margin: 2px 0 10px; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 13px; margin: 8px 0 12px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-variant-numeric: tabular-nums; }
+.sec { margin-top: 12px; }
+.sec-h { font: 600 11px var(--f-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.list li { font-family: var(--f-mono); font-size: 12px; overflow-wrap: anywhere; }
+.list a { color: var(--ink); text-decoration-color: var(--line); }
+.list a:hover { text-decoration-color: var(--accent); }
+.list .k { color: var(--faint); display: inline-block; min-width: 4.2em; }
+.tag { font: 500 10.5px var(--f-mono); padding: 0 6px; border-radius: 4px; border: 1px solid currentColor; white-space: nowrap; }
+.heavy { color: var(--warn); }
+.lazy { color: var(--muted); }
+.empty { color: var(--faint); font-size: 12.5px; }
+
+/* SVG */
+.node rect { stroke-width: 1.2; }
+.node text { fill: var(--ink); }
+.node .lbl { font: 500 12px var(--f-mono); }
+.node .sm { font: 400 10.5px var(--f-mono); fill: var(--muted); }
+.node .hv { fill: var(--warn); }
+.node { cursor: pointer; transition: opacity .15s; }
+.edge { fill: none; stroke: var(--faint); stroke-width: 1.1; opacity: .55; transition: opacity .15s, stroke .15s; }
+.edge.lazy { stroke-dasharray: 4 3; }
+.edge.hot { stroke: var(--accent); opacity: 1; stroke-width: 1.8; }
+svg.focus .node:not(.hot) { opacity: .38; }
+svg.focus .edge:not(.hot) { opacity: .14; }
+.colhead { font: 600 11px var(--f-body); letter-spacing: .08em; text-transform: uppercase; fill: var(--muted); }
+.node.sel rect { stroke-width: 2.4; }
+.arrow { fill: var(--faint); }
+.arrow.hot { fill: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .node, .edge { transition: none; } }
+
+.pkfill-core { fill: color-mix(in srgb, var(--pk-core) 13%, var(--surface)); stroke: var(--pk-core); }
+.pkfill-audio { fill: color-mix(in srgb, var(--pk-audio) 13%, var(--surface)); stroke: var(--pk-audio); }
+.pkfill-asr { fill: color-mix(in srgb, var(--pk-asr) 13%, var(--surface)); stroke: var(--pk-asr); }
+.pkfill-dialect { fill: color-mix(in srgb, var(--pk-dialect) 13%, var(--surface)); stroke: var(--pk-dialect); }
+.pkfill-text { fill: color-mix(in srgb, var(--pk-text) 13%, var(--surface)); stroke: var(--pk-text); }
+.pkfill-mt { fill: color-mix(in srgb, var(--pk-mt) 13%, var(--surface)); stroke: var(--pk-mt); }
+.pkfill-data { fill: color-mix(in srgb, var(--pk-data) 13%, var(--surface)); stroke: var(--pk-data); }
+.pkfill-eval { fill: color-mix(in srgb, var(--pk-eval) 13%, var(--surface)); stroke: var(--pk-eval); }
+.pkfill-quant { fill: color-mix(in srgb, var(--pk-quant) 13%, var(--surface)); stroke: var(--pk-quant); }
+.pkfill-tests { fill: color-mix(in srgb, var(--pk-tests) 13%, var(--surface)); stroke: var(--pk-tests); }
+.pk-core { color: var(--pk-core); } .pk-audio { color: var(--pk-audio); } .pk-asr { color: var(--pk-asr); }
+.pk-dialect { color: var(--pk-dialect); } .pk-text { color: var(--pk-text); } .pk-mt { color: var(--pk-mt); }
+.pk-data { color: var(--pk-data); } .pk-eval { color: var(--pk-eval); } .pk-quant { color: var(--pk-quant); } .pk-tests { color: var(--pk-tests); }
+
+.pv-code { color: var(--pv-code); } .pv-traced { color: var(--pv-traced); } .pv-card { color: var(--pv-card); }
+.pv-doc { color: var(--pv-doc); } .pv-missing { color: var(--pv-missing); }
+.kind-neural { fill: color-mix(in srgb, var(--accent) 14%, var(--surface)); stroke: var(--accent); }
+.kind-dsp { fill: color-mix(in srgb, var(--pk-audio) 10%, var(--surface)); stroke: var(--pk-audio); }
+.kind-text { fill: color-mix(in srgb, var(--pk-text) 10%, var(--surface)); stroke: var(--pk-text); }
+.kind-io { fill: var(--surface); stroke: var(--ink); }
+.lane-band { fill: color-mix(in srgb, var(--ink) 3%, transparent); }
+.lane-lbl { font: 600 11px var(--f-body); letter-spacing: .08em; text-transform: uppercase; fill: var(--muted); }
+.elbl { font: 400 10px var(--f-mono); fill: var(--muted); }
+.elbl-bg { fill: var(--surface); }
+.sys-title { font: 600 13.5px var(--f-display); fill: var(--ink); }
+.sys-kind { font: 500 10px var(--f-mono); fill: var(--muted); letter-spacing: .04em; }
+.pvdot { stroke: var(--surface); stroke-width: 1; }
+.fx-shape { font: 400 10.5px var(--f-mono); fill: var(--muted); }
+.fx-lbl { font: 500 11.5px var(--f-mono); fill: var(--ink); }
+
+.path-tree { list-style: none; margin: 0; padding: 0; font: 12px var(--f-mono); columns: 2 340px; column-gap: 28px; }
+.path-tree li { break-inside: avoid; padding: 1px 0; display: flex; gap: 6px; align-items: baseline; }
+.path-tree button { all: unset; cursor: pointer; overflow-wrap: anywhere; }
+.path-tree button:hover { text-decoration: underline; text-decoration-color: var(--accent); }
+.path-tree .d { color: var(--faint); min-width: 1.6em; text-align: right; font-variant-numeric: tabular-nums; }
+.path-tree .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; transform: translateY(-1px); }
+
+.block { margin-top: 22px; }
+.block-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; margin-bottom: 8px; }
+.figures { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 6px 0 12px; }
+.fig .v { font: 600 20px var(--f-display); font-variant-numeric: tabular-nums; }
+.fig .l { font-size: 12px; color: var(--muted); }
+.note { border-left: 2px solid var(--warn); padding: 6px 12px; background: color-mix(in srgb, var(--warn) 8%, var(--surface)); border-radius: 0 6px 6px 0; max-width: 72ch; font-size: 13.5px; }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+th { text-align: left; font: 600 11px var(--f-body); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); }
+td { white-space: nowrap; padding: 5px 8px; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; vertical-align: middle; }
+td.num { text-align: right; font-family: var(--f-mono); }
+.bar { height: 6px; background: var(--grid); border-radius: 3px; min-width: 60px; }
+.bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.bar.m i { background: var(--pk-dialect); }
+.tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.pv-legend { display: flex; flex-wrap: wrap; gap: 6px 10px; font-size: 12px; color: var(--muted); }
+.facts { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 6px; }
+.facts li { display: grid; grid-template-columns: 62px 1fr; gap: 8px; font-size: 13px; align-items: baseline; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Telugu-ASR Graphs</h1>
+    <div class="meta" id="meta"></div>
+  </header>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="t-code" aria-controls="v-code" aria-selected="true">Code graph</button>
+    <button class="tab" role="tab" id="t-model" aria-controls="v-model" aria-selected="false">Model graph</button>
+  </div>
+
+  <section id="v-code" role="tabpanel" aria-labelledby="t-code">
+    <p class="lede">Every module in <code>src/telugu_asr</code>, placed by dependency depth: entry points on the left, foundations on the right. Arrows point from the importer to the imported module. Dashed arrows are imports made inside a function, which keep torch, NeMo and transformers off the import path of the text and evaluation code.</p>
+    <div class="toolbar">
+      <div class="legend" id="pk-legend" aria-label="Packages"></div>
+      <label class="toggle"><input type="checkbox" id="opt-lazy" checked> Lazy imports</label>
+      <label class="toggle"><input type="checkbox" id="opt-tests"> Tests</label>
+      <label class="toggle"><input type="checkbox" id="opt-path"> Inference path</label>
+    </div>
+    <div class="split">
+      <div class="sheet" id="code-sheet"></div>
+      <aside class="panel" id="code-panel" aria-live="polite"></aside>
+    </div>
+    <div class="block">
+      <div class="block-h"><h2>Inference call path</h2><span class="meta">BFS from <b>cli._cmd_translate</b> over resolved calls + protocol dispatch</span></div>
+      <ul class="path-tree" id="path-tree"></ul>
+    </div>
+  </section>
+
+  <section id="v-model" role="tabpanel" aria-labelledby="t-model" hidden>
+    <p class="lede">The three neural models in the cascade and the code around them. DialectHead is traced from the repository with <code>torch.fx</code>. IndicConformer and IndicTrans2 weights were not downloaded here, so each of their facts carries its source, and fields nobody has published are marked missing rather than filled in.</p>
+    <div class="toolbar"><div class="pv-legend" id="pv-legend"></div></div>
+    <div class="split">
+      <div class="sheet" id="sys-sheet"></div>
+      <aside class="panel" id="sys-panel" aria-live="polite"></aside>
+    </div>
+    <div class="block">
+      <div class="block-h"><h2>DialectHead, traced</h2><span class="meta" id="dh-meta"></span></div>
+      <div class="figures" id="dh-figs"></div>
+      <p class="note" id="dh-note"></p>
+      <div class="two" style="margin-top:14px">
+        <div class="tablewrap"><table id="dh-table"></table></div>
+        <div class="sheet" id="fx-sheet"></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+const DATA = /*__GRAPH_DATA__*/null;
+(function () {
+  "use strict";
+  const NS = "http://www.w3.org/2000/svg";
+  const REPO = "https://github.com/Yassharth/Telugu-ASR/blob/";
+  const PKGS = ["core", "audio", "asr", "dialect", "text", "mt", "data", "eval", "quant", "tests"];
+  const code = DATA.code, model = DATA.model;
+  const fmt = n => n.toLocaleString("en-US");
+  const short = n => n.replace(/^telugu_asr\./, "").replace(/^tests\./, "tests/");
+  const modOf = fn => fn.split(":")[0];
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  function el(tag, attrs, parent, text) {
+    const e = document.createElementNS(NS, tag);
+    if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (_) { return null; } }
+
+  /* ---------- header ---------- */
+  const s = code.stats, dh = model.dialect_head;
+  document.getElementById("meta").innerHTML =
+    `commit <b>${esc(code.meta.commit)}</b> · ${esc(code.meta.generated)} · <b>${s.modules}</b> modules · <b>${fmt(s.loc)}</b> lines · ` +
+    `<b>${s.symbols}</b> symbols · <b>${s.import_edges}</b> imports (${s.lazy_edges} lazy) · <b>${s.call_edges}</b> calls · ` +
+    `${code.cycles.length ? `<b class="heavy">${code.cycles.length} cycles</b>` : "0 cycles"}`;
+
+  /* ---------- tabs ---------- */
+  const tabs = { code: document.getElementById("t-code"), model: document.getElementById("t-model") };
+  function show(which) {
+    for (const k in tabs) {
+      tabs[k].setAttribute("aria-selected", String(k === which));
+      document.getElementById("v-" + k).hidden = k !== which;
+    }
+    store("tasr-tab", which);
+  }
+  tabs.code.onclick = () => { show("code"); history.replaceState(null, "", "#code"); };
+  tabs.model.onclick = () => { show("model"); history.replaceState(null, "", "#model"); };
+  show(location.hash === "#model" ? "model" : location.hash === "#code" ? "code" : (store("tasr-tab") || "code"));
+
+  /* ================= CODE GRAPH ================= */
+  const byName = Object.fromEntries(code.nodes.map(n => [n.name, n]));
+  const st = { lazy: true, tests: false, path: false, sel: "telugu_asr.pipeline", pk: null };
+  const callsOut = {}, callsIn = {};
+  for (const c of code.calls) {
+    const a = modOf(c.source), b = modOf(c.target);
+    if (a === b) continue;
+    (callsOut[a] = callsOut[a] || []).push(c);
+    (callsIn[b] = callsIn[b] || []).push(c);
+  }
+  const pathMods = new Set(code.inference_path.map(p => modOf(p.fn)));
+  const pathEdges = new Set();
+  for (const p of code.inference_path) if (p.from) {
+    const a = modOf(p.from), b = modOf(p.fn);
+    if (a !== b) pathEdges.add(a + ">" + b);
+  }
+
+  const legend = document.getElementById("pk-legend");
+  for (const p of PKGS) {
+    if (!code.nodes.some(n => n.package === p)) continue;
+    const b = document.createElement("button");
+    b.className = "chip pk-" + p; b.setAttribute("aria-pressed", "false"); b.type = "button";
+    b.innerHTML = `<span class="dot"></span><span style="color:var(--ink)">${p}</span>`;
+    b.onclick = () => { st.pk = st.pk === p ? null : p; if (p === "tests" && st.pk) { st.tests = true; document.getElementById("opt-tests").checked = true; } renderCode(); };
+    legend.appendChild(b);
+  }
+  document.getElementById("opt-lazy").onchange = e => { st.lazy = e.target.checked; renderCode(); };
+  document.getElementById("opt-tests").onchange = e => { st.tests = e.target.checked; renderCode(); };
+  document.getElementById("opt-path").onchange = e => { st.path = e.target.checked; renderCode(); };
+
+  const W = 168, H = 42, CG = 46, RG = 12, PADX = 20, PADY = 40;
+  function renderCode() {
+    for (const b of legend.children) b.setAttribute("aria-pressed", String(b.classList.contains("pk-" + st.pk)));
+    const nodes = code.nodes.filter(n => st.tests || n.package !== "tests");
+    const names = new Set(nodes.map(n => n.name));
+    const edges = code.edges.filter(e => names.has(e.source) && names.has(e.target) && (st.lazy || e.kind !== "lazy"));
+    const maxL = Math.max(...nodes.map(n => n.layer));
+    const cols = {};
+    for (const n of nodes) (cols[n.layer] = cols[n.layer] || []).push(n);
+    for (const k in cols) cols[k].sort((a, b) => a.order - b.order);
+    const maxRows = Math.max(...Object.values(cols).map(c => c.length));
+    const pos = {};
+    for (const k in cols) {
+      const c = cols[k], off = (maxRows - c.length) * (H + RG) / 2;
+      c.forEach((n, i) => { pos[n.name] = { x: PADX + (maxL - n.layer) * (W + CG), y: PADY + off + i * (H + RG) }; });
+    }
+    const width = PADX * 2 + (maxL + 1) * W + maxL * CG, height = PADY + maxRows * (H + RG) + 10;
+    const svg = el("svg", { width, height, viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Module dependency graph" });
+    const defs = el("defs", null, svg);
+    for (const [id, cls] of [["ar", "arrow"], ["arh", "arrow hot"]]) {
+      const m = el("marker", { id, viewBox: "0 0 8 8", refX: 7.5, refY: 4, markerWidth: 7, markerHeight: 7, orient: "auto" }, defs);
+      el("path", { d: "M0,0 L8,4 L0,8 z", class: cls }, m);
+    }
+    for (let L = maxL; L >= 0; L--) {
+      if (!cols[L]) continue;
+      const x = PADX + (maxL - L) * (W + CG);
+      const lbl = cols[L][0].package === "tests" ? "tests" : L === 0 ? "layer 0 · foundations" : `layer ${L}`;
+      el("text", { x, y: 22, class: "colhead" }, svg, lbl);
+    }
+    const focus = st.sel || null;
+    const neigh = new Set();
+    const hotEdges = new Set();
+    if (st.path) {
+      pathMods.forEach(m => neigh.add(m));
+      edges.forEach((e, i) => { if (pathEdges.has(e.source + ">" + e.target)) hotEdges.add(i); });
+    } else if (st.pk) {
+      nodes.forEach(n => { if (n.package === st.pk) neigh.add(n.name); });
+      edges.forEach((e, i) => { if (neigh.has(e.source)) { hotEdges.add(i); neigh.add(e.target); } });
+    } else if (focus && names.has(focus)) {
+      neigh.add(focus);
+      edges.forEach((e, i) => { if (e.source === focus || e.target === focus) { hotEdges.add(i); neigh.add(e.source); neigh.add(e.target); } });
+    }
+    if (neigh.size) svg.classList.add("focus");
+    const eg = el("g", null, svg);
+    edges.forEach((e, i) => {
+      const a = pos[e.source], b = pos[e.target];
+      const sx = a.x + W, sy = a.y + H / 2, tx = b.x, ty = b.y + H / 2, dx = Math.max(30, (tx - sx) / 2);
+      const hot = hotEdges.has(i);
+      el("path", { d: `M${sx},${sy} C${sx + dx},${sy} ${tx - dx},${ty} ${tx - 1},${ty}`,
+        class: "edge" + (e.kind === "lazy" ? " lazy" : "") + (hot ? " hot" : ""), "marker-end": `url(#${hot ? "arh" : "ar"})` }, eg);
+    });
+    for (const n of nodes) {
+      const p = pos[n.name];
+      const g = el("g", { class: "node" + (neigh.has(n.name) ? " hot" : "") + (n.name === st.sel ? " sel" : ""),
+        transform: `translate(${p.x},${p.y})`, tabindex: 0, role: "button", "aria-label": short(n.name) }, svg);
+      el("rect", { width: W, height: H, rx: 6, class: "pkfill-" + n.package }, g);
+      el("text", { x: 10, y: 17, class: "lbl" }, g, short(n.name));
+      const sub = el("text", { x: 10, y: 33, class: "sm" }, g, `${n.loc} loc · ${n.symbols.length} sym`);
+      if (n.heavy_top.length) el("tspan", { class: "hv" }, sub, " · " + n.heavy_top.join(","));
+      const pick = () => { st.sel = n.name; st.pk = null; st.path = false; document.getElementById("opt-path").checked = false; renderCode(); };
+      g.addEventListener("click", pick);
+      g.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); pick(); } });
+    }
+    const sheet = document.getElementById("code-sheet");
+    const sl = sheet.scrollLeft, stp = sheet.scrollTop;
+    sheet.replaceChildren(svg);
+    sheet.scrollLeft = sl; sheet.scrollTop = stp;
+    renderCodePanel();
+  }
+
+  function link(path, line, label) {
+    return `<a href="${REPO}${encodeURIComponent(code.meta.commit)}/${esc(path)}#L${line}" target="_blank" rel="noopener">${esc(label)}</a>`;
+  }
+  function renderCodePanel() {
+    const n = byName[st.sel];
+    const P = document.getElementById("code-panel");
+    if (!n) { P.innerHTML = `<p class="empty">Select a module to see its imports, callers and symbols.</p>`; return; }
+    const imp = code.edges.filter(e => e.source === n.name), by = code.edges.filter(e => e.target === n.name);
+    const li = (e, other) => `<li><span class="${e.kind === "lazy" ? "lazy" : ""}">${esc(short(e[other]))}</span>${e.kind === "lazy" ? ' <span class="tag lazy">lazy</span>' : ""}</li>`;
+    const ext = [...n.external_top.map(x => `<span class="tag ${n.heavy_top.includes(x) ? "heavy" : ""}">${esc(x)}</span>`),
+                 ...n.external_lazy.map(x => `<span class="tag lazy">${esc(x)} · lazy</span>`)].join(" ");
+    const groupCalls = (arr, key) => {
+      const m = {};
+      for (const c of arr || []) (m[modOf(c[key])] = m[modOf(c[key])] || []).push(c);
+      return Object.entries(m).sort().map(([mod, cs]) =>
+        `<li><b>${esc(short(mod))}</b> <span class="k">×${cs.length}</span><br>` +
+        cs.slice(0, 6).map(c => `&nbsp;&nbsp;${esc(c.source.split(":")[1])} → ${esc(c.target.split(":")[1])}${c.kind === "dispatch" ? ' <span class="tag lazy">dispatch</span>' : ""}`).join("<br>") +
+        (cs.length > 6 ? `<br>&nbsp;&nbsp;<span class="k">+${cs.length - 6} more</span>` : "") + `</li>`).join("");
+    };
+    P.innerHTML = `
+      <div class="head"><h3><span class="mono">${esc(short(n.name))}</span> <span class="tag pk-${n.package}">${n.package}</span></h3>
+      <p class="sub">${esc(n.doc || "No module docstring.")}</p></div>
+      <dl class="kv"><dt>file</dt><dd class="mono">${link(n.path, 1, n.path)}</dd><dt>lines</dt><dd>${n.loc}</dd>
+      <dt>symbols</dt><dd>${n.symbols.filter(x => x.kind === "class").length} classes · ${n.symbols.filter(x => x.kind !== "class").length} functions/methods</dd>
+      <dt>layer</dt><dd>${n.layer}</dd></dl>
+      <div class="sec"><div class="sec-h">Third-party</div>${ext || '<span class="empty">standard library only</span>'}</div>
+      <div class="sec"><div class="sec-h">Imports (${imp.length})</div><ul class="list">${imp.map(e => li(e, "target")).join("") || '<li class="empty">none</li>'}</ul></div>
+      <div class="sec"><div class="sec-h">Imported by (${by.length})</div><ul class="list">${by.map(e => li(e, "source")).join("") || '<li class="empty">none</li>'}</ul></div>
+      <div class="sec"><div class="sec-h">Calls into</div><ul class="list">${groupCalls(callsOut[n.name], "target") || '<li class="empty">no cross-module calls</li>'}</ul></div>
+      <div class="sec"><div class="sec-h">Called from</div><ul class="list">${groupCalls(callsIn[n.name], "source") || '<li class="empty">no cross-module callers</li>'}</ul></div>
+      <div class="sec"><div class="sec-h">Symbols</div><ul class="list">${n.symbols.map(x =>
+        `<li><span class="k">${x.kind === "method" ? "  def" : x.kind === "class" ? "class" : "def"}</span>${link(n.path, x.line, x.qualname)}</li>`).join("") || '<li class="empty">none</li>'}</ul></div>`;
+  }
+
+  // Inference path tree
+  const tree = document.getElementById("path-tree");
+  for (const p of code.inference_path) {
+    const m = modOf(p.fn), pk = (byName[m] || {}).package || "core";
+    const li = document.createElement("li");
+    li.innerHTML = `<span class="d">${p.depth}</span><span class="dot pk-${pk}"></span>`;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.style.paddingLeft = (p.depth * 10) + "px";
+    b.textContent = short(m) + ":" + p.fn.split(":")[1];
+    b.onclick = () => { st.sel = m; st.path = false; document.getElementById("opt-path").checked = false; renderCode(); document.getElementById("code-sheet").scrollIntoView({ behavior: "smooth", block: "start" }); };
+    li.appendChild(b);
+    tree.appendChild(li);
+  }
+  renderCode();
+
+  /* ================= MODEL GRAPH ================= */
+  const PV = { code: "repo code", traced: "traced here", card: "model card", doc: "project doc", missing: "not retrieved" };
+  document.getElementById("pv-legend").innerHTML = Object.entries(PV).map(([k, v]) => `<span class="tag pv-${k}">${k}</span> ${v}`).join(" &nbsp; ");
+
+  const sys = model.system;
+  const ROWS = [ // row index -> lane label, node placement (col, half)
+    ["Recognition", { wav: [0], vad: [1], enc: [2], ctc: [3, "top"], rnnt: [3, "bottom"] }],
+    ["Text guard", { norm: [1], protect: [2], chunk: [3] }],
+    ["Translation", { ip: [1], it2: [2], beam: [3], restore: [4] }],
+    ["Dialect", { mel: [1], did: [2], out: [4] }],
+  ];
+  const place = {};
+  ROWS.forEach(([, m], r) => { for (const id in m) place[id] = { row: r, col: m[id][0], half: m[id][1] }; });
+  const SN = Object.fromEntries(sys.nodes.map(n => [n.id, n]));
+  let sysSel = "enc";
+  const SW = 168, SH = 62, SCG = 72, SRG = 40, LANEW = 104, SPY = 14;
+  function sbox(id) {
+    const p = place[id];
+    const x = LANEW + p.col * (SW + SCG), yRow = SPY + p.row * (SH + SRG);
+    if (p.half) return { x, y: p.half === "top" ? yRow : yRow + SH / 2 + 3, w: SW, h: SH / 2 - 3 };
+    return { x, y: yRow, w: SW, h: SH };
+  }
+  function renderSys() {
+    const width = LANEW + 5 * SW + 4 * SCG + 16, height = SPY * 2 + ROWS.length * SH + (ROWS.length - 1) * SRG;
+    const svg = el("svg", { width, height, viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Cascade model graph" });
+    const defs = el("defs", null, svg);
+    const mk = el("marker", { id: "sar", viewBox: "0 0 8 8", refX: 7.5, refY: 4, markerWidth: 7, markerHeight: 7, orient: "auto" }, defs);
+    el("path", { d: "M0,0 L8,4 L0,8 z", class: "arrow" }, mk);
+    ROWS.forEach(([lbl], r) => {
+      const y = SPY + r * (SH + SRG) - SRG / 2 + 4;
+      el("rect", { x: 0, y: Math.max(0, y), width, height: SH + SRG - 8, class: "lane-band" }, svg);
+      el("text", { x: 10, y: SPY + r * (SH + SRG) + SH / 2 + 4, class: "lane-lbl" }, svg, lbl);
+    });
+    const eg = el("g", null, svg), lg = el("g", null, svg);
+    for (const [a, b, label] of sys.edges) {
+      const A = sbox(a), B = sbox(b);
+      let d, mx, my;
+      if (Math.abs(A.y - B.y) < 2 || (place[a].row === place[b].row && !place[a].half && !place[b].half)) {
+        const sx = A.x + A.w, sy = A.y + A.h / 2, tx = B.x, ty = B.y + B.h / 2;
+        d = `M${sx},${sy} C${sx + 20},${sy} ${tx - 20},${ty} ${tx - 1},${ty}`; mx = (sx + tx) / 2; my = (sy + ty) / 2 - 6;
+      } else if (place[a].row === place[b].row) {
+        const sx = A.x + A.w, sy = A.y + A.h / 2, tx = B.x, ty = B.y + B.h / 2;
+        d = `M${sx},${sy} C${sx + 24},${sy} ${tx - 24},${ty} ${tx - 1},${ty}`; mx = (sx + tx) / 2; my = (sy + ty) / 2;
+      } else if (place[b].col < place[a].col) { // wrap to next row, leftwards
+        const sx = A.x + A.w / 2, sy = A.y + A.h, tx = B.x + B.w / 2, ty = B.y, midY = sy + (ty - sy) / 2 + (place[a].half === "top" ? -4 : 0);
+        d = `M${sx},${sy} L${sx},${midY} L${tx},${midY} L${tx},${ty - 1}`; mx = (sx + tx) / 2; my = midY - 4;
+      } else if (place[b].col === place[a].col) {
+        const sx = A.x + A.w / 2, sy = A.y + A.h, tx = B.x + B.w / 2, ty = B.y;
+        d = `M${sx},${sy} L${tx},${ty - 1}`; mx = sx + 6; my = (sy + ty) / 2;
+      } else { // down-right (e.g. wav -> mel)
+        const sx = A.x + A.w / 2, sy = A.y + A.h, tx = B.x, ty = B.y + B.h / 2;
+        d = `M${sx},${sy} L${sx},${ty} L${tx - 1},${ty}`; mx = sx + 8; my = ty - 8;
+      }
+      el("path", { d, class: "edge", style: "opacity:.8", "marker-end": "url(#sar)" }, eg);
+      const t = el("text", { x: mx, y: my, class: "elbl", "text-anchor": place[b].col === place[a].col || place[b].col > place[a].col && place[a].row !== place[b].row ? "start" : "middle" }, lg, label);
+      requestAnimationFrame(() => { try { const bb = t.getBBox(); lg.insertBefore(el("rect", { x: bb.x - 3, y: bb.y - 1, width: bb.width + 6, height: bb.height + 2, rx: 3, class: "elbl-bg" }), t); } catch (_) {} });
+    }
+    for (const n of sys.nodes) {
+      const b = sbox(n.id);
+      const g = el("g", { class: "node" + (n.id === sysSel ? " sel" : ""), transform: `translate(${b.x},${b.y})`, tabindex: 0, role: "button", "aria-label": n.label }, svg);
+      el("rect", { width: b.w, height: b.h, rx: 6, class: "kind-" + n.kind }, g);
+      const half = !!place[n.id].half;
+      el("text", { x: 10, y: half ? b.h / 2 + 5 : 22, class: "sys-title" }, g, n.label);
+      const counts = {};
+      for (const [, pv] of n.facts) counts[pv] = (counts[pv] || 0) + 1;
+      if (!half) {
+        el("text", { x: 10, y: 40, class: "sys-kind" }, g, n.kind === "neural" ? "NEURAL" : n.kind === "dsp" ? "SIGNAL" : n.kind === "io" ? "OUTPUT" : "TEXT");
+        let cx = 10;
+        for (const pv of ["traced", "code", "card", "doc", "missing"]) {
+          if (!counts[pv]) continue;
+          for (let i = 0; i < counts[pv]; i++) { el("circle", { cx: cx + 3, cy: 51, r: 3.4, class: "pvdot", style: `fill:var(--pv-${pv})` }, g); cx += 9; }
+        }
+      } else {
+        let cx = b.w - 10;
+        for (const pv of Object.keys(counts)) { el("circle", { cx, cy: b.h / 2, r: 3.4, class: "pvdot", style: `fill:var(--pv-${pv})` }, g); cx -= 9; }
+      }
+      const pick = () => { sysSel = n.id; renderSys(); };
+      g.addEventListener("click", pick);
+      g.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); pick(); } });
+    }
+    document.getElementById("sys-sheet").replaceChildren(svg);
+    const n = SN[sysSel];
+    document.getElementById("sys-panel").innerHTML = `
+      <h3>${esc(n.label)}</h3>
+      <p class="sub">${n.kind === "neural" ? "Neural model" : n.kind === "dsp" ? "Signal processing" : n.kind === "io" ? "Pipeline output" : "Text processing"} · <span class="mono">${esc(short(n.module))}</span></p>
+      <ul class="facts">${n.facts.map(([f, pv]) => `<li><span class="tag pv-${pv}">${pv}</span><span>${esc(f)}</span></li>`).join("")}</ul>
+      ${n.traced ? `<p class="sub" style="margin-top:12px">Layer-by-layer trace below.</p>` : ""}`;
+  }
+  renderSys();
+
+  /* ---- DialectHead ---- */
+  document.getElementById("dh-meta").innerHTML = `input <b>${dh.input.seconds} s</b> = wav (${dh.input.wav.join(", ")}) · torch ${esc(dh.torch_version)}`;
+  const shrink = (1 - dh.size_dynamic_int8_mb / dh.size_fp32_mb) * 100;
+  const convShare = dh.conv_params / dh.total_params * 100;
+  document.getElementById("dh-figs").innerHTML = [
+    [fmt(dh.total_params), "parameters"],
+    [(dh.total_macs / 1e6).toFixed(1) + " M", `MACs per ${dh.input.seconds} s clip`],
+    [dh.size_fp32_mb.toFixed(2) + " MB", "FP32 state_dict"],
+    [dh.size_dynamic_int8_mb.toFixed(2) + " MB", `dynamic INT8 (−${shrink.toFixed(0)}%)`],
+  ].map(([v, l]) => `<div class="fig"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
+  document.getElementById("dh-note").innerHTML =
+    `Dynamic INT8 shrinks this head by only ${shrink.toFixed(0)}%. It quantizes the ${dh.linear_layers} Linear layers (${fmt(dh.linear_params)} params), ` +
+    `but ${convShare.toFixed(0)}% of the parameters (${fmt(dh.conv_params)}) sit in ${dh.conv_layers} Conv1d layers, which stay FP32. ` +
+    `Shrinking it needs static INT8 with calibration, or rewriting the 1×1 convolutions as Linear.`;
+
+  const groupsOrder = Object.keys(dh.groups);
+  const maxP = Math.max(...groupsOrder.map(g => dh.groups[g].params)), maxM = Math.max(...groupsOrder.map(g => dh.groups[g].macs));
+  const lastShape = g => { const ns = dh.fx_nodes.filter(n => n.group === g && n.shape); return ns.length ? ns[ns.length - 1].shape : null; };
+  const descOf = g => { const n = dh.fx_nodes.find(n => n.group === g && n.op === "call_module" && /Conv1d|Linear/.test(n.desc)); return n ? n.desc : g; };
+  document.getElementById("dh-table").innerHTML =
+    `<thead><tr><th>block</th><th>main op</th><th>output</th><th class="num">params</th><th>share</th><th class="num">MACs</th><th>share</th></tr></thead><tbody>` +
+    `<tr><td class="mono">frontend</td><td class="mono">${esc(dh.frontend.desc.split(" →")[0])}</td><td class="mono">(${dh.frontend.out_shape.join(", ")})</td><td class="num">0</td><td></td><td class="num">–</td><td></td></tr>` +
+    groupsOrder.map(g => {
+      const v = dh.groups[g], sh = lastShape(g);
+      return `<tr><td class="mono">${esc(g)}</td><td class="mono">${esc(g === "pool" ? "attentive stats pool" : descOf(g))}</td><td class="mono">${sh ? "(" + sh.join(", ") + ")" : ""}</td>` +
+        `<td class="num">${fmt(v.params)}</td><td><div class="bar"><i style="width:${(v.params / maxP * 100).toFixed(1)}%"></i></div></td>` +
+        `<td class="num">${fmt(v.macs)}</td><td><div class="bar m"><i style="width:${(v.macs / maxM * 100).toFixed(1)}%"></i></div></td></tr>`;
+    }).join("") +
+    `<tr><td><b>total</b></td><td></td><td></td><td class="num"><b>${fmt(dh.total_params)}</b></td><td></td><td class="num"><b>${fmt(dh.total_macs)}</b></td><td></td></tr></tbody>`;
+
+  // Collapsed fx DAG: TDNN blocks and embed merged; attentive pooling ops shown individually.
+  const key = n => n.group && (n.group.startsWith("blocks") || n.group === "embed") ? n.group : n.name;
+  const merged = new Map();
+  const pre = [{ id: "wav", label: "wav", shape: dh.input.wav, inputs: [] }, { id: "logmel", label: "log-mel frontend", shape: dh.frontend.out_shape, inputs: ["wav"] }];
+  for (const p of pre) merged.set(p.id, { ...p, inputs: new Set(p.inputs) });
+  for (const n of dh.fx_nodes) {
+    const k = key(n);
+    if (!merged.has(k)) {
+      let label = n.op === "placeholder" ? n.name : n.op === "output" ? "logits" : n.desc;
+      if (k.startsWith("blocks")) label = `TDNN ${k.split(".")[1]} · ${descOf(k).replace("Conv1d", "conv")}`;
+      if (k === "embed") label = "embed · Linear 512→192 + BN";
+      if (n.name.startsWith("pool_attn")) label = n.desc.replace("Conv1d", "attn conv");
+      merged.set(k, { id: k, label, shape: n.shape, inputs: new Set() });
+    }
+    const m = merged.get(k);
+    if (n.shape) m.shape = n.shape;
+    for (const i of n.inputs) { const ki = key(dh.fx_nodes.find(x => x.name === i)); if (ki !== k) m.inputs.add(ki); }
+  }
+  merged.get("feats").inputs.add("logmel");
+  merged.get("output").shape = lastShape("classifier");
+  const order = [...merged.keys()], lay = {}, cnt = {};
+  for (const k of order) { const m = merged.get(k); lay[k] = m.inputs.size ? 1 + Math.max(...[...m.inputs].map(i => lay[i] ?? 0)) : 0; }
+  const idx = {};
+  for (const k of order) { idx[k] = cnt[lay[k]] = (cnt[lay[k]] ?? -1) + 1; }
+  const FW = 260, FH = 30, FRG = 12, FCG = 18, FP = 16;
+  const maxC = Math.max(...Object.values(cnt)) + 1, maxLay = Math.max(...Object.values(lay));
+  const fwid = FP * 2 + maxC * FW + (maxC - 1) * FCG, fhei = FP * 2 + (maxLay + 1) * (FH + FRG);
+  const fsvg = el("svg", { width: fwid, height: fhei, viewBox: `0 0 ${fwid} ${fhei}`, role: "img", "aria-label": "DialectHead traced graph" });
+  const fd = el("defs", null, fsvg);
+  const fm = el("marker", { id: "far", viewBox: "0 0 8 8", refX: 7.5, refY: 4, markerWidth: 6, markerHeight: 6, orient: "auto" }, fd);
+  el("path", { d: "M0,0 L8,4 L0,8 z", class: "arrow" }, fm);
+  const fpos = {};
+  for (const k of order) {
+    const nInL = cnt[lay[k]] + 1, off = (maxC - nInL) * (FW + FCG) / 2;
+    fpos[k] = { x: FP + off + idx[k] * (FW + FCG), y: FP + lay[k] * (FH + FRG) };
+  }
+  const feg = el("g", null, fsvg);
+  for (const k of order) for (const i of merged.get(k).inputs) {
+    const a = fpos[i], b = fpos[k];
+    const sx = a.x + FW / 2, sy = a.y + FH, tx = b.x + FW / 2, ty = b.y;
+    el("path", { d: `M${sx},${sy} C${sx},${sy + 10} ${tx},${ty - 10} ${tx},${ty - 1}`, class: "edge", style: "opacity:.75", "marker-end": "url(#far)" }, feg);
+  }
+  for (const k of order) {
+    const m = merged.get(k), p = fpos[k];
+    const cls = k === "wav" || k === "logmel" ? "kind-dsp" : k === "feats" || k === "mask" || k === "output" ? "kind-io" : /TDNN|attn conv|Linear|embed/.test(m.label) ? "kind-neural" : "kind-text";
+    const g = el("g", { class: "node", transform: `translate(${p.x},${p.y})` }, fsvg);
+    el("rect", { width: FW, height: FH, rx: 5, class: cls }, g);
+    el("text", { x: 8, y: 13, class: "fx-lbl" }, g, m.label.length > 38 ? m.label.slice(0, 37) + "…" : m.label);
+    el("text", { x: 8, y: 25, class: "fx-shape" }, g, m.shape ? "(" + m.shape.join(", ") + ")" : "");
+  }
+  document.getElementById("fx-sheet").replaceChildren(fsvg);
+})();
+</script>

@@ -44,6 +44,7 @@ Research pilot (zero-shot, per-dialect, CTC vs RNNT): `scripts/run_baseline.sh`.
 - [DECISIONS.md](docs/DECISIONS.md) – why each component was chosen and what would reverse it
 - [ROADMAP.md](docs/ROADMAP.md) – phases and exit criteria
 - [EVIDENCE.md](docs/EVIDENCE.md) – numbers used and their sources
+- [GRAPHS.md](docs/GRAPHS.md) – code graph and traced model graph (regenerate: `python tools/build_graphs.py`; interactive: `docs/graphs/index.html`)
 - [glossary.md](docs/glossary.md) · [SETUP.md](docs/SETUP.md)
 
 ## Models and data (licences to respect)

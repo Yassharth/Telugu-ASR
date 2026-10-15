@@ -2,7 +2,7 @@
 
 Design choice: a *separate* small classifier instead of prepending dialect tokens to the ASR
 target. Kumar et al. (Interspeech 2025) report that text-prefix DID methods degrade ASR when the
-dialect guess is wrong; a decoupled head cannot corrupt the transcript, costs ~0.6M params, and
+dialect guess is wrong; a decoupled head cannot corrupt the transcript, costs 729,796 params, and
 its output can later condition ASR (adapters / codebooks) once that is shown to help.
 
 Known risk: with only ~2k RESPIN speakers the head can learn speaker/channel identity instead of
