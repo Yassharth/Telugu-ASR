@@ -160,4 +160,4 @@ tools/              build_graphs.py (code + model graphs), graph_viewer.html
 5. RESPIN is read speech, two domains (agriculture, finance); RESPIN-only models collapse out of
    domain (Whisper-small: 27.61 in-domain vs 44–72 WER elsewhere) [scratch-vs-finetune].
 6. RESPIN licence unconfirmed; IndicConformer gated; check before redistributing weights.
-7. RESPIN Kaldi layout in `data/respin.py` is assumed, not verified against your copy.
+7. `data/respin.py` follows the published RESPIN-S1.0 format (`meta_*.json`, per `respin_baselines/data_prep.py`) and Kaldi dirs; it has not been run on a real Telugu copy yet.

@@ -105,3 +105,27 @@ def test_dynamic_int8_shrinks_linear_model() -> None:
     assert torch.allclose(model(x), q(x), atol=0.1)
     partial = quantize_linear_int8(model, exclude=["2"])
     assert isinstance(partial[2], torch.nn.Linear)
+
+
+def test_decode_per_dialect_pilot_writes_subset_manifest(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    sf = pytest.importorskip("soundfile")
+    import json
+
+    import telugu_asr.asr.base as asr_base
+    from telugu_asr.cli import main
+    from telugu_asr.data.manifest import Utterance, read_manifest, write_manifest
+
+    tone = (0.3 * np.sin(2 * np.pi * 200 * np.arange(SR) / SR)).astype(np.float32)
+    utts = []
+    for i in range(12):
+        p = tmp_path / f"{i}.wav"
+        sf.write(str(p), tone, SR)
+        utts.append(Utterance(f"u{i}", str(p), "వరి", 1.0, f"s{i}", f"D{i % 3 + 1}"))
+    write_manifest(utts, tmp_path / "m.jsonl")
+    monkeypatch.setattr(asr_base, "build_asr", lambda cfg: FakeASR(["వరి"] * 64))
+    out = tmp_path / "run" / "hyps.jsonl"
+    assert main(["decode", "--manifest", str(tmp_path / "m.jsonl"), "--out", str(out), "--per-dialect", "2"]) == 0
+    sub = read_manifest(out.with_name("manifest.jsonl"))
+    assert len(sub) == 6 and sorted({u.dialect for u in sub}) == ["D1", "D2", "D3"]
+    hyps = [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines()]
+    assert {h["id"] for h in hyps} == {u.id for u in sub}

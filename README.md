@@ -27,7 +27,7 @@ How each is addressed, and what is still unmeasured: [docs/ARCHITECTURE.md](docs
 | IndicTrans2 wrapper + structural-token / glossary protection | Implemented; sentinel survival through IT2 **unmeasured** |
 | Dialect-ID head + trainer | Implemented; **not trained** |
 | Evaluation harness (WER, CER, CER-no-space, PS-WER v0, per-dialect CIs, paired tests) | Implemented, unit-tested |
-| RESPIN adapter + audit | Implemented against an **assumed** Kaldi layout |
+| RESPIN adapter + audit | Reads the native `meta_*.json` release and Kaldi dirs; **not yet run on real Telugu data** ([setup](docs/SETUP.md#4-connect-the-respin-folder-on-your-computer)) |
 | INT8 (dynamic), sensitivity scan, stratified calibration | Implemented; no Telugu numbers yet |
 | Distillation, on-device export, app | Not started |
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # WP1-WP3 pilot: zero-shot IndicConformer on RESPIN Telugu test, CTC vs RNNT, per-dialect report.
 # Prereqs: pip install -e ".[models]"; huggingface-cli login (IndicConformer is gated);
-#          RESPIN Kaldi dirs under data/raw/respin_te (see configs/data.yaml).
+#          respin.root in configs/data.yaml points at your RESPIN folder (see docs/SETUP.md §4).
 set -euo pipefail
 mkdir -p runs
 

@@ -146,7 +146,7 @@
    ],
    "external_lazy": [],
    "layer": 1,
-   "order": 3,
+   "order": 1,
    "heavy_top": []
   },
   {
@@ -198,7 +198,7 @@
     "torchaudio"
    ],
    "layer": 0,
-   "order": 2,
+   "order": 0,
    "heavy_top": []
   },
   {
@@ -271,7 +271,7 @@
    "name": "telugu_asr.cli",
    "path": "src/telugu_asr/cli.py",
    "package": "core",
-   "loc": 132,
+   "loc": 192,
    "doc": "Command-line entry point: ``telugu-asr <command> ...``.",
    "symbols": [
     {
@@ -289,31 +289,31 @@
     {
      "qualname": "_cmd_audit",
      "kind": "function",
-     "line": 54,
+     "line": 91,
      "doc": ""
     },
     {
      "qualname": "_cmd_decode",
      "kind": "function",
-     "line": 66,
+     "line": 103,
      "doc": ""
     },
     {
      "qualname": "_cmd_eval",
      "kind": "function",
-     "line": 97,
+     "line": 152,
      "doc": ""
     },
     {
      "qualname": "build_parser",
      "kind": "function",
-     "line": 115,
+     "line": 170,
      "doc": ""
     },
     {
      "qualname": "main",
      "kind": "function",
-     "line": 155,
+     "line": 218,
      "doc": ""
     }
    ],
@@ -328,6 +328,7 @@
     "telugu_asr.data.respin",
     "telugu_asr.eval.harness",
     "telugu_asr.pipeline",
+    "telugu_asr.quant.calibration",
     "telugu_asr.text.normalize"
    ],
    "external_top": [],
@@ -405,7 +406,7 @@
    ],
    "external_lazy": [],
    "layer": 0,
-   "order": 0,
+   "order": 2,
    "heavy_top": []
   },
   {
@@ -454,7 +455,7 @@
    "external_top": [],
    "external_lazy": [],
    "layer": 1,
-   "order": 7,
+   "order": 5,
    "heavy_top": []
   },
   {
@@ -506,39 +507,99 @@
    "external_top": [],
    "external_lazy": [],
    "layer": 0,
-   "order": 8,
+   "order": 3,
    "heavy_top": []
   },
   {
    "name": "telugu_asr.data.respin",
    "path": "src/telugu_asr/data/respin.py",
    "package": "data",
-   "loc": 83,
-   "doc": "RESPIN-S1.0 Telugu -> manifest adapter.",
+   "loc": 228,
+   "doc": "RESPIN-S1.0 -> JSONL manifest adapter.",
    "symbols": [
+    {
+     "qualname": "RespinSource",
+     "kind": "class",
+     "line": 49,
+     "doc": ""
+    },
+    {
+     "qualname": "RespinSource.tag",
+     "kind": "method",
+     "line": 57,
+     "doc": ""
+    },
+    {
+     "qualname": "LoadReport",
+     "kind": "class",
+     "line": 62,
+     "doc": ""
+    },
+    {
+     "qualname": "_split_lang_variant_from_dirname",
+     "kind": "function",
+     "line": 71,
+     "doc": "'test_te' -> (test, te, None); 'train_te_small' -> (train, te, small); 'dev' -> (dev, None, None)."
+    },
+    {
+     "qualname": "discover",
+     "kind": "function",
+     "line": 80,
+     "doc": "Find RESPIN splits under ``root``. In ``auto`` mode metadata JSONs win over Kaldi dirs."
+    },
+    {
+     "qualname": "canonical_dialect",
+     "kind": "function",
+     "line": 118,
+     "doc": "'D3', 'd3', 'te_D3', 'D 3' -> 'D3'. Anything else -> None (reported, not guessed)."
+    },
+    {
+     "qualname": "speaker_from_uid",
+     "kind": "function",
+     "line": 126,
+     "doc": "Same rule as respin_baselines/data_prep.py: first five '_'-separated fields."
+    },
+    {
+     "qualname": "remap_path",
+     "kind": "function",
+     "line": 131,
+     "doc": ""
+    },
     {
      "qualname": "_read_table",
      "kind": "function",
-     "line": 21,
+     "line": 139,
+     "doc": "Kaldi table: key, then the rest of the line. Tab or space separated, UTF-8."
+    },
+    {
+     "qualname": "_make_utt",
+     "kind": "function",
+     "line": 152,
      "doc": ""
     },
     {
-     "qualname": "_wav_path",
+     "qualname": "_load_meta_json",
      "kind": "function",
-     "line": 35,
-     "doc": "wav.scp values may be a path or a piped command; only plain paths are supported."
-    },
-    {
-     "qualname": "_read_kaldi_dir",
-     "kind": "function",
-     "line": 43,
+     "line": 195,
      "doc": ""
     },
     {
-     "qualname": "respin_to_utterances",
+     "qualname": "_load_kaldi",
      "kind": "function",
-     "line": 53,
-     "doc": "Return (utterances, problems). Problems are reported, never silently dropped."
+     "line": 223,
+     "doc": ""
+    },
+    {
+     "qualname": "load_source",
+     "kind": "function",
+     "line": 254,
+     "doc": ""
+    },
+    {
+     "qualname": "merge_by_split",
+     "kind": "function",
+     "line": 266,
+     "doc": "Union of all variants per split, de-duplicated by utterance id (first occurrence wins)."
     }
    ],
    "imports_top": [
@@ -549,7 +610,7 @@
    "external_top": [],
    "external_lazy": [],
    "layer": 1,
-   "order": 8,
+   "order": 6,
    "heavy_top": []
   },
   {
@@ -733,7 +794,7 @@
    ],
    "external_lazy": [],
    "layer": 1,
-   "order": 6,
+   "order": 4,
    "heavy_top": [
     "torch"
    ]
@@ -1032,7 +1093,7 @@
    "external_top": [],
    "external_lazy": [],
    "layer": 3,
-   "order": 2,
+   "order": 1,
    "heavy_top": []
   },
   {
@@ -1154,7 +1215,7 @@
     "transformers"
    ],
    "layer": 1,
-   "order": 1,
+   "order": 9,
    "heavy_top": []
   },
   {
@@ -1224,7 +1285,7 @@
    "external_top": [],
    "external_lazy": [],
    "layer": 3,
-   "order": 1,
+   "order": 2,
    "heavy_top": []
   },
   {
@@ -1248,7 +1309,7 @@
    "external_top": [],
    "external_lazy": [],
    "layer": 1,
-   "order": 9,
+   "order": 3,
    "heavy_top": []
   },
   {
@@ -1296,7 +1357,7 @@
    ],
    "external_lazy": [],
    "layer": 0,
-   "order": 1,
+   "order": 8,
    "heavy_top": [
     "torch"
    ]
@@ -1380,7 +1441,7 @@
    "external_top": [],
    "external_lazy": [],
    "layer": 1,
-   "order": 5,
+   "order": 7,
    "heavy_top": []
   },
   {
@@ -1459,7 +1520,7 @@
    "external_top": [],
    "external_lazy": [],
    "layer": 1,
-   "order": 4,
+   "order": 8,
    "heavy_top": []
   },
   {
@@ -1499,7 +1560,7 @@
    "external_top": [],
    "external_lazy": [],
    "layer": 0,
-   "order": 7,
+   "order": 6,
    "heavy_top": []
   },
   {
@@ -1563,7 +1624,7 @@
    "external_top": [],
    "external_lazy": [],
    "layer": 0,
-   "order": 6,
+   "order": 7,
    "heavy_top": []
   },
   {
@@ -1615,7 +1676,7 @@
    "external_top": [],
    "external_lazy": [],
    "layer": 0,
-   "order": 3,
+   "order": 1,
    "heavy_top": []
   },
   {
@@ -1662,79 +1723,109 @@
    "name": "tests.test_data_audio",
    "path": "tests/test_data_audio.py",
    "package": "tests",
-   "loc": 89,
+   "loc": 166,
    "doc": "",
    "symbols": [
     {
      "qualname": "_tone",
      "kind": "function",
-     "line": 19,
+     "line": 18,
      "doc": ""
     },
     {
      "qualname": "test_validate_rejects_bad_audio",
      "kind": "function",
-     "line": 24,
+     "line": 23,
      "doc": ""
     },
     {
      "qualname": "test_to_mono",
      "kind": "function",
-     "line": 33,
+     "line": 32,
      "doc": ""
     },
     {
      "qualname": "test_energy_vad_finds_two_regions",
      "kind": "function",
-     "line": 37,
+     "line": 36,
      "doc": ""
     },
     {
      "qualname": "test_split_long",
      "kind": "function",
-     "line": 45,
+     "line": 44,
      "doc": ""
     },
     {
      "qualname": "test_mix_at_snr_hits_target",
      "kind": "function",
-     "line": 50,
+     "line": 49,
      "doc": ""
     },
     {
      "qualname": "test_rir_preserves_length_and_rms",
      "kind": "function",
-     "line": 60,
+     "line": 59,
      "doc": ""
     },
     {
      "qualname": "test_manifest_roundtrip_utf8",
      "kind": "function",
-     "line": 67,
+     "line": 66,
      "doc": ""
     },
     {
-     "qualname": "test_respin_adapter_and_audit",
+     "qualname": "_wav",
      "kind": "function",
-     "line": 75,
+     "line": 74,
+     "doc": ""
+    },
+    {
+     "qualname": "test_respin_native_meta_json",
+     "kind": "function",
+     "line": 79,
+     "doc": ""
+    },
+    {
+     "qualname": "test_respin_kaldi_tab_separated_with_utt2dialect_and_remap",
+     "kind": "function",
+     "line": 110,
+     "doc": ""
+    },
+    {
+     "qualname": "test_respin_asru2023_utt2lang_dialects",
+     "kind": "function",
+     "line": 132,
+     "doc": ""
+    },
+    {
+     "qualname": "test_prepare_respin_cli_writes_split_manifests",
+     "kind": "function",
+     "line": 147,
+     "doc": ""
+    },
+    {
+     "qualname": "test_audit_leakage",
+     "kind": "function",
+     "line": 184,
      "doc": ""
     },
     {
      "qualname": "test_stratified_calibration_balances_dialects",
      "kind": "function",
-     "line": 98,
+     "line": 192,
      "doc": ""
     },
     {
      "qualname": "test_pipeline_yaml_loads",
      "kind": "function",
-     "line": 106,
+     "line": 200,
      "doc": ""
     },
     {
      "qualname": "test_config_rejects_unknown_key",
      "kind": "function",
-     "line": 112,
+     "line": 206,
      "doc": ""
     }
    ],
@@ -1745,18 +1836,20 @@
     "telugu_asr.config",
     "telugu_asr.data.audit",
     "telugu_asr.data.manifest",
-    "telugu_asr.data.respin",
     "telugu_asr.quant.calibration",
     "telugu_asr.types"
    ],
-   "imports_lazy": [],
+   "imports_lazy": [
+    "telugu_asr.cli",
+    "telugu_asr.data.respin"
+   ],
    "external_top": [
     "numpy",
     "pytest"
    ],
    "external_lazy": [],
    "layer": 6,
-   "order": 3,
+   "order": 2,
    "heavy_top": []
   },
   {
@@ -1858,7 +1951,7 @@
    "name": "tests.test_pipeline_torch",
    "path": "tests/test_pipeline_torch.py",
    "package": "tests",
-   "loc": 81,
+   "loc": 101,
    "doc": "Pipeline orchestration with fake ASR/MT, plus torch-only modules (dialect head, INT8).",
    "symbols": [
     {
@@ -1938,6 +2031,12 @@
      "kind": "function",
      "line": 99,
      "doc": ""
+    },
+    {
+     "qualname": "test_decode_per_dialect_pilot_writes_subset_manifest",
+     "kind": "function",
+     "line": 110,
+     "doc": ""
     }
    ],
    "imports_top": [
@@ -1948,14 +2047,18 @@
     "telugu_asr.quant.dynamic",
     "telugu_asr.text.glossary"
    ],
-   "imports_lazy": [],
+   "imports_lazy": [
+    "telugu_asr.asr.base",
+    "telugu_asr.cli",
+    "telugu_asr.data.manifest"
+   ],
    "external_top": [
     "numpy",
     "pytest"
    ],
    "external_lazy": [],
    "layer": 6,
-   "order": 2,
+   "order": 3,
    "heavy_top": []
   },
   {
@@ -2174,6 +2277,11 @@
   },
   {
    "source": "telugu_asr.cli",
+   "target": "telugu_asr.quant.calibration",
+   "kind": "lazy"
+  },
+  {
+   "source": "telugu_asr.cli",
    "target": "telugu_asr.text.normalize",
    "kind": "lazy"
   },
@@ -2384,11 +2492,6 @@
   },
   {
    "source": "tests.test_data_audio",
-   "target": "telugu_asr.data.respin",
-   "kind": "top"
-  },
-  {
-   "source": "tests.test_data_audio",
    "target": "telugu_asr.quant.calibration",
    "kind": "top"
   },
@@ -2396,6 +2499,16 @@
    "source": "tests.test_data_audio",
    "target": "telugu_asr.types",
    "kind": "top"
+  },
+  {
+   "source": "tests.test_data_audio",
+   "target": "telugu_asr.cli",
+   "kind": "lazy"
+  },
+  {
+   "source": "tests.test_data_audio",
+   "target": "telugu_asr.data.respin",
+   "kind": "lazy"
   },
   {
    "source": "tests.test_eval",
@@ -2446,6 +2559,21 @@
    "source": "tests.test_pipeline_torch",
    "target": "telugu_asr.text.glossary",
    "kind": "top"
+  },
+  {
+   "source": "tests.test_pipeline_torch",
+   "target": "telugu_asr.asr.base",
+   "kind": "lazy"
+  },
+  {
+   "source": "tests.test_pipeline_torch",
+   "target": "telugu_asr.cli",
+   "kind": "lazy"
+  },
+  {
+   "source": "tests.test_pipeline_torch",
+   "target": "telugu_asr.data.manifest",
+   "kind": "lazy"
   },
   {
    "source": "tests.test_text",
@@ -2527,10 +2655,20 @@
   "telugu_asr.data.manifest:read_hypotheses",
   "telugu_asr.data.manifest:read_manifest",
   "telugu_asr.data.manifest:write_manifest",
-  "telugu_asr.data.respin:_read_kaldi_dir",
+  "telugu_asr.data.respin:LoadReport",
+  "telugu_asr.data.respin:RespinSource",
+  "telugu_asr.data.respin:RespinSource.tag",
+  "telugu_asr.data.respin:_load_kaldi",
+  "telugu_asr.data.respin:_load_meta_json",
+  "telugu_asr.data.respin:_make_utt",
   "telugu_asr.data.respin:_read_table",
-  "telugu_asr.data.respin:_wav_path",
-  "telugu_asr.data.respin:respin_to_utterances",
+  "telugu_asr.data.respin:_split_lang_variant_from_dirname",
+  "telugu_asr.data.respin:canonical_dialect",
+  "telugu_asr.data.respin:discover",
+  "telugu_asr.data.respin:load_source",
+  "telugu_asr.data.respin:merge_by_split",
+  "telugu_asr.data.respin:remap_path",
+  "telugu_asr.data.respin:speaker_from_uid",
   "telugu_asr.dialect.model:AttentiveStatsPool",
   "telugu_asr.dialect.model:AttentiveStatsPool.__init__",
   "telugu_asr.dialect.model:AttentiveStatsPool.forward",
@@ -2657,12 +2795,17 @@
   "tests.test_architecture:test_layering",
   "tests.test_architecture:test_no_import_cycles",
   "tests.test_data_audio:_tone",
+  "tests.test_data_audio:_wav",
+  "tests.test_data_audio:test_audit_leakage",
   "tests.test_data_audio:test_config_rejects_unknown_key",
   "tests.test_data_audio:test_energy_vad_finds_two_regions",
   "tests.test_data_audio:test_manifest_roundtrip_utf8",
   "tests.test_data_audio:test_mix_at_snr_hits_target",
   "tests.test_data_audio:test_pipeline_yaml_loads",
-  "tests.test_data_audio:test_respin_adapter_and_audit",
+  "tests.test_data_audio:test_prepare_respin_cli_writes_split_manifests",
+  "tests.test_data_audio:test_respin_asru2023_utt2lang_dialects",
+  "tests.test_data_audio:test_respin_kaldi_tab_separated_with_utt2dialect_and_remap",
+  "tests.test_data_audio:test_respin_native_meta_json",
   "tests.test_data_audio:test_rir_preserves_length_and_rms",
   "tests.test_data_audio:test_split_long",
   "tests.test_data_audio:test_stratified_calibration_balances_dialects",
@@ -2688,6 +2831,7 @@
   "tests.test_pipeline_torch:FakeASR.__init__",
   "tests.test_pipeline_torch:FakeASR.transcribe",
   "tests.test_pipeline_torch:_speech",
+  "tests.test_pipeline_torch:test_decode_per_dialect_pilot_writes_subset_manifest",
   "tests.test_pipeline_torch:test_dialect_head_shapes_and_mask",
   "tests.test_pipeline_torch:test_dynamic_int8_shrinks_linear_model",
   "tests.test_pipeline_torch:test_pipeline_happy_path_with_glossary",
@@ -2889,6 +3033,18 @@
   },
   {
    "source": "telugu_asr.cli:_cmd_decode",
+   "target": "telugu_asr.data.manifest:write_manifest",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "telugu_asr.cli:_cmd_decode",
+   "target": "telugu_asr.quant.calibration:stratified_calibration_set",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "telugu_asr.cli:_cmd_decode",
    "target": "telugu_asr.text.normalize:normalize_for_mt",
    "kind": "call",
    "via": ""
@@ -2919,7 +3075,19 @@
   },
   {
    "source": "telugu_asr.cli:_cmd_prepare_respin",
-   "target": "telugu_asr.data.respin:respin_to_utterances",
+   "target": "telugu_asr.data.respin:discover",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "telugu_asr.cli:_cmd_prepare_respin",
+   "target": "telugu_asr.data.respin:load_source",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "telugu_asr.cli:_cmd_prepare_respin",
+   "target": "telugu_asr.data.respin:merge_by_split",
    "kind": "call",
    "via": ""
   },
@@ -2990,32 +3158,104 @@
    "via": ""
   },
   {
-   "source": "telugu_asr.data.respin:_read_kaldi_dir",
+   "source": "telugu_asr.data.respin:_load_kaldi",
+   "target": "telugu_asr.data.respin:LoadReport",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "telugu_asr.data.respin:_load_kaldi",
+   "target": "telugu_asr.data.respin:_make_utt",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "telugu_asr.data.respin:_load_kaldi",
    "target": "telugu_asr.data.respin:_read_table",
    "kind": "call",
    "via": ""
   },
   {
-   "source": "telugu_asr.data.respin:respin_to_utterances",
+   "source": "telugu_asr.data.respin:_load_kaldi",
+   "target": "telugu_asr.data.respin:canonical_dialect",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "telugu_asr.data.respin:_load_kaldi",
+   "target": "telugu_asr.data.respin:remap_path",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "telugu_asr.data.respin:_load_kaldi",
+   "target": "telugu_asr.data.respin:speaker_from_uid",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "telugu_asr.data.respin:_load_meta_json",
+   "target": "telugu_asr.data.respin:LoadReport",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "telugu_asr.data.respin:_load_meta_json",
+   "target": "telugu_asr.data.respin:_make_utt",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "telugu_asr.data.respin:_load_meta_json",
+   "target": "telugu_asr.data.respin:remap_path",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "telugu_asr.data.respin:_load_meta_json",
+   "target": "telugu_asr.data.respin:speaker_from_uid",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "telugu_asr.data.respin:_make_utt",
    "target": "telugu_asr.data.manifest:Utterance",
    "kind": "call",
    "via": ""
   },
   {
-   "source": "telugu_asr.data.respin:respin_to_utterances",
-   "target": "telugu_asr.data.respin:_read_kaldi_dir",
+   "source": "telugu_asr.data.respin:_make_utt",
+   "target": "telugu_asr.data.respin:canonical_dialect",
    "kind": "call",
    "via": ""
   },
   {
-   "source": "telugu_asr.data.respin:respin_to_utterances",
-   "target": "telugu_asr.data.respin:_wav_path",
-   "kind": "call",
-   "via": ""
-  },
-  {
-   "source": "telugu_asr.data.respin:respin_to_utterances",
+   "source": "telugu_asr.data.respin:_make_utt",
    "target": "telugu_asr.text.normalize:normalize_for_mt",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "telugu_asr.data.respin:discover",
+   "target": "telugu_asr.data.respin:RespinSource",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "telugu_asr.data.respin:discover",
+   "target": "telugu_asr.data.respin:_split_lang_variant_from_dirname",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "telugu_asr.data.respin:load_source",
+   "target": "telugu_asr.data.respin:_load_kaldi",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "telugu_asr.data.respin:load_source",
+   "target": "telugu_asr.data.respin:_load_meta_json",
    "kind": "call",
    "via": ""
   },
@@ -3620,6 +3860,24 @@
    "via": ""
   },
   {
+   "source": "tests.test_data_audio:test_audit_leakage",
+   "target": "telugu_asr.data.audit:leakage",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "tests.test_data_audio:test_audit_leakage",
+   "target": "telugu_asr.data.audit:summarize",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "tests.test_data_audio:test_audit_leakage",
+   "target": "telugu_asr.data.manifest:Utterance",
+   "kind": "call",
+   "via": ""
+  },
+  {
    "source": "tests.test_data_audio:test_config_rejects_unknown_key",
    "target": "telugu_asr.config:load_pipeline_config",
    "kind": "call",
@@ -3674,20 +3932,62 @@
    "via": ""
   },
   {
-   "source": "tests.test_data_audio:test_respin_adapter_and_audit",
-   "target": "telugu_asr.data.audit:leakage",
+   "source": "tests.test_data_audio:test_prepare_respin_cli_writes_split_manifests",
+   "target": "telugu_asr.cli:main",
    "kind": "call",
    "via": ""
   },
   {
-   "source": "tests.test_data_audio:test_respin_adapter_and_audit",
-   "target": "telugu_asr.data.audit:summarize",
+   "source": "tests.test_data_audio:test_prepare_respin_cli_writes_split_manifests",
+   "target": "telugu_asr.data.manifest:read_manifest",
    "kind": "call",
    "via": ""
   },
   {
-   "source": "tests.test_data_audio:test_respin_adapter_and_audit",
-   "target": "telugu_asr.data.respin:respin_to_utterances",
+   "source": "tests.test_data_audio:test_respin_asru2023_utt2lang_dialects",
+   "target": "telugu_asr.data.respin:discover",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "tests.test_data_audio:test_respin_asru2023_utt2lang_dialects",
+   "target": "telugu_asr.data.respin:load_source",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "tests.test_data_audio:test_respin_kaldi_tab_separated_with_utt2dialect_and_remap",
+   "target": "telugu_asr.data.respin:discover",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "tests.test_data_audio:test_respin_kaldi_tab_separated_with_utt2dialect_and_remap",
+   "target": "telugu_asr.data.respin:load_source",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "tests.test_data_audio:test_respin_kaldi_tab_separated_with_utt2dialect_and_remap",
+   "target": "tests.test_data_audio:_wav",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "tests.test_data_audio:test_respin_native_meta_json",
+   "target": "telugu_asr.data.respin:discover",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "tests.test_data_audio:test_respin_native_meta_json",
+   "target": "telugu_asr.data.respin:load_source",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "tests.test_data_audio:test_respin_native_meta_json",
+   "target": "tests.test_data_audio:_wav",
    "kind": "call",
    "via": ""
   },
@@ -3856,6 +4156,36 @@
   {
    "source": "tests.test_eval:test_pswer_lexicon_mode",
    "target": "telugu_asr.eval.pswer:PSWER",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "tests.test_pipeline_torch:test_decode_per_dialect_pilot_writes_subset_manifest",
+   "target": "telugu_asr.cli:main",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "tests.test_pipeline_torch:test_decode_per_dialect_pilot_writes_subset_manifest",
+   "target": "telugu_asr.data.manifest:Utterance",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "tests.test_pipeline_torch:test_decode_per_dialect_pilot_writes_subset_manifest",
+   "target": "telugu_asr.data.manifest:read_manifest",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "tests.test_pipeline_torch:test_decode_per_dialect_pilot_writes_subset_manifest",
+   "target": "telugu_asr.data.manifest:write_manifest",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "tests.test_pipeline_torch:test_decode_per_dialect_pilot_writes_subset_manifest",
+   "target": "tests.test_pipeline_torch:FakeASR.__init__",
    "kind": "call",
    "via": ""
   },
@@ -4465,15 +4795,15 @@
  "stats": {
   "modules": 27,
   "tests": 5,
-  "loc": 2130,
-  "symbols": 178,
-  "import_edges": 52,
-  "lazy_edges": 13,
-  "call_edges": 151,
+  "loc": 2335,
+  "symbols": 188,
+  "import_edges": 53,
+  "lazy_edges": 14,
+  "call_edges": 167,
   "dispatch_edges": 10
  },
  "meta": {
-  "commit": "3a83b2e",
-  "generated": "2026-10-15 19:03 UTC"
+  "commit": "6890d35",
+  "generated": "2026-10-16 07:32 UTC"
  }
 }

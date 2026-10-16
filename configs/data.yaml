@@ -1,11 +1,16 @@
 # Data preparation config.
 respin:
-  # Kaldi-style data dir per split (wav.scp, text, utt2spk). VERIFY against your RESPIN release:
-  # the exact layout of the copy you hold has not been confirmed.
-  root: data/raw/respin_te
-  splits: [train, dev, test]
-  # How a dialect label is derived from an utterance/speaker id. RESPIN encodes dialect as D1..D4.
-  dialect_regex: "(D[1-4])"
+  # Folder you downloaded RESPIN-S1.0 into. Splits are found automatically:
+  #   native release: IISc_RESPIN_<split>_te_<variant>/meta_<split>_te_<variant>.json
+  #   Kaldi dirs:     <anything>/{train,dev,test}_te*/wav.scp + text (+ utt2dialect)
+  # Examples:  ~/Desktop/RESPIN   |   C:/Users/Ken/Desktop/RESPIN   (or pass --root)
+  root: ~/Desktop/RESPIN
+  language: te
+  format: auto                 # auto | meta_json | kaldi
+  check_audio_exists: true     # every wav is checked; missing ones go to *.problems.txt
+  # Rewrite absolute wav.scp paths written on another machine (Kaldi layout only), e.g.
+  # wav_prefix_map: {"/data/Database/RESPIN/Telugu/": "~/Desktop/RESPIN/audio/"}
+  wav_prefix_map: {}
   out_dir: data/manifests
 
 # Native RESPIN 4-way labels -> 3-way regional labels used in the supervisor's brief.

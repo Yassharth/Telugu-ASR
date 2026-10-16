@@ -2,7 +2,7 @@
 
 Commands
   translate      audio file -> Telugu transcript + translation (+ dialect) as JSON
-  prepare-respin RESPIN Kaldi dirs -> JSONL manifests (+ problems log)
+  prepare-respin RESPIN-S1.0 folder (meta JSON or Kaldi dirs) -> JSONL manifests (+ problems log)
   audit          per-split/per-dialect stats and train/test leakage check
   decode         batch ASR over a manifest -> hyps.jsonl (decoder / backend overrides for WP2)
   eval           score hyps.jsonl against a manifest -> per-dialect report with CIs
@@ -35,19 +35,56 @@ def _cmd_translate(args: argparse.Namespace) -> int:
 
 
 def _cmd_prepare_respin(args: argparse.Namespace) -> int:
+    from collections import Counter
+
     from telugu_asr.data.manifest import write_manifest
-    from telugu_asr.data.respin import respin_to_utterances
+    from telugu_asr.data.respin import discover, load_source, merge_by_split
 
     cfg = load_yaml(args.config)
     r = cfg["respin"]
-    out_dir = Path(r.get("out_dir", "data/manifests"))
-    for split in r.get("splits", ["train", "dev", "test"]):
-        utts, problems = respin_to_utterances(
-            r["root"], split, r.get("dialect_regex", r"(D[1-4])"), cfg.get("dialect3_map")
+    root = Path(args.root or r["root"]).expanduser()
+    lang = r.get("language", "te")
+    if not root.is_dir():
+        print(f"RESPIN folder not found: {root}  (set respin.root in {args.config} or pass --root)", file=sys.stderr)
+        return 1
+    sources = discover(root, lang, r.get("format", "auto"))
+    if not sources:
+        print(
+            f"No RESPIN {lang!r} splits found under {root}.\n"
+            "Expected meta_<split>_<lang>_<variant>.json files (native release) or Kaldi folders "
+            "containing wav.scp + text (e.g. test_te/). Check --root.",
+            file=sys.stderr,
         )
-        n = write_manifest(utts, out_dir / f"respin_te_{split}.jsonl")
-        (out_dir / f"respin_te_{split}.problems.txt").write_text("\n".join(problems) + "\n", encoding="utf-8")
-        print(f"{split}: {n} utterances, {len(problems)} problems")
+        return 1
+    print(f"Found {len(sources)} split(s) under {root}:")
+    for s in sources:
+        print(f"  {s.tag:<16} {s.kind:<9} {s.path}")
+    if args.list:
+        return 0
+
+    out_dir = Path(args.out_dir or r.get("out_dir", "data/manifests")).expanduser()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    check = r.get("check_audio_exists", True) and not args.no_check_audio
+    loaded = []
+    for s in sources:
+        utts, rep = load_source(s, lang, cfg.get("dialect3_map"), r.get("wav_prefix_map"), check)
+        loaded.append((s, utts))
+        stem = f"respin_{lang}_{s.tag}"
+        if s.variant:  # per-variant file; the plain per-split union is written below
+            write_manifest(utts, out_dir / f"{stem}.jsonl")
+        (out_dir / f"{stem}.problems.txt").write_text("\n".join(rep.problems) + "\n", encoding="utf-8")
+        extra = f", {rep.other_language} other-language skipped" if rep.other_language else ""
+        miss = f", {rep.missing_audio} missing audio" if rep.missing_audio else ""
+        print(f"{s.tag}: {len(utts)} utterances, {len(rep.problems)} problems{miss}{extra} -> {stem}.problems.txt")
+    for split, utts in sorted(merge_by_split(loaded).items()):
+        path = out_dir / f"respin_{lang}_{split}.jsonl"
+        write_manifest(utts, path)
+        hours = sum(u.duration for u in utts) / 3600
+        dial = Counter(u.dialect or "none" for u in utts)
+        spk = len({u.speaker for u in utts})
+        print(f"==> {path}: {len(utts)} utts, {hours:.2f} h, {spk} speakers, dialects {dict(sorted(dial.items()))}")
+    if any(u.dialect is None for _, us in loaded for u in us):
+        print("WARNING: some utterances have no dialect label; per-dialect results will show them as 'unknown'.")
     return 0
 
 
@@ -66,16 +103,31 @@ def _cmd_audit(args: argparse.Namespace) -> int:
 def _cmd_decode(args: argparse.Namespace) -> int:
     from telugu_asr.asr.base import build_asr
     from telugu_asr.audio.io import AudioError, load_audio
-    from telugu_asr.data.manifest import read_manifest
+    from telugu_asr.data.manifest import read_manifest, write_manifest
+    from telugu_asr.quant.calibration import stratified_calibration_set
     from telugu_asr.text.normalize import normalize_for_mt
 
     cfg = load_pipeline_config(args.config)
     if args.decoder:
         cfg.asr = replace(cfg.asr, decoder=args.decoder)
-    asr = build_asr(cfg.asr)
     utts = read_manifest(args.manifest)
+    if args.dialect:
+        utts = [u for u in utts if u.dialect == args.dialect]
+    if args.per_dialect:
+        # Small, dialect-balanced pilot: K utterances per dialect, at most 2 per speaker.
+        n_groups = len({u.dialect for u in utts}) or 1
+        utts = stratified_calibration_set(utts, args.per_dialect * n_groups, max_per_speaker=2, seed=args.seed)
+    if args.limit:
+        utts = utts[: args.limit]
+    if not utts:
+        print("no utterances selected", file=sys.stderr)
+        return 1
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
+    subset = len(utts) != len(read_manifest(args.manifest))
+    if subset:  # eval must score exactly the decoded utterances, not the full manifest
+        write_manifest(utts, out.with_name("manifest.jsonl"))
+    asr = build_asr(cfg.asr)
     errors = 0
     with out.open("w", encoding="utf-8") as fh:
         for i in range(0, len(utts), args.batch_size):
@@ -90,7 +142,10 @@ def _cmd_decode(args: argparse.Namespace) -> int:
                     fh.write(json.dumps({"id": u.id, "hyp": "", "error": str(e)}, ensure_ascii=False) + "\n")
             for u, hyp in zip(ok, asr.transcribe(wavs, cfg.audio.sample_rate), strict=True):
                 fh.write(json.dumps({"id": u.id, "hyp": normalize_for_mt(hyp)}, ensure_ascii=False) + "\n")
+            print(f"  {min(i + args.batch_size, len(utts))}/{len(utts)}", file=sys.stderr, end="\r")
     print(f"wrote {out} ({len(utts)} utterances, {errors} audio errors, decoder={cfg.asr.decoder})")
+    if subset:
+        print(f"subset manifest: {out.with_name('manifest.jsonl')}  (pass it to `eval --manifest`)")
     return 0
 
 
@@ -126,6 +181,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("prepare-respin")
     p.add_argument("--config", default="configs/data.yaml")
+    p.add_argument("--root", help="folder holding the RESPIN download, e.g. ~/Desktop/RESPIN")
+    p.add_argument("--out-dir", dest="out_dir")
+    p.add_argument("--list", action="store_true", help="only show the splits that were found")
+    p.add_argument("--no-check-audio", action="store_true", help="skip checking that each wav exists")
     p.set_defaults(fn=_cmd_prepare_respin)
 
     a = sub.add_parser("audit")
@@ -139,6 +198,10 @@ def build_parser() -> argparse.ArgumentParser:
     d.add_argument("--config", default="configs/pipeline.yaml")
     d.add_argument("--decoder", choices=["ctc", "rnnt"])
     d.add_argument("--batch-size", type=int, default=16)
+    d.add_argument("--dialect", help="only this dialect, e.g. D3")
+    d.add_argument("--per-dialect", type=int, help="pilot: K utterances per dialect (max 2 per speaker)")
+    d.add_argument("--limit", type=int, help="first N utterances after filtering")
+    d.add_argument("--seed", type=int, default=13)
     d.set_defaults(fn=_cmd_decode)
 
     e = sub.add_parser("eval")
