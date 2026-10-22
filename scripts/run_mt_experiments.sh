@@ -3,7 +3,7 @@
 #
 # Prereqs: pip install -e ".[models,train]"; huggingface-cli login and accept the IndicTrans2 terms
 #          (the ai4bharat/indictrans2-* repos are gated); data prepared as in docs/SETUP.md §5.
-# Run one stage at a time:  scripts/run_mt_experiments.sh e1   (stages: e1 e6 e2 base e8 e4 e3 e5 prereg)
+# Run stages in order:  scripts/run_mt_experiments.sh e1 e6 e2 base e8   (stages: e1 e6 e2 base e8 e4 e3 e5 prereg)
 # CPU is enough for e1 e6 e2 base e8 e4 and the benchmarks; e3/e5 training wants a GPU.
 set -euo pipefail
 
@@ -17,8 +17,8 @@ IN22CONV=$D/in22_conv_te_en.jsonl         # mt-testset from IN22-Conv
 ASR=$D/respin_test_asr_pairs.jsonl        # asr-pairs on RESPIN test (teacher pseudo-references)
 TELUGU_CORPUS=${TELUGU_CORPUS:-$D/te_corpus.txt}   # Telugu text for vocabulary trimming / KD
 
-stage=${1:-help}
-case "$stage" in
+run_stage() {
+case "$1" in
 e1)  # Tokenizer diagnostics per dialect (RESPIN test) and per benchmark
   telugu-asr tokstats --model-id "$MODEL" --input "$RESPIN_TEST" --input "$FLORES" --input "$IN22CONV" \
     --reference-group D1 --out-dir runs/E1
@@ -87,3 +87,10 @@ prereg)
   sed -n '2,6p' "$0"
   ;;
 esac
+}
+
+if [ "$#" -eq 0 ]; then run_stage help; fi
+for stage in "$@"; do
+  echo "== stage $stage" >&2
+  run_stage "$stage"
+done

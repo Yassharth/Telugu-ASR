@@ -24,12 +24,14 @@ How each is addressed, and what is still unmeasured: [docs/ARCHITECTURE.md](docs
 |---|---|
 | Pipeline orchestration, audio I/O, VAD, augmentation | Implemented, unit-tested |
 | IndicConformer wrappers (HF 600M, NeMo Telugu) | Implemented, **not run in CI** (gated weights) |
-| IndicTrans2 wrapper + structural-token / glossary protection | Implemented; sentinel survival through IT2 **unmeasured** |
+| IndicTrans2 wrapper + structural-token / glossary protection | Implemented; sentinel survival through IT2 **unmeasured** (E2 measures it) |
+| Agglutination text layer: aksharas, nasal canonicalisation, glossary suffix modes + stem variants | Implemented, unit-tested; defaults unchanged until pre-registered experiments pass |
+| MT experiment tooling E1–E8: tokenizer diagnostics, probes, chrF++ with CIs, vocab trimming, shallow-decoder student, LoRA/full training with SentencePiece sampling, CPU bench, pre-registration check | Implemented; tested on fakes and tiny models; **not yet run on IndicTrans2 weights** |
 | Dialect-ID head + trainer | Implemented; **not trained** |
 | Evaluation harness (WER, CER, CER-no-space, PS-WER v0, per-dialect CIs, paired tests) | Implemented, unit-tested |
 | RESPIN adapter + audit | Reads the native `meta_*.json` release and Kaldi dirs; **not yet run on real Telugu data** ([setup](docs/SETUP.md#4-connect-the-respin-folder-on-your-computer)) |
 | INT8 (dynamic), sensitivity scan, stratified calibration | Implemented; no Telugu numbers yet |
-| Distillation, on-device export, app | Not started |
+| ASR distillation, on-device export, app | Not started (MT student tooling exists: E5) |
 
 ## Quickstart
 ```bash
@@ -38,6 +40,8 @@ pip install -e ".[models]" && huggingface-cli login       # then:
 telugu-asr translate clip.wav --target en --decoder ctc
 ```
 Research pilot (zero-shot, per-dialect, CTC vs RNNT): `scripts/run_baseline.sh`.
+MT agglutination experiments (E1–E8, criteria pre-registered in `configs/mt_experiments.yaml`):
+`scripts/run_mt_experiments.sh e1 e6 e2 base e8` then `telugu-asr prereg` ([setup](docs/SETUP.md#5-mt-agglutination-experiments-e1e8)).
 
 ## Docs
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md) – pipeline, contracts, evaluation design, known gaps
@@ -51,7 +55,7 @@ Research pilot (zero-shot, per-dialect, CTC vs RNNT): `scripts/run_baseline.sh`.
 | Asset | Licence / access |
 |---|---|
 | `ai4bharat/indic-conformer-600m-multilingual` | MIT, HF-gated |
-| `ai4bharat/indictrans2-indic-en-dist-200M`, `indic-indic-dist-320M` | MIT |
+| `ai4bharat/indictrans2-indic-en-dist-200M`, `indic-indic-dist-320M` (teacher `indic-en-1B`) | MIT, HF-gated (accept terms) |
 | RESPIN-S1.0 (IISc SPIRE) | Licence **unconfirmed**; do not redistribute derived weights until checked |
 
 No audio, transcripts or checkpoints are committed (`.gitignore`).

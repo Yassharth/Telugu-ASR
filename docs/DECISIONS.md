@@ -37,4 +37,49 @@ Each entry: decision, alternatives, evidence, and what would reverse it.
 
 ## ADR-007 Sentinel protection for structural tokens and glossary
 - **Decision:** `XPH<n>X` sentinels, tolerant restore, append-on-drop.
-- **Open:** sentinel survival rate through IndicProcessor + IndicTrans2 must be measured (roadmap phase 3).
+- **Open:** sentinel survival rate through IndicProcessor + IndicTrans2 must be measured (roadmap phase 3);
+  `probe --glossary` now reports it per suffix mode (E2).
+
+## ADR-008 Agglutination is handled on the MT encoder side, retrofit before retrain
+- **Decision:** keep IndicTrans2-Dist and its tokenizer; add measurement (E1, E6), input-side fixes
+  (E2 glossary suffix modes, E8 canonicalisation), subword-regularised fine-tuning (E3) and
+  vocabulary trimming (E4) before any architecture change. A deep-encoder/shallow-decoder student
+  (E5) is the only retrain on the plan.
+- **Alternatives:** morphology-aware or grapheme-aware tokenizer with re-distillation (E7);
+  character/byte encoders; segmental or latent-morphology decoders.
+- **Evidence:** the measured te→en losses are register (−13.2 chrF++ FLORES → IN22-Conv) and
+  distillation (−1.8 on IN22-Gen), not segmentation; best published morphology-input gains are
+  1.71–2.48 BLEU, low-resource only, never on Telugu; character models show "neither better domain
+  robustness, nor better morphological generalization" [agglutination-mt-research].
+- **Reverse if:** an E1 trigger fires (stem inconsistency > 15%, or a dialect > 1.10× D1 pieces per
+  word), which starts E7.
+
+## ADR-009 Glossary suffix handling is a pre-registered research variable
+- **Decision:** `text.glossary_suffix_mode` = `attach` (sentinel + suffix glued, the previous
+  behaviour) stays the default; `separate` and `swallow` exist for E2.
+- **Why not switch now:** IT2 never saw `XPH0X లో` in training; `attach` keeps the suffix
+  word-internal as in training text. Whether either beats `swallow` (and whether `separate` beats
+  `attach`) is measured, with thresholds fixed in `configs/mt_experiments.yaml` before running.
+- **Reverse if:** E2b passes (≥ +5 case points, chrF++ ≥ −0.3, sentinel survival ≥ −2 vs attach).
+
+## ADR-010 MT-input canonicalisation is opt-in and never touches the transcript
+- **Decision:** `canonicalize_for_mt` (nasal + virama → anusvara, re-attach bound suffixes ASR
+  split off) runs only on the copy sent to MT, behind two config flags; the reported transcript
+  keeps the ASR spelling. The nasal rule is shared with PS-WER (`text/orthography.py`).
+- **Evidence:** none published for this effect; E8 measures it on ASR input and FLORES.
+- **Reverse if:** E8 passes; then enable by default for te→en.
+
+## ADR-011 Latency lever is decoder depth, not finer units
+- **Decision:** E5 builds 18-2 / 18-4 students from IT2-Dist and trains them on teacher outputs.
+- **Evidence:** 12-1 vs 6-6 at 2.7–2.9× batch-1 speed with equal or better BLEU (GPU, with
+  distillation; the only CPU figure found is +24% sentences/s with −2.7 BLEU); byte input would be
+  ~7.6× longer and exceed the 256-position limit [agglutination-mt-research].
+- **Risk:** the published speedups are GPU numbers and need KD data at scale; E5's criterion is a
+  measured CPU speedup (≥ 1.5×) with ≤ 1.0 chrF++ loss.
+
+## ADR-012 MT experiments are pre-registered and checked mechanically
+- **Decision:** `configs/mt_experiments.yaml` holds every success criterion as an expression over
+  result files; `telugu-asr prereg` reports PASS / FAIL / MISSING per criterion and a verdict per
+  experiment. Thresholds from the research report are `origin: report`; ones added with the
+  implementation (E2b, E8) are `origin: implementation` and should be confirmed before the first run.
+- **Rule:** a threshold is never edited after results exist; a new version is added instead.
