@@ -348,7 +348,7 @@ python tools/codegraph_ts.py        # → docs/graphs/ts/
 | --- | --- |
 | `codegraph.json` | nodes, edges, metrics, Mermaid sources |
 | `codegraph.graphml` | `nx.read_graphml`, Gephi, yEd |
-| `codegraph.cypher` | Memgraph / Neo4j (`mgconsole < codegraph.cypher`); every node also has the `:Code` label |
+| `codegraph.cypherl` | Memgraph (Lab → Import → CYPHERL, or `mgconsole < codegraph.cypherl`); every node also has the `:Code` label. Neo4j 5 needs the index line rewritten as `CREATE INDEX FOR (n:Code) ON (n.id)` |
 | `class_diagram.mmd` | UML class diagram, all src packages |
 | `sequence_*.mmd` | translate, SafeTranslator, eval, decode, mt-eval, mt-train |
 

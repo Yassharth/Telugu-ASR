@@ -1273,8 +1273,12 @@ def mermaid_sequence(b: Builder, entry: str, depth: int = 3, title: str = "") ->
 
 
 def cypher(b: Builder) -> str:
+    """CYPHERL for Memgraph: one query per line (no comment lines), index first, nodes, then relationships.
+
+    Import: Memgraph Lab -> Import -> CYPHERL file, or ``mgconsole < codegraph.cypherl``. Every node also
+    carries the ``:Code`` label so relationship MATCHes use the ``:Code(id)`` index.
+    """
     out = [
-        "// Memgraph import: mgconsole < codegraph.cypher  (every node also carries the :Code label)",
         "MATCH (n:Code) DETACH DELETE n;",
         "CREATE INDEX ON :Code(id);",
     ]
@@ -1350,7 +1354,7 @@ def main() -> None:
     }
     (out / "codegraph.json").write_text(json.dumps(data, ensure_ascii=False, indent=1))
     nx.write_graphml(g, out / "codegraph.graphml")
-    (out / "codegraph.cypher").write_text(cypher(b))
+    (out / "codegraph.cypherl").write_text(cypher(b))
     (out / "class_diagram.mmd").write_text(data["mermaid"]["class_all"])
     for k, v in seq_out.items():
         (out / f"sequence_{k}.mmd").write_text(v)

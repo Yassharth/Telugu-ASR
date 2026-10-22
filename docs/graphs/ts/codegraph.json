@@ -1,9 +1,9 @@
 {
  "meta": {
   "generator": "tools/codegraph_ts.py (tree-sitter-python + networkx)",
-  "commit": "b950cfb",
+  "commit": "295f6cd",
   "branch": "feat/codegraph-ts",
-  "generated": "2026-10-22 18:44 UTC",
+  "generated": "2026-10-22 19:14 UTC",
   "node_kinds": {
    "module": 70,
    "class": 77,
@@ -10405,8 +10405,8 @@
    "layer": "tests",
    "file": "tests/test_codegraph_ts.py",
    "line": 1,
-   "end_line": 73,
-   "loc": 55,
+   "end_line": 74,
+   "loc": 56,
    "doc": "Tree-sitter code graph (tools/codegraph_ts.py) on this repository. Skipped without the ``graphs`` extra.",
    "signature": "",
    "decorators": [],
@@ -10470,8 +10470,8 @@
    "layer": "tests",
    "file": "tests/test_codegraph_ts.py",
    "line": 34,
-   "end_line": 43,
-   "loc": 10,
+   "end_line": 44,
+   "loc": 11,
    "doc": "",
    "signature": "test_protocol_calls_and_dispatch(graph)",
    "decorators": [],
@@ -10490,8 +10490,8 @@
    "package": "tests",
    "layer": "tests",
    "file": "tests/test_codegraph_ts.py",
-   "line": 46,
-   "end_line": 50,
+   "line": 47,
+   "end_line": 51,
    "loc": 5,
    "doc": "",
    "signature": "test_cli_commands_resolve_to_handlers(graph)",
@@ -10511,8 +10511,8 @@
    "package": "tests",
    "layer": "tests",
    "file": "tests/test_codegraph_ts.py",
-   "line": 53,
-   "end_line": 60,
+   "line": 54,
+   "end_line": 61,
    "loc": 8,
    "doc": "",
    "signature": "test_lazy_imports_and_no_cycles(graph)",
@@ -10532,8 +10532,8 @@
    "package": "tests",
    "layer": "tests",
    "file": "tests/test_codegraph_ts.py",
-   "line": 63,
-   "end_line": 72,
+   "line": 64,
+   "end_line": 73,
    "loc": 10,
    "doc": "",
    "signature": "test_mermaid_sequence_keeps_control_flow(graph)",
@@ -27197,7 +27197,7 @@
    "kind": "references",
    "lazy": false,
    "via": "direct",
-   "line": 47
+   "line": 48
   },
   {
    "src": "tests.test_codegraph_ts.test_lazy_imports_and_no_cycles",
@@ -27205,7 +27205,7 @@
    "kind": "references",
    "lazy": false,
    "via": "direct",
-   "line": 54
+   "line": 55
   },
   {
    "src": "tests.test_codegraph_ts.test_mermaid_sequence_keeps_control_flow",
@@ -27213,7 +27213,7 @@
    "kind": "references",
    "lazy": false,
    "via": "direct",
-   "line": 64
+   "line": 65
   },
   {
    "src": "tests.test_data_audio.test_validate_rejects_bad_audio",
@@ -30567,267 +30567,135 @@
   ],
   "unresolved_calls_total": 3186,
   "fan": {
-   "telugu_asr.mt.train.encode_pairs": {
+   "telugu_asr.cli_mt.register": {
     "in": 1,
+    "out": 15
+   },
+   "telugu_asr.data.respin.Source.tag": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.cli_mt._cmd_mt_testset": {
+    "in": 2,
+    "out": 0
+   },
+   "telugu_asr.text.chunking.whitespace_token_count": {
+    "in": 2,
+    "out": 0
+   },
+   "telugu_asr.data.manifest.read_hypotheses": {
+    "in": 2,
+    "out": 1
+   },
+   "telugu_asr.eval.metrics._unit_cost": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.data.respin._discover_kaldi": {
+    "in": 1,
+    "out": 2
+   },
+   "telugu_asr.data.respin.discover": {
+    "in": 1,
+    "out": 2
+   },
+   "telugu_asr.eval.pswer.PSWER.sub_cost": {
+    "in": 1,
+    "out": 2
+   },
+   "telugu_asr.mt.it2.SourceEncoder.ids": {
+    "in": 1,
+    "out": 1
+   },
+   "telugu_asr.mt.train.train": {
+    "in": 1,
+    "out": 11
+   },
+   "telugu_asr.text.akshara.akshara_offsets": {
+    "in": 3,
+    "out": 1
+   },
+   "telugu_asr.data.audit.leakage": {
+    "in": 1,
+    "out": 1
+   },
+   "telugu_asr.text.normalize.normalize_for_mt": {
+    "in": 7,
+    "out": 1
+   },
+   "telugu_asr.asr.indicconformer.NeMoIndicConformer.transcribe": {
+    "in": 1,
+    "out": 1
+   },
+   "telugu_asr.eval.metrics.english_span_exact_match": {
+    "in": 1,
+    "out": 1
+   },
+   "telugu_asr.text.orthography.to_devanagari": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.text.glossary.stem_variants": {
+    "in": 1,
+    "out": 1
+   },
+   "telugu_asr.mt.vocab_trim.plan_trim": {
+    "in": 1,
+    "out": 1
+   },
+   "telugu_asr.config._build": {
+    "in": 2,
+    "out": 1
+   },
+   "telugu_asr.eval.pswer._levenshtein": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.data.audit._key": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.eval.mt_eval.paired": {
+    "in": 1,
+    "out": 6
+   },
+   "telugu_asr.text.glossary.Glossary.__post_init__": {
+    "in": 0,
     "out": 3
    },
-   "telugu_asr.dialect.model.DialectClassifier.__init__": {
+   "telugu_asr.dialect.model.AttentiveStatsPool.forward": {
     "in": 0,
     "out": 0
    },
-   "telugu_asr.asr.indicconformer.HFIndicConformer.__init__": {
-    "in": 0,
-    "out": 0
-   },
-   "telugu_asr.eval.metrics.wer_nospace_counts": {
+   "telugu_asr.mt.base.SafeTranslator.translate": {
     "in": 1,
     "out": 1
    },
-   "telugu_asr.cli_mt._read_rows": {
-    "in": 3,
-    "out": 0
-   },
-   "telugu_asr.eval.prereg._check": {
+   "telugu_asr.mt.bench.peak_rss_mb": {
     "in": 1,
-    "out": 1
-   },
-   "telugu_asr.eval.mt_eval.read_test_set": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.eval.tokstats._Acc.stem_consistency": {
-    "in": 1,
-    "out": 1
-   },
-   "telugu_asr.mt.student._renumber": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.asr.base.build_asr": {
-    "in": 2,
     "out": 0
    },
    "telugu_asr.cli_mt._cmd_probe": {
     "in": 2,
     "out": 12
    },
-   "telugu_asr.eval.tokstats.is_indic_word": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.mt.it2.SourceEncoder.pieces": {
-    "in": 1,
-    "out": 2
-   },
-   "telugu_asr.mt.base.SafeTranslator.translate": {
-    "in": 1,
-    "out": 1
-   },
-   "telugu_asr.text.akshara.akshara_offsets": {
-    "in": 3,
-    "out": 1
-   },
-   "telugu_asr.eval.metrics.bleu": {
-    "in": 0,
-    "out": 0
-   },
-   "telugu_asr.audio.augment.augment": {
-    "in": 0,
-    "out": 2
-   },
-   "telugu_asr.eval.probes.load_probes": {
-    "in": 1,
-    "out": 1
-   },
-   "telugu_asr.cli_mt._cmd_mt_bench": {
+   "telugu_asr.text.normalize.canonicalize_for_mt": {
     "in": 2,
-    "out": 10
-   },
-   "telugu_asr.data.manifest.read_hypotheses": {
-    "in": 2,
-    "out": 1
-   },
-   "telugu_asr.eval.tokstats.tokenizer_stats": {
-    "in": 1,
-    "out": 3
-   },
-   "telugu_asr.eval.pswer.PSWER.sub_cost": {
-    "in": 1,
     "out": 2
    },
-   "telugu_asr.eval.mt_eval.evaluate": {
-    "in": 1,
-    "out": 7
-   },
-   "telugu_asr.mt.indictrans2.repair_sinusoidal_positions": {
-    "in": 2,
-    "out": 0
-   },
-   "telugu_asr.data.respin._apply_prefix_map": {
+   "telugu_asr.audio.augment.mix_at_snr": {
     "in": 1,
     "out": 0
    },
-   "telugu_asr.eval.fairness.paired_comparison": {
+   "telugu_asr.mt.student._renumber": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.pipeline.TeluguSpeechTranslator.run_file": {
     "in": 1,
     "out": 2
-   },
-   "telugu_asr.eval.prereg.evaluate_expression": {
-    "in": 1,
-    "out": 2
-   },
-   "telugu_asr.data.respin._load_kaldi": {
-    "in": 1,
-    "out": 7
-   },
-   "telugu_asr.eval.fairness._boot_rates": {
-    "in": 1,
-    "out": 2
-   },
-   "telugu_asr.mt.it2.spm_model_type": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.eval.harness.score": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.eval.probes.compare": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.cli_mt._cmd_trim_verify": {
-    "in": 2,
-    "out": 8
-   },
-   "telugu_asr.eval.fairness._rate": {
-    "in": 3,
-    "out": 0
-   },
-   "telugu_asr.mt.train._loss": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.cli_mt._mt_common": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.text.glossary.english_plural": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.data.respin.Source.tag": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.eval.pswer.PSWER.counts": {
-    "in": 1,
-    "out": 3
-   },
-   "telugu_asr.cli_mt._target_pieces": {
-    "in": 1,
-    "out": 2
-   },
-   "telugu_asr.mt.train.collate": {
-    "in": 2,
-    "out": 1
-   },
-   "telugu_asr.data.manifest.Utterance.from_json": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.dialect.model.DialectHead.forward": {
-    "in": 0,
-    "out": 0
    },
    "telugu_asr.mt.indictrans2.IndicTrans2Translator._discard_queued_maps": {
-    "in": 1,
-    "out": 1
-   },
-   "telugu_asr.mt.it2.load_processor": {
-    "in": 3,
-    "out": 1
-   },
-   "telugu_asr.mt.train._cycle": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.mt.train._save": {
-    "in": 1,
-    "out": 2
-   },
-   "telugu_asr.text.glossary._is_consonant": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.data.respin._read_kaldi_map": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.dialect.train.main": {
-    "in": 0,
-    "out": 4
-   },
-   "telugu_asr.eval.mt_eval.sentence_stats": {
-    "in": 2,
-    "out": 1
-   },
-   "telugu_asr.cli_mt._cmd_merge_lora": {
-    "in": 2,
-    "out": 2
-   },
-   "telugu_asr.data.respin._meta_records": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.text.codeswitch.latin_words": {
-    "in": 1,
-    "out": 1
-   },
-   "telugu_asr.text.akshara.truncate_aksharas": {
-    "in": 1,
-    "out": 1
-   },
-   "telugu_asr.eval.tokstats._Acc.add_sentence": {
-    "in": 1,
-    "out": 5
-   },
-   "telugu_asr.mt.it2.SamplingConfig.__post_init__": {
-    "in": 0,
-    "out": 0
-   },
-   "telugu_asr.text.glossary.Glossary.from_tsv": {
-    "in": 2,
-    "out": 0
-   },
-   "telugu_asr.mt.train.merge_lora": {
-    "in": 1,
-    "out": 2
-   },
-   "telugu_asr.eval.metrics.chrf_pp": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.audio.vad.energy_vad": {
-    "in": 1,
-    "out": 2
-   },
-   "telugu_asr.mt.it2.SourceEncoder.is_unknown": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.text.glossary._split_lead": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.cli_mt._cmd_mt_eval": {
-    "in": 2,
-    "out": 13
-   },
-   "telugu_asr.mt.train.load_components": {
-    "in": 1,
-    "out": 3
-   },
-   "telugu_asr.eval.pswer.load_lexicon": {
     "in": 1,
     "out": 1
    },
@@ -30835,61 +30703,89 @@
     "in": 3,
     "out": 0
    },
-   "telugu_asr.text.normalize.collapse_ws": {
+   "telugu_asr.eval.mt_eval._Scorer.__init__": {
+    "in": 0,
+    "out": 1
+   },
+   "telugu_asr.mt.it2.SourceEncoder.text_pieces": {
+    "in": 2,
+    "out": 0
+   },
+   "telugu_asr.eval.mt_eval._metric": {
+    "in": 2,
+    "out": 0
+   },
+   "telugu_asr.cli_mt._cfg": {
+    "in": 5,
+    "out": 1
+   },
+   "telugu_asr.pipeline.TeluguSpeechTranslator.__init__": {
+    "in": 0,
+    "out": 0
+   },
+   "telugu_asr.data.respin._load_kaldi": {
+    "in": 1,
+    "out": 7
+   },
+   "telugu_asr.audio.io.validate": {
+    "in": 2,
+    "out": 0
+   },
+   "telugu_asr.quant.dynamic._set_submodule": {
+    "in": 2,
+    "out": 0
+   },
+   "telugu_asr.eval.probes.score_item": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.eval.fairness._group_result": {
+    "in": 1,
+    "out": 2
+   },
+   "telugu_asr.text.placeholders.restore": {
+    "in": 2,
+    "out": 0
+   },
+   "telugu_asr.types.Segment.duration": {
+    "in": 2,
+    "out": 0
+   },
+   "telugu_asr.asr.indicconformer.HFIndicConformer.transcribe": {
+    "in": 1,
+    "out": 1
+   },
+   "telugu_asr.data.respin._meta_records": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.eval.mt_eval._ci": {
+    "in": 2,
+    "out": 0
+   },
+   "telugu_asr.eval.tokstats._Acc.summary": {
+    "in": 1,
+    "out": 2
+   },
+   "telugu_asr.text.orthography.canonicalize_nasals": {
+    "in": 2,
+    "out": 0
+   },
+   "telugu_asr.mt.train._save": {
+    "in": 1,
+    "out": 2
+   },
+   "telugu_asr.config.load_pipeline_config": {
     "in": 3,
-    "out": 0
-   },
-   "telugu_asr.text.glossary.Glossary.from_config": {
-    "in": 2,
     "out": 1
    },
-   "telugu_asr.mt.student.select_layers": {
+   "telugu_asr.quant.calibration.stratified_calibration_set": {
     "in": 1,
     "out": 0
    },
-   "telugu_asr.asr.indicconformer.NeMoIndicConformer.__init__": {
-    "in": 0,
-    "out": 0
-   },
-   "telugu_asr.text.normalize.normalize_for_scoring": {
-    "in": 6,
-    "out": 2
-   },
-   "telugu_asr.mt.it2.target_ids": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.mt.bench.bench": {
+   "telugu_asr.text.chunking.chunk_text": {
     "in": 1,
     "out": 2
-   },
-   "telugu_asr.eval.tokstats.to_markdown": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.dialect.train.DialectDataset.__init__": {
-    "in": 0,
-    "out": 0
-   },
-   "telugu_asr.pipeline.TeluguSpeechTranslator.run": {
-    "in": 1,
-    "out": 8
-   },
-   "telugu_asr.data.manifest.Utterance.to_json": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.data.respin._to_float": {
-    "in": 2,
-    "out": 0
-   },
-   "telugu_asr.data.respin._sort_key": {
-    "in": 2,
-    "out": 0
-   },
-   "telugu_asr.eval.prereg._eval_node": {
-    "in": 2,
-    "out": 1
    },
    "telugu_asr.data.audit.summarize": {
     "in": 1,
@@ -30899,103 +30795,131 @@
     "in": 1,
     "out": 0
    },
-   "telugu_asr.eval.fairness._group_result": {
+   "telugu_asr.cli_mt._set_threads": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.pipeline.TeluguSpeechTranslator.from_config": {
     "in": 1,
     "out": 2
    },
-   "telugu_asr.text.normalize.rejoin_detached_suffixes": {
+   "telugu_asr.cli_mt._parse_sets": {
     "in": 1,
-    "out": 1
+    "out": 0
    },
-   "telugu_asr.data.respin._glob_depth": {
+   "telugu_asr.eval.probes.compare": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.data.respin._to_float": {
     "in": 2,
     "out": 0
    },
-   "telugu_asr.cli.build_parser": {
-    "in": 1,
-    "out": 6
-   },
-   "telugu_asr.text.akshara.mid_akshara_boundaries": {
-    "in": 0,
-    "out": 1
-   },
-   "telugu_asr.audio.io.load_audio": {
+   "telugu_asr.mt.it2.preprocess_sources": {
     "in": 3,
+    "out": 0
+   },
+   "telugu_asr.text.glossary.Glossary.apply": {
+    "in": 1,
     "out": 3
    },
-   "telugu_asr.eval.probes.to_markdown": {
+   "telugu_asr.eval.probes._item_from_row": {
     "in": 1,
     "out": 0
+   },
+   "telugu_asr.cli_mt._cmd_prereg": {
+    "in": 2,
+    "out": 4
+   },
+   "telugu_asr.eval.fairness.fairness_report": {
+    "in": 1,
+    "out": 2
+   },
+   "telugu_asr.eval.metrics.wer_nospace_counts": {
+    "in": 1,
+    "out": 1
    },
    "telugu_asr.text.normalize.is_telugu_char": {
     "in": 1,
     "out": 0
    },
-   "telugu_asr.audio.augment.apply_rir": {
-    "in": 1,
+   "telugu_asr.data.respin.normalize_dialect": {
+    "in": 2,
     "out": 0
    },
-   "telugu_asr.mt.student.make_student": {
-    "in": 1,
-    "out": 2
+   "telugu_asr.text.codeswitch.segment_scripts": {
+    "in": 2,
+    "out": 1
    },
-   "telugu_asr.mt.indictrans2._load_processor": {
-    "in": 3,
-    "out": 0
-   },
-   "telugu_asr.text.placeholders.protect": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.text.glossary._key": {
+   "telugu_asr.eval.metrics.align_counts": {
     "in": 3,
     "out": 1
    },
-   "telugu_asr.mt.bench.peak_rss_mb": {
+   "telugu_asr.cli_mt._cmd_tokstats": {
+    "in": 2,
+    "out": 14
+   },
+   "telugu_asr.mt.train.encode_pairs": {
+    "in": 1,
+    "out": 3
+   },
+   "telugu_asr.text.akshara.is_single_akshara": {
+    "in": 0,
+    "out": 1
+   },
+   "telugu_asr.text.akshara.mid_akshara_boundaries": {
+    "in": 0,
+    "out": 1
+   },
+   "telugu_asr.audio.vad.silero_vad": {
     "in": 1,
     "out": 0
    },
-   "telugu_asr.cli._cmd_decode": {
+   "telugu_asr.data.respin.merge_by_split": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.text.placeholders.RestoreReport.ok": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.eval.pswer.load_lexicon": {
+    "in": 1,
+    "out": 1
+   },
+   "telugu_asr.quant.dynamic.count_parameters": {
     "in": 2,
-    "out": 8
+    "out": 0
+   },
+   "telugu_asr.asr.indicconformer._as_text": {
+    "in": 3,
+    "out": 1
    },
    "telugu_asr.eval.metrics.word_counts": {
     "in": 1,
     "out": 2
    },
-   "telugu_asr.text.orthography.to_devanagari": {
+   "telugu_asr.cli_mt._cmd_mt_eval": {
+    "in": 2,
+    "out": 13
+   },
+   "telugu_asr.eval.prereg._eval_node": {
+    "in": 2,
+    "out": 1
+   },
+   "telugu_asr.cli_mt._cmd_asr_pairs": {
+    "in": 2,
+    "out": 3
+   },
+   "telugu_asr.cli_mt._target_pieces": {
     "in": 1,
-    "out": 0
+    "out": 2
    },
-   "telugu_asr.eval.probes.Check.passes": {
-    "in": 0,
-    "out": 0
-   },
-   "telugu_asr.mt.vocab_trim.save_trimmed": {
+   "telugu_asr.audio.vad.detect_segments": {
     "in": 1,
     "out": 3
    },
-   "telugu_asr.text.normalize.canonicalize_for_mt": {
-    "in": 2,
-    "out": 2
-   },
-   "telugu_asr.text.glossary._canon": {
-    "in": 1,
-    "out": 2
-   },
-   "telugu_asr.eval.mt_eval._Scorer.draws": {
-    "in": 2,
-    "out": 0
-   },
-   "telugu_asr.eval.pswer.fold_word": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.mt.train.read_pairs": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.text.placeholders.restore": {
+   "telugu_asr.data.respin._sort_key": {
     "in": 2,
     "out": 0
    },
@@ -31003,19 +30927,23 @@
     "in": 5,
     "out": 0
    },
-   "telugu_asr.eval.tokstats.words_from_pieces": {
+   "telugu_asr.mt.train.TrainConfig.from_dict": {
     "in": 1,
     "out": 0
    },
-   "telugu_asr.cli_mt._cmd_trim_vocab": {
-    "in": 2,
-    "out": 10
-   },
-   "telugu_asr.cli_mt._corpus_pieces": {
+   "telugu_asr.cli_mt._mt_common": {
     "in": 1,
-    "out": 4
+    "out": 0
    },
-   "telugu_asr.cli_mt._parse_sets": {
+   "telugu_asr.text.glossary._is_consonant": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.audio.vad.energy_vad": {
+    "in": 1,
+    "out": 2
+   },
+   "telugu_asr.dialect.model.DialectHead.features": {
     "in": 1,
     "out": 0
    },
@@ -31023,51 +30951,231 @@
     "in": 2,
     "out": 4
    },
-   "telugu_asr.pipeline.TeluguSpeechTranslator.run_file": {
+   "telugu_asr.eval.tokstats._Acc.stem_consistency": {
+    "in": 1,
+    "out": 1
+   },
+   "telugu_asr.dialect.model._TDNNBlock.forward": {
+    "in": 0,
+    "out": 0
+   },
+   "telugu_asr.text.glossary._key": {
+    "in": 3,
+    "out": 1
+   },
+   "telugu_asr.mt.vocab_trim._new_embedding": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.text.glossary.Glossary._match_window": {
+    "in": 1,
+    "out": 4
+   },
+   "telugu_asr.cli.main": {
+    "in": 0,
+    "out": 1
+   },
+   "telugu_asr.data.respin._clean_text": {
+    "in": 2,
+    "out": 1
+   },
+   "telugu_asr.mt.base.SafeTranslator.translate_many": {
+    "in": 3,
+    "out": 4
+   },
+   "telugu_asr.mt.train.TrainConfig.__post_init__": {
+    "in": 0,
+    "out": 0
+   },
+   "telugu_asr.text.normalize.rejoin_detached_suffixes": {
+    "in": 1,
+    "out": 1
+   },
+   "telugu_asr.data.respin._apply_prefix_map": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.text.akshara.truncate_aksharas": {
+    "in": 1,
+    "out": 1
+   },
+   "telugu_asr.text.akshara.count_aksharas": {
+    "in": 2,
+    "out": 1
+   },
+   "telugu_asr.text.normalize.normalize_for_scoring": {
+    "in": 6,
+    "out": 2
+   },
+   "telugu_asr.text.orthography.is_telugu": {
+    "in": 2,
+    "out": 0
+   },
+   "telugu_asr.eval.mt_eval._Scorer.boot": {
+    "in": 2,
+    "out": 1
+   },
+   "telugu_asr.cli_mt._cmd_make_student": {
+    "in": 2,
+    "out": 5
+   },
+   "telugu_asr.data.respin._discover_meta": {
     "in": 1,
     "out": 2
    },
-   "telugu_asr.text.glossary.GlossaryEntry.restore_value": {
+   "telugu_asr.dialect.train.evaluate": {
+    "in": 1,
+    "out": 2
+   },
+   "telugu_asr.mt.vocab_trim.verification_report": {
     "in": 1,
     "out": 0
    },
-   "telugu_asr.eval.pswer.PSWER.from_config": {
-    "in": 1,
-    "out": 1
+   "telugu_asr.dialect.train.main": {
+    "in": 0,
+    "out": 4
    },
-   "telugu_asr.audio.io.resample": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.eval.tokstats._percentile": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.data.audit._key": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.cli._cmd_audit": {
+   "telugu_asr.dialect.train.frame_mask": {
     "in": 2,
+    "out": 0
+   },
+   "telugu_asr.eval.metrics.EditCounts.errors": {
+    "in": 2,
+    "out": 0
+   },
+   "telugu_asr.eval.pswer.PSWER.counts": {
+    "in": 1,
     "out": 3
    },
-   "telugu_asr.mt.train.dev_loss": {
+   "telugu_asr.pipeline.DialectPredictor.predict": {
     "in": 1,
     "out": 1
-   },
-   "telugu_asr.mt.base.Translator.translate_batch": {
-    "in": 1,
-    "out": 1
-   },
-   "telugu_asr.eval.mt_eval.paired_to_markdown": {
-    "in": 1,
-    "out": 0
    },
    "telugu_asr.eval.metrics.EditCounts.__add__": {
     "in": 0,
     "out": 0
    },
-   "telugu_asr.mt.bench.BenchResult.to_dict": {
+   "telugu_asr.eval.mt_eval._clusters": {
+    "in": 2,
+    "out": 0
+   },
+   "telugu_asr.text.akshara.aksharas": {
+    "in": 3,
+    "out": 1
+   },
+   "telugu_asr.text.placeholders.Protected.add": {
+    "in": 1,
+    "out": 2
+   },
+   "telugu_asr.audio.vad.slice_audio": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.audio.augment.augment": {
+    "in": 0,
+    "out": 2
+   },
+   "telugu_asr.text.glossary.Glossary._match_last": {
+    "in": 1,
+    "out": 1
+   },
+   "telugu_asr.asr.indicconformer.HFIndicConformer.__init__": {
+    "in": 0,
+    "out": 0
+   },
+   "telugu_asr.mt.train.soup_state_dicts": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.quant.dynamic.quantize_linear_int8": {
+    "in": 1,
+    "out": 1
+   },
+   "telugu_asr.cli._cmd_eval": {
+    "in": 2,
+    "out": 2
+   },
+   "telugu_asr.text.normalize.collapse_ws": {
+    "in": 3,
+    "out": 0
+   },
+   "telugu_asr.mt.base.Translator.count_tokens": {
+    "in": 1,
+    "out": 1
+   },
+   "telugu_asr.eval.mt_eval._Scorer.score": {
+    "in": 3,
+    "out": 0
+   },
+   "telugu_asr.mt.base.SafeTranslator._counter": {
+    "in": 1,
+    "out": 2
+   },
+   "telugu_asr.mt.it2.preprocess_targets": {
+    "in": 2,
+    "out": 0
+   },
+   "telugu_asr.cli_mt._corpus_pieces": {
+    "in": 1,
+    "out": 4
+   },
+   "telugu_asr.eval.metrics.chrf_pp": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.mt.it2.spm_model_type": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.dialect.model.AttentiveStatsPool.__init__": {
+    "in": 0,
+    "out": 0
+   },
+   "telugu_asr.mt.bench.bench": {
+    "in": 1,
+    "out": 2
+   },
+   "telugu_asr.cli_mt._texts_with_ids": {
+    "in": 6,
+    "out": 1
+   },
+   "telugu_asr.mt.vocab_trim.TrimPlan.size": {
+    "in": 2,
+    "out": 0
+   },
+   "telugu_asr.text.glossary.Glossary.from_config": {
+    "in": 2,
+    "out": 1
+   },
+   "telugu_asr.eval.tokstats._Acc.add_sentence": {
+    "in": 1,
+    "out": 5
+   },
+   "telugu_asr.asr.indicconformer.NeMoIndicConformer.torch_module": {
+    "in": 0,
+    "out": 0
+   },
+   "telugu_asr.mt.it2.SourceEncoder.__init__": {
+    "in": 0,
+    "out": 0
+   },
+   "telugu_asr.eval.probes.to_markdown": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.mt.it2.iter_text_lines": {
+    "in": 0,
+    "out": 0
+   },
+   "telugu_asr.eval.prereg.check_prereg": {
+    "in": 1,
+    "out": 1
+   },
+   "telugu_asr.eval.prereg.to_markdown": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.data.manifest.Utterance.from_json": {
     "in": 1,
     "out": 0
    },
@@ -31075,47 +31183,67 @@
     "in": 0,
     "out": 0
    },
-   "telugu_asr.mt.vocab_trim.apply_trim": {
+   "telugu_asr.eval.fairness._boot_rates": {
     "in": 1,
     "out": 2
    },
-   "telugu_asr.eval.metrics.english_span_exact_match": {
+   "telugu_asr.eval.prereg.resolve_ref": {
     "in": 1,
+    "out": 0
+   },
+   "telugu_asr.mt.train.load_components": {
+    "in": 1,
+    "out": 3
+   },
+   "telugu_asr.data.respin.speaker_from_id": {
+    "in": 2,
+    "out": 0
+   },
+   "telugu_asr.mt.base.SafeTranslator.__init__": {
+    "in": 0,
+    "out": 0
+   },
+   "telugu_asr.text.glossary.english_plural": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.config.load_yaml": {
+    "in": 4,
+    "out": 0
+   },
+   "telugu_asr.data.respin.load_source": {
+    "in": 1,
+    "out": 2
+   },
+   "telugu_asr.quant.dynamic.sensitivity_scan": {
+    "in": 0,
     "out": 1
    },
    "telugu_asr.asr.base.ASRModel.transcribe": {
     "in": 2,
     "out": 2
    },
-   "telugu_asr.eval.harness.run": {
-    "in": 1,
-    "out": 7
-   },
-   "telugu_asr.audio.vad.slice_audio": {
+   "telugu_asr.eval.mt_eval.to_markdown": {
     "in": 1,
     "out": 0
    },
-   "telugu_asr.dialect.model._TDNNBlock.forward": {
+   "telugu_asr.mt.train.dev_loss": {
+    "in": 1,
+    "out": 1
+   },
+   "telugu_asr.text.glossary.GlossaryEntry.restore_value": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.eval.metrics.bleu": {
     "in": 0,
     "out": 0
    },
-   "telugu_asr.eval.metrics._unit_cost": {
+   "telugu_asr.mt.base.Translator.translate_batch": {
     "in": 1,
-    "out": 0
+    "out": 1
    },
-   "telugu_asr.eval.prereg.to_markdown": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.mt.base.SafeTranslator._prepare": {
-    "in": 1,
-    "out": 4
-   },
-   "telugu_asr.quant.dynamic.model_size_mb": {
-    "in": 2,
-    "out": 0
-   },
-   "telugu_asr.eval.fairness.fairness_report": {
+   "telugu_asr.mt.student.make_student": {
     "in": 1,
     "out": 2
    },
@@ -31123,80 +31251,276 @@
     "in": 1,
     "out": 3
    },
-   "telugu_asr.text.orthography.ends_with_telugu_letter": {
+   "telugu_asr.eval.tokstats.is_indic_word": {
     "in": 1,
-    "out": 1
-   },
-   "telugu_asr.eval.metrics.EditCounts.errors": {
-    "in": 2,
     "out": 0
    },
-   "telugu_asr.dialect.model.DialectHead.num_parameters": {
+   "telugu_asr.cli._cmd_audit": {
+    "in": 2,
+    "out": 3
+   },
+   "telugu_asr.dialect.model.DialectHead.forward": {
     "in": 0,
     "out": 0
    },
-   "telugu_asr.data.respin._resolve_audio": {
-    "in": 2,
-    "out": 1
-   },
-   "telugu_asr.pipeline.TeluguSpeechTranslator.__init__": {
+   "telugu_asr.eval.metrics.corpus_rate": {
     "in": 0,
     "out": 0
    },
-   "telugu_asr.audio.io.validate": {
-    "in": 2,
-    "out": 0
-   },
-   "telugu_asr.audio.vad.silero_vad": {
+   "telugu_asr.audio.io.resample": {
     "in": 1,
     "out": 0
    },
-   "telugu_asr.cli_mt._texts_with_ids": {
-    "in": 6,
-    "out": 1
-   },
-   "telugu_asr.mt.train.soup": {
-    "in": 1,
+   "telugu_asr.mt.indictrans2.IndicTrans2Translator.__init__": {
+    "in": 0,
     "out": 3
    },
-   "telugu_asr.text.placeholders.RestoreReport.ok": {
+   "telugu_asr.cli_mt._read_rows": {
+    "in": 3,
+    "out": 0
+   },
+   "telugu_asr.mt.bench.BenchResult.to_dict": {
     "in": 1,
     "out": 0
    },
-   "telugu_asr.text.codeswitch.segment_scripts": {
-    "in": 2,
-    "out": 1
-   },
-   "telugu_asr.quant.dynamic.quantize_linear_int8": {
-    "in": 1,
-    "out": 1
-   },
-   "telugu_asr.mt.base.SafeTranslator._counter": {
-    "in": 1,
-    "out": 2
-   },
-   "telugu_asr.mt.indictrans2.IndicTrans2Translator.count_tokens": {
-    "in": 1,
+   "telugu_asr.cli_mt._write_json": {
+    "in": 8,
     "out": 0
-   },
-   "telugu_asr.text.glossary.Glossary.apply": {
-    "in": 1,
-    "out": 3
-   },
-   "telugu_asr.audio.io.to_mono": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.asr.indicconformer.HFIndicConformer.transcribe": {
-    "in": 1,
-    "out": 1
    },
    "telugu_asr.audio.vad.split_long": {
     "in": 1,
     "out": 1
    },
-   "telugu_asr.text.orthography.is_telugu": {
+   "telugu_asr.eval.mt_eval.write_translations": {
     "in": 2,
+    "out": 0
+   },
+   "telugu_asr.mt.vocab_trim.apply_trim": {
+    "in": 1,
+    "out": 2
+   },
+   "telugu_asr.eval.tokstats.words_from_pieces": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.audio.augment.apply_rir": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.quant.dynamic.model_size_mb": {
+    "in": 2,
+    "out": 0
+   },
+   "telugu_asr.eval.fairness._rate": {
+    "in": 3,
+    "out": 0
+   },
+   "telugu_asr.mt.it2.load_tokenizer": {
+    "in": 6,
+    "out": 0
+   },
+   "telugu_asr.eval.probes._acc": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.eval.probes.score_probes": {
+    "in": 1,
+    "out": 3
+   },
+   "telugu_asr.eval.harness.to_markdown": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.cli_mt._cmd_soup": {
+    "in": 2,
+    "out": 2
+   },
+   "telugu_asr.audio.io.load_audio": {
+    "in": 3,
+    "out": 3
+   },
+   "telugu_asr.asr.base.build_asr": {
+    "in": 2,
+    "out": 0
+   },
+   "telugu_asr.mt.train.merge_lora": {
+    "in": 1,
+    "out": 2
+   },
+   "telugu_asr.mt.train.soup": {
+    "in": 1,
+    "out": 3
+   },
+   "telugu_asr.eval.fairness._arrays": {
+    "in": 3,
+    "out": 1
+   },
+   "telugu_asr.mt.indictrans2.IndicTrans2Translator.translate_batch": {
+    "in": 1,
+    "out": 1
+   },
+   "telugu_asr.eval.probes.load_probes": {
+    "in": 1,
+    "out": 1
+   },
+   "telugu_asr.mt.train._wrap_lora": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.text.placeholders.protect": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.mt.indictrans2._load_processor": {
+    "in": 3,
+    "out": 0
+   },
+   "telugu_asr.cli_mt._cmd_distill_data": {
+    "in": 2,
+    "out": 4
+   },
+   "telugu_asr.cli._cmd_decode": {
+    "in": 2,
+    "out": 8
+   },
+   "telugu_asr.mt.it2.save_pretrained_untied": {
+    "in": 5,
+    "out": 0
+   },
+   "telugu_asr.text.glossary._split_lead": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.data.manifest._jsonl_rows": {
+    "in": 2,
+    "out": 0
+   },
+   "telugu_asr.audio.vad.frame_energy_db": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.eval.mt_eval.read_translations": {
+    "in": 2,
+    "out": 0
+   },
+   "telugu_asr.cli.build_parser": {
+    "in": 1,
+    "out": 6
+   },
+   "telugu_asr.mt.it2.load_processor": {
+    "in": 3,
+    "out": 1
+   },
+   "telugu_asr.cli_mt._inner": {
+    "in": 5,
+    "out": 0
+   },
+   "telugu_asr.mt.train._loss": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.data.respin._read_kaldi_map": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.dialect.model.DialectClassifier.predict": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.eval.tokstats.tokenizer_stats": {
+    "in": 1,
+    "out": 3
+   },
+   "telugu_asr.dialect.train.DialectDataset.__getitem__": {
+    "in": 0,
+    "out": 1
+   },
+   "telugu_asr.cli_mt._cmd_merge_lora": {
+    "in": 2,
+    "out": 2
+   },
+   "telugu_asr.eval.tokstats.to_markdown": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.mt.it2.SourceEncoder.pieces": {
+    "in": 1,
+    "out": 2
+   },
+   "telugu_asr.cli._cmd_translate": {
+    "in": 2,
+    "out": 4
+   },
+   "telugu_asr.mt.train._cycle": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.dialect.model._TDNNBlock.__init__": {
+    "in": 0,
+    "out": 0
+   },
+   "telugu_asr.eval.metrics.EditCounts.rate": {
+    "in": 0,
+    "out": 1
+   },
+   "telugu_asr.mt.indictrans2.repair_sinusoidal_positions": {
+    "in": 2,
+    "out": 0
+   },
+   "telugu_asr.data.respin._load_meta": {
+    "in": 1,
+    "out": 7
+   },
+   "telugu_asr.eval.metrics.char_counts": {
+    "in": 2,
+    "out": 2
+   },
+   "telugu_asr.eval.mt_eval.paired_to_markdown": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.mt.indictrans2.IndicTrans2Translator.count_tokens": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.eval.probes.Check.passes": {
+    "in": 0,
+    "out": 0
+   },
+   "telugu_asr.data.manifest.read_manifest": {
+    "in": 5,
+    "out": 2
+   },
+   "telugu_asr.mt.train.collate": {
+    "in": 2,
+    "out": 1
+   },
+   "telugu_asr.eval.pswer.fold_word": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.dialect.train.collate": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.mt.base.SafeTranslator._prepare": {
+    "in": 1,
+    "out": 4
+   },
+   "telugu_asr.mt.train._resolve_device": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.mt.it2.target_ids": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.types.PipelineResult.to_dict": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.mt.it2.SamplingConfig.__post_init__": {
+    "in": 0,
     "out": 0
    },
    "telugu_asr.mt.train.inverse_sqrt": {
@@ -31207,207 +31531,47 @@
     "in": 1,
     "out": 2
    },
-   "telugu_asr.eval.metrics.char_counts": {
-    "in": 2,
-    "out": 2
-   },
-   "telugu_asr.dialect.train.frame_mask": {
-    "in": 2,
-    "out": 0
-   },
-   "telugu_asr.eval.metrics.align_counts": {
-    "in": 3,
-    "out": 1
-   },
-   "telugu_asr.asr.indicconformer.NeMoIndicConformer.transcribe": {
-    "in": 1,
-    "out": 1
-   },
-   "telugu_asr.pipeline.DialectPredictor.predict": {
-    "in": 1,
-    "out": 1
-   },
-   "telugu_asr.cli.main": {
-    "in": 0,
-    "out": 1
-   },
-   "telugu_asr.eval.mt_eval._Scorer.score": {
-    "in": 3,
-    "out": 0
-   },
-   "telugu_asr.audio.vad.detect_segments": {
-    "in": 1,
-    "out": 3
-   },
-   "telugu_asr.data.respin.speaker_from_id": {
-    "in": 2,
-    "out": 0
-   },
-   "telugu_asr.text.glossary.stem_variants": {
-    "in": 1,
-    "out": 1
-   },
-   "telugu_asr.mt.it2.save_pretrained_untied": {
-    "in": 5,
-    "out": 0
-   },
-   "telugu_asr.eval.mt_eval._Scorer.boot": {
-    "in": 2,
-    "out": 1
-   },
-   "telugu_asr.cli._cmd_translate": {
-    "in": 2,
-    "out": 4
-   },
-   "telugu_asr.cli_mt._cfg": {
-    "in": 5,
-    "out": 1
-   },
-   "telugu_asr.dialect.train.collate": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.eval.tokstats._Acc.summary": {
-    "in": 1,
-    "out": 2
-   },
-   "telugu_asr.eval.probes._item_from_row": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.text.akshara.aksharas": {
-    "in": 3,
-    "out": 1
-   },
-   "telugu_asr.mt.train.TrainConfig.__post_init__": {
+   "telugu_asr.text.glossary.Glossary.hotwords": {
     "in": 0,
     "out": 0
    },
-   "telugu_asr.mt.it2.iter_text_lines": {
-    "in": 0,
+   "telugu_asr.mt.vocab_trim.coverage": {
+    "in": 1,
     "out": 0
    },
-   "telugu_asr.config._build": {
-    "in": 2,
+   "telugu_asr.text.orthography.ends_with_telugu_letter": {
+    "in": 1,
     "out": 1
    },
-   "telugu_asr.audio.augment.mix_at_snr": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.eval.probes._acc": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.eval.tokstats.split_suffix": {
-    "in": 1,
-    "out": 2
-   },
-   "telugu_asr.mt.it2.preprocess_targets": {
+   "telugu_asr.eval.tokstats.stem_signature": {
     "in": 2,
     "out": 0
    },
-   "telugu_asr.text.glossary.Glossary.__post_init__": {
-    "in": 0,
-    "out": 3
-   },
-   "telugu_asr.audio.vad.frame_energy_db": {
+   "telugu_asr.eval.pswer.PSWER.from_config": {
     "in": 1,
-    "out": 0
-   },
-   "telugu_asr.cli._cmd_prepare_respin": {
-    "in": 2,
-    "out": 6
-   },
-   "telugu_asr.eval.harness._scorers": {
-    "in": 1,
-    "out": 5
-   },
-   "telugu_asr.eval.mt_eval._clusters": {
-    "in": 2,
-    "out": 0
-   },
-   "telugu_asr.cli_mt.register": {
-    "in": 1,
-    "out": 15
-   },
-   "telugu_asr.dialect.model.AttentiveStatsPool.forward": {
-    "in": 0,
-    "out": 0
-   },
-   "telugu_asr.quant.dynamic.sensitivity_scan": {
-    "in": 0,
     "out": 1
    },
    "telugu_asr.eval.tokstats._Acc.merge": {
     "in": 1,
     "out": 0
    },
-   "telugu_asr.types.PipelineResult.to_dict": {
+   "telugu_asr.eval.tokstats._percentile": {
     "in": 1,
     "out": 0
    },
-   "telugu_asr.eval.mt_eval._metric": {
-    "in": 2,
-    "out": 0
-   },
-   "telugu_asr.data.respin._clean_text": {
-    "in": 2,
-    "out": 1
-   },
-   "telugu_asr.text.glossary.Glossary.hotwords": {
-    "in": 0,
-    "out": 0
-   },
-   "telugu_asr.eval.mt_eval._Scorer.__init__": {
-    "in": 0,
-    "out": 1
-   },
-   "telugu_asr.data.manifest.read_manifest": {
-    "in": 5,
-    "out": 2
-   },
-   "telugu_asr.mt.train._wrap_lora": {
+   "telugu_asr.eval.mt_eval.evaluate": {
     "in": 1,
-    "out": 0
+    "out": 7
    },
-   "telugu_asr.mt.vocab_trim.plan_trim": {
-    "in": 1,
-    "out": 1
-   },
-   "telugu_asr.cli_mt._cmd_asr_pairs": {
-    "in": 2,
-    "out": 3
-   },
-   "telugu_asr.text.akshara._category": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.dialect.model.AttentiveStatsPool.__init__": {
-    "in": 0,
-    "out": 0
-   },
-   "telugu_asr.cli_mt._cmd_make_student": {
-    "in": 2,
-    "out": 5
-   },
-   "telugu_asr.dialect.train.evaluate": {
+   "telugu_asr.eval.tokstats.split_suffix": {
     "in": 1,
     "out": 2
    },
-   "telugu_asr.dialect.train.DialectDataset.__getitem__": {
-    "in": 0,
+   "telugu_asr.eval.mt_eval.sentence_stats": {
+    "in": 2,
     "out": 1
    },
-   "telugu_asr.quant.dynamic.count_parameters": {
-    "in": 2,
-    "out": 0
-   },
-   "telugu_asr.eval.mt_eval.read_translations": {
-    "in": 2,
-    "out": 0
-   },
-   "telugu_asr.data.manifest.write_manifest": {
+   "telugu_asr.data.respin._resolve_audio": {
     "in": 2,
     "out": 1
    },
@@ -31415,227 +31579,23 @@
     "in": 1,
     "out": 0
    },
-   "telugu_asr.text.glossary.GlossaryHit.plural": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.text.codeswitch._char_script": {
-    "in": 1,
-    "out": 1
-   },
-   "telugu_asr.mt.student._shrink": {
-    "in": 1,
-    "out": 1
-   },
-   "telugu_asr.mt.train._resolve_device": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.data.respin._discover_meta": {
+   "telugu_asr.eval.prereg.evaluate_expression": {
     "in": 1,
     "out": 2
-   },
-   "telugu_asr.text.placeholders.Protected.add": {
-    "in": 1,
-    "out": 2
-   },
-   "telugu_asr.mt.indictrans2.IndicTrans2Translator.__init__": {
-    "in": 0,
-    "out": 3
-   },
-   "telugu_asr.mt.vocab_trim.TrimPlan.size": {
-    "in": 2,
-    "out": 0
-   },
-   "telugu_asr.types.Segment.duration": {
-    "in": 2,
-    "out": 0
-   },
-   "telugu_asr.cli_mt._mt_inputs": {
-    "in": 5,
-    "out": 2
-   },
-   "telugu_asr.mt.it2.SourceEncoder.__init__": {
-    "in": 0,
-    "out": 0
-   },
-   "telugu_asr.mt.vocab_trim._new_embedding": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.mt.vocab_trim.verification_report": {
-    "in": 1,
-    "out": 0
    },
    "telugu_asr.mt.bench._threads": {
     "in": 1,
     "out": 0
    },
-   "telugu_asr.data.respin._discover_kaldi": {
-    "in": 1,
-    "out": 2
-   },
-   "telugu_asr.cli_mt._inner": {
-    "in": 5,
-    "out": 0
-   },
-   "telugu_asr.eval.probes.score_probes": {
-    "in": 1,
-    "out": 3
-   },
-   "telugu_asr.cli_mt._cmd_prereg": {
-    "in": 2,
-    "out": 4
-   },
-   "telugu_asr.data.respin._load_meta": {
-    "in": 1,
-    "out": 7
-   },
-   "telugu_asr.mt.vocab_trim.is_ascii_piece": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.dialect.model._TDNNBlock.__init__": {
-    "in": 0,
-    "out": 0
-   },
-   "telugu_asr.text.glossary.Glossary._match_window": {
-    "in": 1,
-    "out": 4
-   },
-   "telugu_asr.asr.indicconformer.NeMoIndicConformer.torch_module": {
-    "in": 0,
-    "out": 0
-   },
-   "telugu_asr.mt.indictrans2.IndicTrans2Translator.translate_batch": {
-    "in": 1,
-    "out": 1
-   },
-   "telugu_asr.eval.mt_eval._ci": {
+   "telugu_asr.eval.mt_eval._Scorer.draws": {
     "in": 2,
     "out": 0
    },
-   "telugu_asr.eval.pswer._levenshtein": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.eval.pswer.PSWER.key": {
-    "in": 1,
-    "out": 1
-   },
-   "telugu_asr.mt.base.Translator.count_tokens": {
-    "in": 1,
-    "out": 1
-   },
-   "telugu_asr.quant.dynamic._set_submodule": {
+   "telugu_asr.cli._cmd_prepare_respin": {
     "in": 2,
-    "out": 0
-   },
-   "telugu_asr.text.placeholders.Placeholder.sentinel": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.dialect.model.DialectClassifier.predict": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.mt.it2.preprocess_sources": {
-    "in": 3,
-    "out": 0
-   },
-   "telugu_asr.cli._cmd_eval": {
-    "in": 2,
-    "out": 2
-   },
-   "telugu_asr.eval.metrics.EditCounts.rate": {
-    "in": 0,
-    "out": 1
-   },
-   "telugu_asr.eval.metrics.corpus_rate": {
-    "in": 0,
-    "out": 0
-   },
-   "telugu_asr.mt.base.SafeTranslator.translate_many": {
-    "in": 3,
-    "out": 4
-   },
-   "telugu_asr.mt.vocab_trim.coverage": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.text.akshara.count_aksharas": {
-    "in": 2,
-    "out": 1
-   },
-   "telugu_asr.data.audit.leakage": {
-    "in": 1,
-    "out": 1
-   },
-   "telugu_asr.cli_mt._set_threads": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.eval.mt_eval.paired": {
-    "in": 1,
     "out": 6
    },
-   "telugu_asr.pipeline.TeluguSpeechTranslator.from_config": {
-    "in": 1,
-    "out": 2
-   },
-   "telugu_asr.text.codeswitch.code_mix_index": {
-    "in": 0,
-    "out": 1
-   },
-   "telugu_asr.asr.indicconformer._as_text": {
-    "in": 3,
-    "out": 1
-   },
-   "telugu_asr.cli_mt._cmd_distill_data": {
-    "in": 2,
-    "out": 4
-   },
-   "telugu_asr.eval.harness.to_markdown": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.mt.it2.SourceEncoder.text_pieces": {
-    "in": 2,
-    "out": 0
-   },
-   "telugu_asr.mt.train.soup_state_dicts": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.text.normalize.normalize_for_mt": {
-    "in": 7,
-    "out": 1
-   },
-   "telugu_asr.data.respin.merge_by_split": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.mt.it2.load_tokenizer": {
-    "in": 6,
-    "out": 0
-   },
-   "telugu_asr.mt.train.train": {
-    "in": 1,
-    "out": 11
-   },
-   "telugu_asr.eval.fairness._arrays": {
-    "in": 3,
-    "out": 1
-   },
-   "telugu_asr.text.orthography.canonicalize_nasals": {
-    "in": 2,
-    "out": 0
-   },
-   "telugu_asr.eval.tokstats.stem_signature": {
-    "in": 2,
-    "out": 0
-   },
-   "telugu_asr.quant.calibration.stratified_calibration_set": {
+   "telugu_asr.eval.harness.score": {
     "in": 1,
     "out": 0
    },
@@ -31643,39 +31603,123 @@
     "in": 1,
     "out": 1
    },
-   "telugu_asr.cli_mt._cmd_tokstats": {
+   "telugu_asr.cli_mt._cmd_trim_vocab": {
     "in": 2,
-    "out": 14
+    "out": 10
    },
-   "telugu_asr.data.respin.normalize_dialect": {
+   "telugu_asr.eval.fairness.paired_comparison": {
+    "in": 1,
+    "out": 2
+   },
+   "telugu_asr.mt.vocab_trim.is_ascii_piece": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.text.glossary.GlossaryHit.plural": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.mt.train.read_pairs": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.cli_mt._cmd_mt_bench": {
+    "in": 2,
+    "out": 10
+   },
+   "telugu_asr.data.respin._summary_problems": {
     "in": 2,
     "out": 0
    },
-   "telugu_asr.config.load_yaml": {
-    "in": 4,
+   "telugu_asr.audio.io.to_mono": {
+    "in": 1,
     "out": 0
    },
-   "telugu_asr.cli_mt._write_json": {
-    "in": 8,
+   "telugu_asr.eval.harness._scorers": {
+    "in": 1,
+    "out": 5
+   },
+   "telugu_asr.eval.prereg._check": {
+    "in": 1,
+    "out": 1
+   },
+   "telugu_asr.dialect.train.DialectDataset.__init__": {
+    "in": 0,
+    "out": 0
+   },
+   "telugu_asr.data.manifest.write_manifest": {
+    "in": 2,
+    "out": 1
+   },
+   "telugu_asr.dialect.model.DialectHead.num_parameters": {
+    "in": 0,
+    "out": 0
+   },
+   "telugu_asr.text.codeswitch.latin_words": {
+    "in": 1,
+    "out": 1
+   },
+   "telugu_asr.text.codeswitch.code_mix_index": {
+    "in": 0,
+    "out": 1
+   },
+   "telugu_asr.eval.harness.run": {
+    "in": 1,
+    "out": 7
+   },
+   "telugu_asr.text.glossary._canon": {
+    "in": 1,
+    "out": 2
+   },
+   "telugu_asr.dialect.model.DialectClassifier.__init__": {
+    "in": 0,
+    "out": 0
+   },
+   "telugu_asr.text.codeswitch._char_script": {
+    "in": 1,
+    "out": 1
+   },
+   "telugu_asr.text.placeholders.Placeholder.sentinel": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.pipeline.TeluguSpeechTranslator.run": {
+    "in": 1,
+    "out": 8
+   },
+   "telugu_asr.mt.it2.SourceEncoder.is_unknown": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.cli_mt._cmd_trim_verify": {
+    "in": 2,
+    "out": 8
+   },
+   "telugu_asr.text.akshara._category": {
+    "in": 1,
     "out": 0
    },
    "telugu_asr.dialect.model.DialectHead.__init__": {
     "in": 0,
     "out": 0
    },
-   "telugu_asr.cli_mt._cmd_mt_testset": {
-    "in": 2,
-    "out": 0
-   },
-   "telugu_asr.data.respin.discover": {
-    "in": 1,
+   "telugu_asr.cli_mt._mt_inputs": {
+    "in": 5,
     "out": 2
    },
-   "telugu_asr.mt.it2.SourceEncoder.ids": {
+   "telugu_asr.asr.indicconformer.NeMoIndicConformer.__init__": {
+    "in": 0,
+    "out": 0
+   },
+   "telugu_asr.mt.student.select_layers": {
+    "in": 1,
+    "out": 0
+   },
+   "telugu_asr.mt.student._shrink": {
     "in": 1,
     "out": 1
    },
-   "telugu_asr.data.respin._summary_problems": {
+   "telugu_asr.text.glossary.Glossary.from_tsv": {
     "in": 2,
     "out": 0
    },
@@ -31683,69 +31727,25 @@
     "in": 1,
     "out": 0
    },
-   "telugu_asr.config.load_pipeline_config": {
-    "in": 3,
-    "out": 1
+   "telugu_asr.mt.vocab_trim.save_trimmed": {
+    "in": 1,
+    "out": 3
    },
-   "telugu_asr.text.akshara.is_single_akshara": {
-    "in": 0,
-    "out": 1
+   "telugu_asr.eval.mt_eval.read_test_set": {
+    "in": 1,
+    "out": 0
    },
-   "telugu_asr.text.chunking.whitespace_token_count": {
+   "telugu_asr.data.respin._glob_depth": {
     "in": 2,
     "out": 0
    },
-   "telugu_asr.eval.probes.score_item": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.text.glossary.Glossary._match_last": {
+   "telugu_asr.eval.pswer.PSWER.key": {
     "in": 1,
     "out": 1
    },
-   "telugu_asr.mt.train.TrainConfig.from_dict": {
+   "telugu_asr.data.manifest.Utterance.to_json": {
     "in": 1,
     "out": 0
-   },
-   "telugu_asr.eval.prereg.resolve_ref": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.data.respin.load_source": {
-    "in": 1,
-    "out": 2
-   },
-   "telugu_asr.data.manifest._jsonl_rows": {
-    "in": 2,
-    "out": 0
-   },
-   "telugu_asr.dialect.model.DialectHead.features": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.eval.mt_eval.write_translations": {
-    "in": 2,
-    "out": 0
-   },
-   "telugu_asr.mt.base.SafeTranslator.__init__": {
-    "in": 0,
-    "out": 0
-   },
-   "telugu_asr.text.chunking.chunk_text": {
-    "in": 1,
-    "out": 2
-   },
-   "telugu_asr.eval.mt_eval.to_markdown": {
-    "in": 1,
-    "out": 0
-   },
-   "telugu_asr.cli_mt._cmd_soup": {
-    "in": 2,
-    "out": 2
-   },
-   "telugu_asr.eval.prereg.check_prereg": {
-    "in": 1,
-    "out": 1
    }
   },
   "tested_by": {
@@ -32258,301 +32258,301 @@
    ]
   },
   "pagerank": {
-   "telugu_asr.mt.train.encode_pairs": 0.00185,
-   "telugu_asr.dialect.model.DialectClassifier.__init__": 0.00167,
-   "telugu_asr.asr.indicconformer.HFIndicConformer.__init__": 0.00167,
-   "telugu_asr.eval.metrics.wer_nospace_counts": 0.00202,
-   "telugu_asr.cli_mt._read_rows": 0.0065,
-   "telugu_asr.eval.prereg._check": 0.00366,
-   "telugu_asr.eval.mt_eval.read_test_set": 0.00188,
-   "telugu_asr.eval.tokstats._Acc.stem_consistency": 0.0026,
-   "telugu_asr.mt.student._renumber": 0.00388,
-   "telugu_asr.asr.base.build_asr": 0.00307,
-   "telugu_asr.cli_mt._cmd_probe": 0.0032,
-   "telugu_asr.eval.tokstats.is_indic_word": 0.00204,
-   "telugu_asr.mt.it2.SourceEncoder.pieces": 0.00556,
-   "telugu_asr.mt.base.SafeTranslator.translate": 0.00195,
-   "telugu_asr.text.akshara.akshara_offsets": 0.00433,
-   "telugu_asr.eval.metrics.bleu": 0.00167,
-   "telugu_asr.audio.augment.augment": 0.00167,
-   "telugu_asr.eval.probes.load_probes": 0.00189,
-   "telugu_asr.cli_mt._cmd_mt_bench": 0.0032,
-   "telugu_asr.data.manifest.read_hypotheses": 0.00296,
-   "telugu_asr.eval.tokstats.tokenizer_stats": 0.00186,
-   "telugu_asr.eval.pswer.PSWER.sub_cost": 0.00224,
-   "telugu_asr.eval.mt_eval.evaluate": 0.00188,
-   "telugu_asr.mt.indictrans2.repair_sinusoidal_positions": 0.00266,
-   "telugu_asr.data.respin._apply_prefix_map": 0.00362,
-   "telugu_asr.eval.fairness.paired_comparison": 0.00205,
-   "telugu_asr.eval.prereg.evaluate_expression": 0.00478,
-   "telugu_asr.data.respin._load_kaldi": 0.00259,
-   "telugu_asr.eval.fairness._boot_rates": 0.00254,
-   "telugu_asr.mt.it2.spm_model_type": 0.00186,
-   "telugu_asr.eval.harness.score": 0.00205,
-   "telugu_asr.eval.probes.compare": 0.00189,
-   "telugu_asr.cli_mt._cmd_trim_verify": 0.0032,
-   "telugu_asr.eval.fairness._rate": 0.0047,
-   "telugu_asr.mt.train._loss": 0.00185,
-   "telugu_asr.cli_mt._mt_common": 0.00179,
-   "telugu_asr.text.glossary.english_plural": 0.00232,
+   "telugu_asr.cli_mt.register": 0.0021,
    "telugu_asr.data.respin.Source.tag": 0.00217,
-   "telugu_asr.eval.pswer.PSWER.counts": 0.00202,
-   "telugu_asr.cli_mt._target_pieces": 0.00194,
-   "telugu_asr.mt.train.collate": 0.00342,
-   "telugu_asr.data.manifest.Utterance.from_json": 0.00366,
-   "telugu_asr.dialect.model.DialectHead.forward": 0.00167,
+   "telugu_asr.cli_mt._cmd_mt_testset": 0.0032,
+   "telugu_asr.text.chunking.whitespace_token_count": 0.00365,
+   "telugu_asr.data.manifest.read_hypotheses": 0.00296,
+   "telugu_asr.eval.metrics._unit_cost": 0.00565,
+   "telugu_asr.data.respin._discover_kaldi": 0.00259,
+   "telugu_asr.data.respin.discover": 0.00217,
+   "telugu_asr.eval.pswer.PSWER.sub_cost": 0.00224,
+   "telugu_asr.mt.it2.SourceEncoder.ids": 0.00457,
+   "telugu_asr.mt.train.train": 0.00235,
+   "telugu_asr.text.akshara.akshara_offsets": 0.00433,
+   "telugu_asr.data.audit.leakage": 0.00267,
+   "telugu_asr.text.normalize.normalize_for_mt": 0.00994,
+   "telugu_asr.asr.indicconformer.NeMoIndicConformer.transcribe": 0.00266,
+   "telugu_asr.eval.metrics.english_span_exact_match": 0.0019,
+   "telugu_asr.text.orthography.to_devanagari": 0.00186,
+   "telugu_asr.text.glossary.stem_variants": 0.00214,
+   "telugu_asr.mt.vocab_trim.plan_trim": 0.00194,
+   "telugu_asr.config._build": 0.04329,
+   "telugu_asr.eval.pswer._levenshtein": 0.00262,
+   "telugu_asr.data.audit._key": 0.0028,
+   "telugu_asr.eval.mt_eval.paired": 0.00188,
+   "telugu_asr.text.glossary.Glossary.__post_init__": 0.00167,
+   "telugu_asr.dialect.model.AttentiveStatsPool.forward": 0.00167,
+   "telugu_asr.mt.base.SafeTranslator.translate": 0.00195,
+   "telugu_asr.mt.bench.peak_rss_mb": 0.00249,
+   "telugu_asr.cli_mt._cmd_probe": 0.0032,
+   "telugu_asr.text.normalize.canonicalize_for_mt": 0.0034,
+   "telugu_asr.audio.augment.mix_at_snr": 0.00238,
+   "telugu_asr.mt.student._renumber": 0.00388,
+   "telugu_asr.pipeline.TeluguSpeechTranslator.run_file": 0.00242,
    "telugu_asr.mt.indictrans2.IndicTrans2Translator._discard_queued_maps": 0.00487,
-   "telugu_asr.mt.it2.load_processor": 0.00266,
-   "telugu_asr.mt.train._cycle": 0.00185,
-   "telugu_asr.mt.train._save": 0.00185,
-   "telugu_asr.text.glossary._is_consonant": 0.00349,
-   "telugu_asr.data.respin._read_kaldi_map": 0.00198,
-   "telugu_asr.dialect.train.main": 0.00167,
-   "telugu_asr.eval.mt_eval.sentence_stats": 0.00216,
-   "telugu_asr.cli_mt._cmd_merge_lora": 0.0032,
-   "telugu_asr.data.respin._meta_records": 0.00198,
-   "telugu_asr.text.codeswitch.latin_words": 0.00328,
-   "telugu_asr.text.akshara.truncate_aksharas": 0.00219,
-   "telugu_asr.eval.tokstats._Acc.add_sentence": 0.0022,
-   "telugu_asr.mt.it2.SamplingConfig.__post_init__": 0.00167,
-   "telugu_asr.text.glossary.Glossary.from_tsv": 0.00436,
-   "telugu_asr.mt.train.merge_lora": 0.00303,
-   "telugu_asr.eval.metrics.chrf_pp": 0.0022,
-   "telugu_asr.audio.vad.energy_vad": 0.00222,
-   "telugu_asr.mt.it2.SourceEncoder.is_unknown": 0.00186,
-   "telugu_asr.text.glossary._split_lead": 0.00215,
-   "telugu_asr.cli_mt._cmd_mt_eval": 0.0032,
-   "telugu_asr.mt.train.load_components": 0.00185,
-   "telugu_asr.eval.pswer.load_lexicon": 0.00338,
    "telugu_asr.mt.it2.split_tags": 0.00464,
-   "telugu_asr.text.normalize.collapse_ws": 0.01673,
-   "telugu_asr.text.glossary.Glossary.from_config": 0.0029,
-   "telugu_asr.mt.student.select_layers": 0.00261,
-   "telugu_asr.asr.indicconformer.NeMoIndicConformer.__init__": 0.00167,
-   "telugu_asr.text.normalize.normalize_for_scoring": 0.01095,
-   "telugu_asr.mt.it2.target_ids": 0.00219,
-   "telugu_asr.mt.bench.bench": 0.00194,
-   "telugu_asr.eval.tokstats.to_markdown": 0.00186,
-   "telugu_asr.dialect.train.DialectDataset.__init__": 0.00167,
-   "telugu_asr.pipeline.TeluguSpeechTranslator.run": 0.00269,
-   "telugu_asr.data.manifest.Utterance.to_json": 0.00383,
-   "telugu_asr.data.respin._to_float": 0.0023,
-   "telugu_asr.data.respin._sort_key": 0.00387,
-   "telugu_asr.eval.prereg._eval_node": 0.02466,
+   "telugu_asr.eval.mt_eval._Scorer.__init__": 0.00167,
+   "telugu_asr.mt.it2.SourceEncoder.text_pieces": 0.00422,
+   "telugu_asr.eval.mt_eval._metric": 0.00492,
+   "telugu_asr.cli_mt._cfg": 0.0034,
+   "telugu_asr.pipeline.TeluguSpeechTranslator.__init__": 0.00167,
+   "telugu_asr.data.respin._load_kaldi": 0.00259,
+   "telugu_asr.audio.io.validate": 0.00322,
+   "telugu_asr.quant.dynamic._set_submodule": 0.0049,
+   "telugu_asr.eval.probes.score_item": 0.0022,
+   "telugu_asr.eval.fairness._group_result": 0.00254,
+   "telugu_asr.text.placeholders.restore": 0.00369,
+   "telugu_asr.types.Segment.duration": 0.00578,
+   "telugu_asr.asr.indicconformer.HFIndicConformer.transcribe": 0.00266,
+   "telugu_asr.data.respin._meta_records": 0.00198,
+   "telugu_asr.eval.mt_eval._ci": 0.00216,
+   "telugu_asr.eval.tokstats._Acc.summary": 0.0022,
+   "telugu_asr.text.orthography.canonicalize_nasals": 0.00727,
+   "telugu_asr.mt.train._save": 0.00185,
+   "telugu_asr.config.load_pipeline_config": 0.00568,
+   "telugu_asr.quant.calibration.stratified_calibration_set": 0.00204,
+   "telugu_asr.text.chunking.chunk_text": 0.00219,
    "telugu_asr.data.audit.summarize": 0.00267,
    "telugu_asr.text.glossary._split_trail": 0.00215,
-   "telugu_asr.eval.fairness._group_result": 0.00254,
-   "telugu_asr.text.normalize.rejoin_detached_suffixes": 0.00311,
-   "telugu_asr.data.respin._glob_depth": 0.00387,
-   "telugu_asr.cli.build_parser": 0.00308,
-   "telugu_asr.text.akshara.mid_akshara_boundaries": 0.00167,
-   "telugu_asr.audio.io.load_audio": 0.00449,
-   "telugu_asr.eval.probes.to_markdown": 0.00189,
-   "telugu_asr.text.normalize.is_telugu_char": 0.00733,
-   "telugu_asr.audio.augment.apply_rir": 0.00238,
-   "telugu_asr.mt.student.make_student": 0.00221,
-   "telugu_asr.mt.indictrans2._load_processor": 0.00854,
-   "telugu_asr.text.placeholders.protect": 0.00219,
-   "telugu_asr.text.glossary._key": 0.00489,
-   "telugu_asr.mt.bench.peak_rss_mb": 0.00249,
-   "telugu_asr.cli._cmd_decode": 0.00352,
-   "telugu_asr.eval.metrics.word_counts": 0.00202,
-   "telugu_asr.text.orthography.to_devanagari": 0.00186,
-   "telugu_asr.eval.probes.Check.passes": 0.00167,
-   "telugu_asr.mt.vocab_trim.save_trimmed": 0.00194,
-   "telugu_asr.text.normalize.canonicalize_for_mt": 0.0034,
-   "telugu_asr.text.glossary._canon": 0.00214,
-   "telugu_asr.eval.mt_eval._Scorer.draws": 0.00216,
-   "telugu_asr.eval.pswer.fold_word": 0.00389,
-   "telugu_asr.mt.train.read_pairs": 0.00185,
-   "telugu_asr.text.placeholders.restore": 0.00369,
-   "telugu_asr.mt.it2.ensure_remote_code": 0.00627,
-   "telugu_asr.eval.tokstats.words_from_pieces": 0.00204,
-   "telugu_asr.cli_mt._cmd_trim_vocab": 0.0032,
-   "telugu_asr.cli_mt._corpus_pieces": 0.00194,
+   "telugu_asr.cli_mt._set_threads": 0.00194,
+   "telugu_asr.pipeline.TeluguSpeechTranslator.from_config": 0.00242,
    "telugu_asr.cli_mt._parse_sets": 0.00235,
-   "telugu_asr.cli_mt._cmd_mt_train": 0.0032,
-   "telugu_asr.pipeline.TeluguSpeechTranslator.run_file": 0.00242,
-   "telugu_asr.text.glossary.GlossaryEntry.restore_value": 0.00232,
-   "telugu_asr.eval.pswer.PSWER.from_config": 0.00202,
-   "telugu_asr.audio.io.resample": 0.00294,
-   "telugu_asr.eval.tokstats._percentile": 0.0026,
-   "telugu_asr.data.audit._key": 0.0028,
-   "telugu_asr.cli._cmd_audit": 0.00352,
-   "telugu_asr.mt.train.dev_loss": 0.00185,
-   "telugu_asr.mt.base.Translator.translate_batch": 0.00247,
-   "telugu_asr.eval.mt_eval.paired_to_markdown": 0.00188,
-   "telugu_asr.eval.metrics.EditCounts.__add__": 0.00167,
-   "telugu_asr.mt.bench.BenchResult.to_dict": 0.00194,
-   "telugu_asr.dialect.train.DialectDataset.__len__": 0.00167,
-   "telugu_asr.mt.vocab_trim.apply_trim": 0.00194,
-   "telugu_asr.eval.metrics.english_span_exact_match": 0.0019,
-   "telugu_asr.asr.base.ASRModel.transcribe": 0.00233,
-   "telugu_asr.eval.harness.run": 0.00316,
-   "telugu_asr.audio.vad.slice_audio": 0.00195,
-   "telugu_asr.dialect.model._TDNNBlock.forward": 0.00167,
-   "telugu_asr.eval.metrics._unit_cost": 0.00565,
-   "telugu_asr.eval.prereg.to_markdown": 0.00235,
-   "telugu_asr.mt.base.SafeTranslator._prepare": 0.00247,
-   "telugu_asr.quant.dynamic.model_size_mb": 0.00228,
-   "telugu_asr.eval.fairness.fairness_report": 0.00205,
-   "telugu_asr.text.glossary.Glossary._restore_value": 0.00229,
-   "telugu_asr.text.orthography.ends_with_telugu_letter": 0.00431,
-   "telugu_asr.eval.metrics.EditCounts.errors": 0.00708,
-   "telugu_asr.dialect.model.DialectHead.num_parameters": 0.00167,
-   "telugu_asr.data.respin._resolve_audio": 0.0023,
-   "telugu_asr.pipeline.TeluguSpeechTranslator.__init__": 0.00167,
-   "telugu_asr.audio.io.validate": 0.00322,
-   "telugu_asr.audio.vad.silero_vad": 0.00222,
-   "telugu_asr.cli_mt._texts_with_ids": 0.00439,
-   "telugu_asr.mt.train.soup": 0.00303,
-   "telugu_asr.text.placeholders.RestoreReport.ok": 0.00272,
-   "telugu_asr.text.codeswitch.segment_scripts": 0.00587,
-   "telugu_asr.quant.dynamic.quantize_linear_int8": 0.00214,
-   "telugu_asr.mt.base.SafeTranslator._counter": 0.00247,
-   "telugu_asr.mt.indictrans2.IndicTrans2Translator.count_tokens": 0.00398,
+   "telugu_asr.eval.probes.compare": 0.00189,
+   "telugu_asr.data.respin._to_float": 0.0023,
+   "telugu_asr.mt.it2.preprocess_sources": 0.0028,
    "telugu_asr.text.glossary.Glossary.apply": 0.00219,
-   "telugu_asr.audio.io.to_mono": 0.00294,
-   "telugu_asr.asr.indicconformer.HFIndicConformer.transcribe": 0.00266,
-   "telugu_asr.audio.vad.split_long": 0.00222,
+   "telugu_asr.eval.probes._item_from_row": 0.00328,
+   "telugu_asr.cli_mt._cmd_prereg": 0.0032,
+   "telugu_asr.eval.fairness.fairness_report": 0.00205,
+   "telugu_asr.eval.metrics.wer_nospace_counts": 0.00202,
+   "telugu_asr.text.normalize.is_telugu_char": 0.00733,
+   "telugu_asr.data.respin.normalize_dialect": 0.0023,
+   "telugu_asr.text.codeswitch.segment_scripts": 0.00587,
+   "telugu_asr.eval.metrics.align_counts": 0.00468,
+   "telugu_asr.cli_mt._cmd_tokstats": 0.0032,
+   "telugu_asr.mt.train.encode_pairs": 0.00185,
+   "telugu_asr.text.akshara.is_single_akshara": 0.00167,
+   "telugu_asr.text.akshara.mid_akshara_boundaries": 0.00167,
+   "telugu_asr.audio.vad.silero_vad": 0.00222,
+   "telugu_asr.data.respin.merge_by_split": 0.00217,
+   "telugu_asr.text.placeholders.RestoreReport.ok": 0.00272,
+   "telugu_asr.eval.pswer.load_lexicon": 0.00338,
+   "telugu_asr.quant.dynamic.count_parameters": 0.00228,
+   "telugu_asr.asr.indicconformer._as_text": 0.04123,
+   "telugu_asr.eval.metrics.word_counts": 0.00202,
+   "telugu_asr.cli_mt._cmd_mt_eval": 0.0032,
+   "telugu_asr.eval.prereg._eval_node": 0.02466,
+   "telugu_asr.cli_mt._cmd_asr_pairs": 0.0032,
+   "telugu_asr.cli_mt._target_pieces": 0.00194,
+   "telugu_asr.audio.vad.detect_segments": 0.00195,
+   "telugu_asr.data.respin._sort_key": 0.00387,
+   "telugu_asr.mt.it2.ensure_remote_code": 0.00627,
+   "telugu_asr.mt.train.TrainConfig.from_dict": 0.00235,
+   "telugu_asr.cli_mt._mt_common": 0.00179,
+   "telugu_asr.text.glossary._is_consonant": 0.00349,
+   "telugu_asr.audio.vad.energy_vad": 0.00222,
+   "telugu_asr.dialect.model.DialectHead.features": 0.00253,
+   "telugu_asr.cli_mt._cmd_mt_train": 0.0032,
+   "telugu_asr.eval.tokstats._Acc.stem_consistency": 0.0026,
+   "telugu_asr.dialect.model._TDNNBlock.forward": 0.00167,
+   "telugu_asr.text.glossary._key": 0.00489,
+   "telugu_asr.mt.vocab_trim._new_embedding": 0.00249,
+   "telugu_asr.text.glossary.Glossary._match_window": 0.00229,
+   "telugu_asr.cli.main": 0.00167,
+   "telugu_asr.data.respin._clean_text": 0.0023,
+   "telugu_asr.mt.base.SafeTranslator.translate_many": 0.00376,
+   "telugu_asr.mt.train.TrainConfig.__post_init__": 0.00167,
+   "telugu_asr.text.normalize.rejoin_detached_suffixes": 0.00311,
+   "telugu_asr.data.respin._apply_prefix_map": 0.00362,
+   "telugu_asr.text.akshara.truncate_aksharas": 0.00219,
+   "telugu_asr.text.akshara.count_aksharas": 0.00395,
+   "telugu_asr.text.normalize.normalize_for_scoring": 0.01095,
    "telugu_asr.text.orthography.is_telugu": 0.00581,
+   "telugu_asr.eval.mt_eval._Scorer.boot": 0.00216,
+   "telugu_asr.cli_mt._cmd_make_student": 0.0032,
+   "telugu_asr.data.respin._discover_meta": 0.00259,
+   "telugu_asr.dialect.train.evaluate": 0.00202,
+   "telugu_asr.mt.vocab_trim.verification_report": 0.00201,
+   "telugu_asr.dialect.train.main": 0.00167,
+   "telugu_asr.dialect.train.frame_mask": 0.00288,
+   "telugu_asr.eval.metrics.EditCounts.errors": 0.00708,
+   "telugu_asr.eval.pswer.PSWER.counts": 0.00202,
+   "telugu_asr.pipeline.DialectPredictor.predict": 0.00195,
+   "telugu_asr.eval.metrics.EditCounts.__add__": 0.00167,
+   "telugu_asr.eval.mt_eval._clusters": 0.00216,
+   "telugu_asr.text.akshara.aksharas": 0.01057,
+   "telugu_asr.text.placeholders.Protected.add": 0.00229,
+   "telugu_asr.audio.vad.slice_audio": 0.00195,
+   "telugu_asr.audio.augment.augment": 0.00167,
+   "telugu_asr.text.glossary.Glossary._match_last": 0.00215,
+   "telugu_asr.asr.indicconformer.HFIndicConformer.__init__": 0.00167,
+   "telugu_asr.mt.train.soup_state_dicts": 0.00253,
+   "telugu_asr.quant.dynamic.quantize_linear_int8": 0.00214,
+   "telugu_asr.cli._cmd_eval": 0.00352,
+   "telugu_asr.text.normalize.collapse_ws": 0.01673,
+   "telugu_asr.mt.base.Translator.count_tokens": 0.00272,
+   "telugu_asr.eval.mt_eval._Scorer.score": 0.004,
+   "telugu_asr.mt.base.SafeTranslator._counter": 0.00247,
+   "telugu_asr.mt.it2.preprocess_targets": 0.00302,
+   "telugu_asr.cli_mt._corpus_pieces": 0.00194,
+   "telugu_asr.eval.metrics.chrf_pp": 0.0022,
+   "telugu_asr.mt.it2.spm_model_type": 0.00186,
+   "telugu_asr.dialect.model.AttentiveStatsPool.__init__": 0.00167,
+   "telugu_asr.mt.bench.bench": 0.00194,
+   "telugu_asr.cli_mt._texts_with_ids": 0.00439,
+   "telugu_asr.mt.vocab_trim.TrimPlan.size": 0.00276,
+   "telugu_asr.text.glossary.Glossary.from_config": 0.0029,
+   "telugu_asr.eval.tokstats._Acc.add_sentence": 0.0022,
+   "telugu_asr.asr.indicconformer.NeMoIndicConformer.torch_module": 0.00167,
+   "telugu_asr.mt.it2.SourceEncoder.__init__": 0.00167,
+   "telugu_asr.eval.probes.to_markdown": 0.00189,
+   "telugu_asr.mt.it2.iter_text_lines": 0.00167,
+   "telugu_asr.eval.prereg.check_prereg": 0.00235,
+   "telugu_asr.eval.prereg.to_markdown": 0.00235,
+   "telugu_asr.data.manifest.Utterance.from_json": 0.00366,
+   "telugu_asr.dialect.train.DialectDataset.__len__": 0.00167,
+   "telugu_asr.eval.fairness._boot_rates": 0.00254,
+   "telugu_asr.eval.prereg.resolve_ref": 0.0037,
+   "telugu_asr.mt.train.load_components": 0.00185,
+   "telugu_asr.data.respin.speaker_from_id": 0.0023,
+   "telugu_asr.mt.base.SafeTranslator.__init__": 0.00167,
+   "telugu_asr.text.glossary.english_plural": 0.00232,
+   "telugu_asr.config.load_yaml": 0.00502,
+   "telugu_asr.data.respin.load_source": 0.00217,
+   "telugu_asr.quant.dynamic.sensitivity_scan": 0.00167,
+   "telugu_asr.asr.base.ASRModel.transcribe": 0.00233,
+   "telugu_asr.eval.mt_eval.to_markdown": 0.00188,
+   "telugu_asr.mt.train.dev_loss": 0.00185,
+   "telugu_asr.text.glossary.GlossaryEntry.restore_value": 0.00232,
+   "telugu_asr.eval.metrics.bleu": 0.00167,
+   "telugu_asr.mt.base.Translator.translate_batch": 0.00247,
+   "telugu_asr.mt.student.make_student": 0.00221,
+   "telugu_asr.text.glossary.Glossary._restore_value": 0.00229,
+   "telugu_asr.eval.tokstats.is_indic_word": 0.00204,
+   "telugu_asr.cli._cmd_audit": 0.00352,
+   "telugu_asr.dialect.model.DialectHead.forward": 0.00167,
+   "telugu_asr.eval.metrics.corpus_rate": 0.00167,
+   "telugu_asr.audio.io.resample": 0.00294,
+   "telugu_asr.mt.indictrans2.IndicTrans2Translator.__init__": 0.00167,
+   "telugu_asr.cli_mt._read_rows": 0.0065,
+   "telugu_asr.mt.bench.BenchResult.to_dict": 0.00194,
+   "telugu_asr.cli_mt._write_json": 0.00441,
+   "telugu_asr.audio.vad.split_long": 0.00222,
+   "telugu_asr.eval.mt_eval.write_translations": 0.0021,
+   "telugu_asr.mt.vocab_trim.apply_trim": 0.00194,
+   "telugu_asr.eval.tokstats.words_from_pieces": 0.00204,
+   "telugu_asr.audio.augment.apply_rir": 0.00238,
+   "telugu_asr.quant.dynamic.model_size_mb": 0.00228,
+   "telugu_asr.eval.fairness._rate": 0.0047,
+   "telugu_asr.mt.it2.load_tokenizer": 0.00535,
+   "telugu_asr.eval.probes._acc": 0.0022,
+   "telugu_asr.eval.probes.score_probes": 0.00189,
+   "telugu_asr.eval.harness.to_markdown": 0.00205,
+   "telugu_asr.cli_mt._cmd_soup": 0.0032,
+   "telugu_asr.audio.io.load_audio": 0.00449,
+   "telugu_asr.asr.base.build_asr": 0.00307,
+   "telugu_asr.mt.train.merge_lora": 0.00303,
+   "telugu_asr.mt.train.soup": 0.00303,
+   "telugu_asr.eval.fairness._arrays": 0.0047,
+   "telugu_asr.mt.indictrans2.IndicTrans2Translator.translate_batch": 0.00376,
+   "telugu_asr.eval.probes.load_probes": 0.00189,
+   "telugu_asr.mt.train._wrap_lora": 0.00185,
+   "telugu_asr.text.placeholders.protect": 0.00219,
+   "telugu_asr.mt.indictrans2._load_processor": 0.00854,
+   "telugu_asr.cli_mt._cmd_distill_data": 0.0032,
+   "telugu_asr.cli._cmd_decode": 0.00352,
+   "telugu_asr.mt.it2.save_pretrained_untied": 0.00569,
+   "telugu_asr.text.glossary._split_lead": 0.00215,
+   "telugu_asr.data.manifest._jsonl_rows": 0.00617,
+   "telugu_asr.audio.vad.frame_energy_db": 0.00261,
+   "telugu_asr.eval.mt_eval.read_translations": 0.0021,
+   "telugu_asr.cli.build_parser": 0.00308,
+   "telugu_asr.mt.it2.load_processor": 0.00266,
+   "telugu_asr.cli_mt._inner": 0.0034,
+   "telugu_asr.mt.train._loss": 0.00185,
+   "telugu_asr.data.respin._read_kaldi_map": 0.00198,
+   "telugu_asr.dialect.model.DialectClassifier.predict": 0.00333,
+   "telugu_asr.eval.tokstats.tokenizer_stats": 0.00186,
+   "telugu_asr.dialect.train.DialectDataset.__getitem__": 0.00167,
+   "telugu_asr.cli_mt._cmd_merge_lora": 0.0032,
+   "telugu_asr.eval.tokstats.to_markdown": 0.00186,
+   "telugu_asr.mt.it2.SourceEncoder.pieces": 0.00556,
+   "telugu_asr.cli._cmd_translate": 0.00352,
+   "telugu_asr.mt.train._cycle": 0.00185,
+   "telugu_asr.dialect.model._TDNNBlock.__init__": 0.00167,
+   "telugu_asr.eval.metrics.EditCounts.rate": 0.00167,
+   "telugu_asr.mt.indictrans2.repair_sinusoidal_positions": 0.00266,
+   "telugu_asr.data.respin._load_meta": 0.00259,
+   "telugu_asr.eval.metrics.char_counts": 0.00373,
+   "telugu_asr.eval.mt_eval.paired_to_markdown": 0.00188,
+   "telugu_asr.mt.indictrans2.IndicTrans2Translator.count_tokens": 0.00398,
+   "telugu_asr.eval.probes.Check.passes": 0.00167,
+   "telugu_asr.data.manifest.read_manifest": 0.00469,
+   "telugu_asr.mt.train.collate": 0.00342,
+   "telugu_asr.eval.pswer.fold_word": 0.00389,
+   "telugu_asr.dialect.train.collate": 0.00202,
+   "telugu_asr.mt.base.SafeTranslator._prepare": 0.00247,
+   "telugu_asr.mt.train._resolve_device": 0.00185,
+   "telugu_asr.mt.it2.target_ids": 0.00219,
+   "telugu_asr.types.PipelineResult.to_dict": 0.00242,
+   "telugu_asr.mt.it2.SamplingConfig.__post_init__": 0.00167,
    "telugu_asr.mt.train.inverse_sqrt": 0.00185,
    "telugu_asr.mt.base.SafeTranslator._finish": 0.00247,
-   "telugu_asr.eval.metrics.char_counts": 0.00373,
-   "telugu_asr.dialect.train.frame_mask": 0.00288,
-   "telugu_asr.eval.metrics.align_counts": 0.00468,
-   "telugu_asr.asr.indicconformer.NeMoIndicConformer.transcribe": 0.00266,
-   "telugu_asr.pipeline.DialectPredictor.predict": 0.00195,
-   "telugu_asr.cli.main": 0.00167,
-   "telugu_asr.eval.mt_eval._Scorer.score": 0.004,
-   "telugu_asr.audio.vad.detect_segments": 0.00195,
-   "telugu_asr.data.respin.speaker_from_id": 0.0023,
-   "telugu_asr.text.glossary.stem_variants": 0.00214,
-   "telugu_asr.mt.it2.save_pretrained_untied": 0.00569,
-   "telugu_asr.eval.mt_eval._Scorer.boot": 0.00216,
-   "telugu_asr.cli._cmd_translate": 0.00352,
-   "telugu_asr.cli_mt._cfg": 0.0034,
-   "telugu_asr.dialect.train.collate": 0.00202,
-   "telugu_asr.eval.tokstats._Acc.summary": 0.0022,
-   "telugu_asr.eval.probes._item_from_row": 0.00328,
-   "telugu_asr.text.akshara.aksharas": 0.01057,
-   "telugu_asr.mt.train.TrainConfig.__post_init__": 0.00167,
-   "telugu_asr.mt.it2.iter_text_lines": 0.00167,
-   "telugu_asr.config._build": 0.04329,
-   "telugu_asr.audio.augment.mix_at_snr": 0.00238,
-   "telugu_asr.eval.probes._acc": 0.0022,
-   "telugu_asr.eval.tokstats.split_suffix": 0.00204,
-   "telugu_asr.mt.it2.preprocess_targets": 0.00302,
-   "telugu_asr.text.glossary.Glossary.__post_init__": 0.00167,
-   "telugu_asr.audio.vad.frame_energy_db": 0.00261,
-   "telugu_asr.cli._cmd_prepare_respin": 0.00352,
-   "telugu_asr.eval.harness._scorers": 0.00205,
-   "telugu_asr.eval.mt_eval._clusters": 0.00216,
-   "telugu_asr.cli_mt.register": 0.0021,
-   "telugu_asr.dialect.model.AttentiveStatsPool.forward": 0.00167,
-   "telugu_asr.quant.dynamic.sensitivity_scan": 0.00167,
-   "telugu_asr.eval.tokstats._Acc.merge": 0.0022,
-   "telugu_asr.types.PipelineResult.to_dict": 0.00242,
-   "telugu_asr.eval.mt_eval._metric": 0.00492,
-   "telugu_asr.data.respin._clean_text": 0.0023,
    "telugu_asr.text.glossary.Glossary.hotwords": 0.00167,
-   "telugu_asr.eval.mt_eval._Scorer.__init__": 0.00167,
-   "telugu_asr.data.manifest.read_manifest": 0.00469,
-   "telugu_asr.mt.train._wrap_lora": 0.00185,
-   "telugu_asr.mt.vocab_trim.plan_trim": 0.00194,
-   "telugu_asr.cli_mt._cmd_asr_pairs": 0.0032,
-   "telugu_asr.text.akshara._category": 0.01065,
-   "telugu_asr.dialect.model.AttentiveStatsPool.__init__": 0.00167,
-   "telugu_asr.cli_mt._cmd_make_student": 0.0032,
-   "telugu_asr.dialect.train.evaluate": 0.00202,
-   "telugu_asr.dialect.train.DialectDataset.__getitem__": 0.00167,
-   "telugu_asr.quant.dynamic.count_parameters": 0.00228,
-   "telugu_asr.eval.mt_eval.read_translations": 0.0021,
-   "telugu_asr.data.manifest.write_manifest": 0.00254,
-   "telugu_asr.text.chunking._greedy_words": 0.0026,
-   "telugu_asr.text.glossary.GlossaryHit.plural": 0.00232,
-   "telugu_asr.text.codeswitch._char_script": 0.00666,
-   "telugu_asr.mt.student._shrink": 0.00261,
-   "telugu_asr.mt.train._resolve_device": 0.00185,
-   "telugu_asr.data.respin._discover_meta": 0.00259,
-   "telugu_asr.text.placeholders.Protected.add": 0.00229,
-   "telugu_asr.mt.indictrans2.IndicTrans2Translator.__init__": 0.00167,
-   "telugu_asr.mt.vocab_trim.TrimPlan.size": 0.00276,
-   "telugu_asr.types.Segment.duration": 0.00578,
-   "telugu_asr.cli_mt._mt_inputs": 0.0034,
-   "telugu_asr.mt.it2.SourceEncoder.__init__": 0.00167,
-   "telugu_asr.mt.vocab_trim._new_embedding": 0.00249,
-   "telugu_asr.mt.vocab_trim.verification_report": 0.00201,
-   "telugu_asr.mt.bench._threads": 0.00249,
-   "telugu_asr.data.respin._discover_kaldi": 0.00259,
-   "telugu_asr.cli_mt._inner": 0.0034,
-   "telugu_asr.eval.probes.score_probes": 0.00189,
-   "telugu_asr.cli_mt._cmd_prereg": 0.0032,
-   "telugu_asr.data.respin._load_meta": 0.00259,
-   "telugu_asr.mt.vocab_trim.is_ascii_piece": 0.00332,
-   "telugu_asr.dialect.model._TDNNBlock.__init__": 0.00167,
-   "telugu_asr.text.glossary.Glossary._match_window": 0.00229,
-   "telugu_asr.asr.indicconformer.NeMoIndicConformer.torch_module": 0.00167,
-   "telugu_asr.mt.indictrans2.IndicTrans2Translator.translate_batch": 0.00376,
-   "telugu_asr.eval.mt_eval._ci": 0.00216,
-   "telugu_asr.eval.pswer._levenshtein": 0.00262,
-   "telugu_asr.eval.pswer.PSWER.key": 0.00262,
-   "telugu_asr.mt.base.Translator.count_tokens": 0.00272,
-   "telugu_asr.quant.dynamic._set_submodule": 0.0049,
-   "telugu_asr.text.placeholders.Placeholder.sentinel": 0.00264,
-   "telugu_asr.dialect.model.DialectClassifier.predict": 0.00333,
-   "telugu_asr.mt.it2.preprocess_sources": 0.0028,
-   "telugu_asr.cli._cmd_eval": 0.00352,
-   "telugu_asr.eval.metrics.EditCounts.rate": 0.00167,
-   "telugu_asr.eval.metrics.corpus_rate": 0.00167,
-   "telugu_asr.mt.base.SafeTranslator.translate_many": 0.00376,
    "telugu_asr.mt.vocab_trim.coverage": 0.00194,
-   "telugu_asr.text.akshara.count_aksharas": 0.00395,
-   "telugu_asr.data.audit.leakage": 0.00267,
-   "telugu_asr.cli_mt._set_threads": 0.00194,
-   "telugu_asr.eval.mt_eval.paired": 0.00188,
-   "telugu_asr.pipeline.TeluguSpeechTranslator.from_config": 0.00242,
-   "telugu_asr.text.codeswitch.code_mix_index": 0.00167,
-   "telugu_asr.asr.indicconformer._as_text": 0.04123,
-   "telugu_asr.cli_mt._cmd_distill_data": 0.0032,
-   "telugu_asr.eval.harness.to_markdown": 0.00205,
-   "telugu_asr.mt.it2.SourceEncoder.text_pieces": 0.00422,
-   "telugu_asr.mt.train.soup_state_dicts": 0.00253,
-   "telugu_asr.text.normalize.normalize_for_mt": 0.00994,
-   "telugu_asr.data.respin.merge_by_split": 0.00217,
-   "telugu_asr.mt.it2.load_tokenizer": 0.00535,
-   "telugu_asr.mt.train.train": 0.00235,
-   "telugu_asr.eval.fairness._arrays": 0.0047,
-   "telugu_asr.text.orthography.canonicalize_nasals": 0.00727,
+   "telugu_asr.text.orthography.ends_with_telugu_letter": 0.00431,
    "telugu_asr.eval.tokstats.stem_signature": 0.00425,
-   "telugu_asr.quant.calibration.stratified_calibration_set": 0.00204,
+   "telugu_asr.eval.pswer.PSWER.from_config": 0.00202,
+   "telugu_asr.eval.tokstats._Acc.merge": 0.0022,
+   "telugu_asr.eval.tokstats._percentile": 0.0026,
+   "telugu_asr.eval.mt_eval.evaluate": 0.00188,
+   "telugu_asr.eval.tokstats.split_suffix": 0.00204,
+   "telugu_asr.eval.mt_eval.sentence_stats": 0.00216,
+   "telugu_asr.data.respin._resolve_audio": 0.0023,
+   "telugu_asr.text.chunking._greedy_words": 0.0026,
+   "telugu_asr.eval.prereg.evaluate_expression": 0.00478,
+   "telugu_asr.mt.bench._threads": 0.00249,
+   "telugu_asr.eval.mt_eval._Scorer.draws": 0.00216,
+   "telugu_asr.cli._cmd_prepare_respin": 0.00352,
+   "telugu_asr.eval.harness.score": 0.00205,
    "telugu_asr.audio.vad._postprocess": 0.00261,
-   "telugu_asr.cli_mt._cmd_tokstats": 0.0032,
-   "telugu_asr.data.respin.normalize_dialect": 0.0023,
-   "telugu_asr.config.load_yaml": 0.00502,
-   "telugu_asr.cli_mt._write_json": 0.00441,
-   "telugu_asr.dialect.model.DialectHead.__init__": 0.00167,
-   "telugu_asr.cli_mt._cmd_mt_testset": 0.0032,
-   "telugu_asr.data.respin.discover": 0.00217,
-   "telugu_asr.mt.it2.SourceEncoder.ids": 0.00457,
+   "telugu_asr.cli_mt._cmd_trim_vocab": 0.0032,
+   "telugu_asr.eval.fairness.paired_comparison": 0.00205,
+   "telugu_asr.mt.vocab_trim.is_ascii_piece": 0.00332,
+   "telugu_asr.text.glossary.GlossaryHit.plural": 0.00232,
+   "telugu_asr.mt.train.read_pairs": 0.00185,
+   "telugu_asr.cli_mt._cmd_mt_bench": 0.0032,
    "telugu_asr.data.respin._summary_problems": 0.0023,
+   "telugu_asr.audio.io.to_mono": 0.00294,
+   "telugu_asr.eval.harness._scorers": 0.00205,
+   "telugu_asr.eval.prereg._check": 0.00366,
+   "telugu_asr.dialect.train.DialectDataset.__init__": 0.00167,
+   "telugu_asr.data.manifest.write_manifest": 0.00254,
+   "telugu_asr.dialect.model.DialectHead.num_parameters": 0.00167,
+   "telugu_asr.text.codeswitch.latin_words": 0.00328,
+   "telugu_asr.text.codeswitch.code_mix_index": 0.00167,
+   "telugu_asr.eval.harness.run": 0.00316,
+   "telugu_asr.text.glossary._canon": 0.00214,
+   "telugu_asr.dialect.model.DialectClassifier.__init__": 0.00167,
+   "telugu_asr.text.codeswitch._char_script": 0.00666,
+   "telugu_asr.text.placeholders.Placeholder.sentinel": 0.00264,
+   "telugu_asr.pipeline.TeluguSpeechTranslator.run": 0.00269,
+   "telugu_asr.mt.it2.SourceEncoder.is_unknown": 0.00186,
+   "telugu_asr.cli_mt._cmd_trim_verify": 0.0032,
+   "telugu_asr.text.akshara._category": 0.01065,
+   "telugu_asr.dialect.model.DialectHead.__init__": 0.00167,
+   "telugu_asr.cli_mt._mt_inputs": 0.0034,
+   "telugu_asr.asr.indicconformer.NeMoIndicConformer.__init__": 0.00167,
+   "telugu_asr.mt.student.select_layers": 0.00261,
+   "telugu_asr.mt.student._shrink": 0.00261,
+   "telugu_asr.text.glossary.Glossary.from_tsv": 0.00436,
    "telugu_asr.mt.vocab_trim.retarget_tokenizer": 0.00222,
-   "telugu_asr.config.load_pipeline_config": 0.00568,
-   "telugu_asr.text.akshara.is_single_akshara": 0.00167,
-   "telugu_asr.text.chunking.whitespace_token_count": 0.00365,
-   "telugu_asr.eval.probes.score_item": 0.0022,
-   "telugu_asr.text.glossary.Glossary._match_last": 0.00215,
-   "telugu_asr.mt.train.TrainConfig.from_dict": 0.00235,
-   "telugu_asr.eval.prereg.resolve_ref": 0.0037,
-   "telugu_asr.data.respin.load_source": 0.00217,
-   "telugu_asr.data.manifest._jsonl_rows": 0.00617,
-   "telugu_asr.dialect.model.DialectHead.features": 0.00253,
-   "telugu_asr.eval.mt_eval.write_translations": 0.0021,
-   "telugu_asr.mt.base.SafeTranslator.__init__": 0.00167,
-   "telugu_asr.text.chunking.chunk_text": 0.00219,
-   "telugu_asr.eval.mt_eval.to_markdown": 0.00188,
-   "telugu_asr.cli_mt._cmd_soup": 0.0032,
-   "telugu_asr.eval.prereg.check_prereg": 0.00235,
+   "telugu_asr.mt.vocab_trim.save_trimmed": 0.00194,
+   "telugu_asr.eval.mt_eval.read_test_set": 0.00188,
+   "telugu_asr.data.respin._glob_depth": 0.00387,
+   "telugu_asr.eval.pswer.PSWER.key": 0.00262,
+   "telugu_asr.data.manifest.Utterance.to_json": 0.00383,
    "cmd:translate": 0.00167,
    "cmd:prepare-respin": 0.00167,
    "cmd:audit": 0.00167,
