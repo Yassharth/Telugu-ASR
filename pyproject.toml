@@ -37,6 +37,8 @@ edge = [
     "onnxruntime>=1.18",
     "silero-vad>=5.1",
 ]
+# Static code graph (tools/codegraph_ts.py): Tree-sitter parse -> NetworkX -> JSON / GraphML / Cypher / Mermaid.
+graphs = ["tree-sitter>=0.23", "tree-sitter-python>=0.23", "networkx>=3.2"]
 dev = ["pytest>=8", "ruff>=0.5"]
 
 [project.scripts]

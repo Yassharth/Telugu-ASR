@@ -1,0 +1,83 @@
+sequenceDiagram
+  title telugu-asr decode
+  autonumber
+  actor User
+  participant CLI as telugu-asr
+  participant cli as cli
+  participant config as config
+  participant manifest as data.manifest
+  participant Utterance as Utterance
+  participant calibration as quant.calibration
+  participant base as asr.base
+  participant HFIndicConformer as HFIndicConformer
+  participant NeMoIndicConformer as NeMoIndicConformer
+  participant io as audio.io
+  participant ASRModel as ASRModel
+  participant normalize as text.normalize
+  User->>CLI: telugu-asr decode
+  CLI->>+cli: _cmd_decode()
+  cli->>+config: load_pipeline_config()
+    opt path is None
+      Note over config: build PipelineConfig
+    end
+    config->>config: _build()
+  config-->>-cli: PipelineConfig
+  cli->>+manifest: read_manifest()
+    manifest->>manifest: _jsonl_rows()
+    loop lineno, row in _jsonl_rows(path)
+      opt try
+        manifest->>+Utterance: from_json()
+        Utterance-->>-manifest: Utterance
+      end
+    end
+  manifest-->>-cli: list[Utterance]
+  opt args.per_dialect
+    cli->>+calibration: stratified_calibration_set()
+    calibration-->>-cli: list[Utterance]
+  end
+  cli->>+manifest: read_manifest()
+  manifest-->>-cli: list[Utterance]
+  opt subset
+    cli->>+manifest: write_manifest()
+      loop u in utts
+        manifest->>+Utterance: to_json()
+        Utterance-->>-manifest: dict[str, Any]
+      end
+    manifest-->>-cli: None
+  end
+  cli->>+base: build_asr()
+    opt cfg.backend == "hf_multilingual"
+      base->>+HFIndicConformer: new HFIndicConformer()
+      HFIndicConformer-->>-base: HFIndicConformer
+    end
+    opt cfg.backend == "nemo_telugu"
+      base->>+NeMoIndicConformer: new NeMoIndicConformer()
+      NeMoIndicConformer-->>-base: NeMoIndicConformer
+    end
+  base-->>-cli: ASRModel
+  loop i in range(0, len(utts), args.batch_size)
+    loop u in batch
+      opt try
+        cli->>+io: load_audio()
+          opt not p.is_file()
+            Note over io: raise AudioError
+          end
+          break on Exception as e
+            Note over io: raise AudioError
+          end
+          io->>io: to_mono()
+          io->>io: resample()
+          io->>io: validate()
+        io-->>-cli: Audio
+      end
+    end
+    cli-)+ASRModel: transcribe() «protocol»
+      Note over ASRModel: runtime dispatch to HFIndicConformer | NeMoIndicConformer
+    ASRModel-->>-cli: list[str]
+    loop u, hyp in zip(ok, asr.transcribe(wavs, cfg.audio.sample_rate
+      cli->>+normalize: normalize_for_mt()
+        normalize->>normalize: collapse_ws()
+      normalize-->>-cli: str
+    end
+  end
+  cli-->>-CLI: exit code

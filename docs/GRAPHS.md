@@ -332,3 +332,110 @@ flowchart TB
 
 IndicConformer and IndicTrans2 are not traced here (gated / not downloaded). Their facts carry a
 provenance tag in `model_graph.json`; fields marked `missing` were not retrievable.
+
+
+## Tree-sitter code graph (`tools/codegraph_ts.py`)
+
+A second, richer static graph: `tree-sitter-python` parse → symbol and type resolution → NetworkX
+`MultiDiGraph`. Nothing is imported or executed. Outputs in `docs/graphs/ts/`.
+
+```
+pip install -e ".[graphs]"          # tree-sitter, tree-sitter-python, networkx
+python tools/codegraph_ts.py        # → docs/graphs/ts/
+```
+
+| File | Use |
+| --- | --- |
+| `codegraph.json` | nodes, edges, metrics, Mermaid sources |
+| `codegraph.graphml` | `nx.read_graphml`, Gephi, yEd |
+| `codegraph.cypher` | Memgraph / Neo4j (`mgconsole < codegraph.cypher`); every node also has the `:Code` label |
+| `class_diagram.mmd` | UML class diagram, all src packages |
+| `sequence_*.mmd` | translate, SafeTranslator, eval, decode, mt-eval, mt-train |
+
+What it adds over `build_graphs.py`: class and method nodes; calls resolved through `self.attr` types,
+parameter annotations, `x = C(...)`, annotated returns and `for x in xs: list[T]`; structural protocol
+implementation and `dispatches` edges (no hand-written list); function references (callbacks, defaults,
+dispatch tables); CLI subcommands parsed from `add_parser` / `set_defaults`; McCabe complexity; PageRank;
+sequence diagrams that keep `if` / `for` / `try` as `opt` / `loop` / `break`.
+
+At `b950cfb` (src only): 48 modules, 5,336 non-blank LOC, 61 classes, 295 functions and methods,
+637 call edges in the whole graph (including tests), 0 import cycles. Package layers, bottom-up:
+core + text → audio + data → asr + dialect + eval + quant → mt → pipeline → cli.
+245 of 295 functions are reachable from the 19 CLI subcommands; 105 are called directly by a test.
+
+Not reached by any caller, reference or direct test: `audio.augment.augment`,
+`quant.dynamic.sensitivity_scan`, `text.glossary.Glossary.hotwords`, `eval.metrics.bleu`, and
+`dialect.model.DialectHead.num_parameters` (a miss: its receiver is `DialectHead(...).to(device)`).
+
+Limits: 3,186 call sites did not resolve to a node in this repo. Nearly all are builtins, standard
+library, pytest and third-party calls, but internal calls through untyped receivers land there too, so
+internal call counts are a lower bound.
+
+### SafeTranslator.translate_many (generated)
+
+```mermaid
+sequenceDiagram
+  title SafeTranslator.translate_many
+  autonumber
+  participant SafeTranslator as SafeTranslator
+  participant Translator as Translator
+  participant placeholders as text.placeholders
+  participant Glossary as Glossary
+  participant Protected as Protected
+  participant chunking as text.chunking
+  participant akshara as text.akshara
+  SafeTranslator->>SafeTranslator: _counter()
+  opt try
+    SafeTranslator-)+Translator: count_tokens() «protocol»
+      Note over Translator: runtime dispatch to IndicTrans2Translator
+    Translator-->>-SafeTranslator: int
+  end
+  SafeTranslator->>SafeTranslator: _prepare()
+  SafeTranslator->>+placeholders: protect()
+    Note over placeholders: build Protected
+  placeholders-->>-SafeTranslator: Protected
+  opt self.glossary is not None
+    SafeTranslator->>+Glossary: apply()
+      Note over Glossary: build Protected
+      loop i < len(tokens)
+        loop width in range(min(self._max_len, len(tokens) - i), 0, -1)
+          Glossary->>Glossary: _match_window()
+        end
+        Note over Glossary: build GlossaryHit
+        Glossary->>Glossary: _restore_value()
+        Glossary->>+Protected: add()
+        Protected-->>-Glossary: str
+      end
+    Glossary-->>-SafeTranslator: tuple[Protected, list[GlossaryHit]]
+  end
+  SafeTranslator->>+chunking: chunk_text()
+    loop sent in _SENT_RE.split(text)
+      loop clause in _CLAUSE_RE.split(sent)
+        opt not (count(clause) <= max_tokens)
+          chunking->>chunking: _greedy_words()
+        end
+      end
+    end
+  chunking-->>-SafeTranslator: list[str]
+  loop c in chunks
+    opt count(c) > self.max_tokens
+      SafeTranslator->>+akshara: truncate_aksharas()
+        akshara->>akshara: aksharas()
+      akshara-->>-SafeTranslator: str
+    end
+  end
+  Note over SafeTranslator: build _Job
+  SafeTranslator-)+Translator: translate_batch() «protocol»
+    Note over Translator: runtime dispatch to IndicTrans2Translator
+  Translator-->>-SafeTranslator: list[str]
+  loop job in jobs
+    opt job is None
+      Note over SafeTranslator: build SafeTranslation
+    end
+    SafeTranslator->>SafeTranslator: _finish()
+    SafeTranslator->>+placeholders: restore()
+      Note over placeholders: build RestoreReport
+    placeholders-->>-SafeTranslator: RestoreReport
+    Note over SafeTranslator: build SafeTranslation
+  end
+```

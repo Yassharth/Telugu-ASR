@@ -1,0 +1,64 @@
+sequenceDiagram
+  title SafeTranslator.translate_many
+  autonumber
+  participant SafeTranslator as SafeTranslator
+  participant Translator as Translator
+  participant placeholders as text.placeholders
+  participant Glossary as Glossary
+  participant Protected as Protected
+  participant chunking as text.chunking
+  participant akshara as text.akshara
+  SafeTranslator->>SafeTranslator: _counter()
+  opt try
+    SafeTranslator-)+Translator: count_tokens() «protocol»
+      Note over Translator: runtime dispatch to IndicTrans2Translator
+    Translator-->>-SafeTranslator: int
+  end
+  SafeTranslator->>SafeTranslator: _prepare()
+  SafeTranslator->>+placeholders: protect()
+    Note over placeholders: build Protected
+  placeholders-->>-SafeTranslator: Protected
+  opt self.glossary is not None
+    SafeTranslator->>+Glossary: apply()
+      Note over Glossary: build Protected
+      loop i < len(tokens)
+        loop width in range(min(self._max_len, len(tokens) - i), 0, -1)
+          Glossary->>Glossary: _match_window()
+        end
+        Note over Glossary: build GlossaryHit
+        Glossary->>Glossary: _restore_value()
+        Glossary->>+Protected: add()
+        Protected-->>-Glossary: str
+      end
+    Glossary-->>-SafeTranslator: tuple[Protected, list[GlossaryHit]]
+  end
+  SafeTranslator->>+chunking: chunk_text()
+    loop sent in _SENT_RE.split(text)
+      loop clause in _CLAUSE_RE.split(sent)
+        opt not (count(clause) <= max_tokens)
+          chunking->>chunking: _greedy_words()
+        end
+      end
+    end
+  chunking-->>-SafeTranslator: list[str]
+  loop c in chunks
+    opt count(c) > self.max_tokens
+      SafeTranslator->>+akshara: truncate_aksharas()
+        akshara->>akshara: aksharas()
+      akshara-->>-SafeTranslator: str
+    end
+  end
+  Note over SafeTranslator: build _Job
+  SafeTranslator-)+Translator: translate_batch() «protocol»
+    Note over Translator: runtime dispatch to IndicTrans2Translator
+  Translator-->>-SafeTranslator: list[str]
+  loop job in jobs
+    opt job is None
+      Note over SafeTranslator: build SafeTranslation
+    end
+    SafeTranslator->>SafeTranslator: _finish()
+    SafeTranslator->>+placeholders: restore()
+      Note over placeholders: build RestoreReport
+    placeholders-->>-SafeTranslator: RestoreReport
+    Note over SafeTranslator: build SafeTranslation
+  end

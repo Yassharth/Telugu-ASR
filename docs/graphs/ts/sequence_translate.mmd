@@ -1,0 +1,111 @@
+sequenceDiagram
+  title telugu-asr translate audio.wav
+  autonumber
+  actor User
+  participant CLI as telugu-asr
+  participant cli as cli
+  participant config as config
+  participant TeluguSpeechTranslator as TeluguSpeechTranslator
+  participant base as asr.base
+  participant HFIndicConformer as HFIndicConformer
+  participant NeMoIndicConformer as NeMoIndicConformer
+  participant Glossary as Glossary
+  participant IndicTrans2Translator as IndicTrans2Translator
+  participant SafeTranslator as SafeTranslator
+  participant DialectClassifier as DialectClassifier
+  participant io as audio.io
+  participant vad as audio.vad
+  participant ASRModel as ASRModel
+  participant normalize as text.normalize
+  participant DialectPredictor as DialectPredictor
+  participant PipelineResult as PipelineResult
+  User->>CLI: telugu-asr translate
+  CLI->>+cli: _cmd_translate()
+  cli->>+config: load_pipeline_config()
+    opt path is None
+      Note over config: build PipelineConfig
+    end
+    config->>config: _build()
+    loop name, value in data.items()
+      opt is_dataclass(hint) and isinstance(value, dict)
+        config->>config: _build()
+      end
+    end
+  config-->>-cli: PipelineConfig
+  cli->>+TeluguSpeechTranslator: from_config()
+    TeluguSpeechTranslator->>+base: build_asr()
+      opt cfg.backend == "hf_multilingual"
+        base->>+HFIndicConformer: new HFIndicConformer()
+        HFIndicConformer-->>-base: HFIndicConformer
+      end
+      opt cfg.backend == "nemo_telugu"
+        base->>+NeMoIndicConformer: new NeMoIndicConformer()
+        NeMoIndicConformer-->>-base: NeMoIndicConformer
+      end
+    base-->>-TeluguSpeechTranslator: ASRModel
+    TeluguSpeechTranslator->>+Glossary: from_config()
+      Glossary->>Glossary: from_tsv()
+    Glossary-->>-TeluguSpeechTranslator: Glossary
+    TeluguSpeechTranslator->>+IndicTrans2Translator: new IndicTrans2Translator()
+    IndicTrans2Translator-->>-TeluguSpeechTranslator: IndicTrans2Translator
+    TeluguSpeechTranslator->>+SafeTranslator: new SafeTranslator()
+    SafeTranslator-->>-TeluguSpeechTranslator: SafeTranslator
+    opt cfg.dialect.enabled and cfg.dialect.checkpoint
+      TeluguSpeechTranslator->>+DialectClassifier: new DialectClassifier()
+      DialectClassifier-->>-TeluguSpeechTranslator: DialectClassifier
+    end
+  TeluguSpeechTranslator-->>-cli: TeluguSpeechTranslator
+  cli->>+TeluguSpeechTranslator: run_file()
+    TeluguSpeechTranslator->>+io: load_audio()
+      opt not p.is_file()
+        Note over io: raise AudioError
+      end
+      break on Exception as e
+        Note over io: raise AudioError
+      end
+      io->>io: to_mono()
+      io->>io: resample()
+      io->>io: validate()
+    io-->>-TeluguSpeechTranslator: Audio
+    TeluguSpeechTranslator->>TeluguSpeechTranslator: run()
+    opt try
+      TeluguSpeechTranslator->>+io: validate()
+      io-->>-TeluguSpeechTranslator: None
+    end
+    break on AudioError as e
+      Note over TeluguSpeechTranslator: build PipelineResult
+    end
+    TeluguSpeechTranslator->>+vad: detect_segments()
+    vad-->>-TeluguSpeechTranslator: list[Segment]
+    opt not segs
+      Note over TeluguSpeechTranslator: build PipelineResult
+    end
+    TeluguSpeechTranslator->>+vad: slice_audio()
+    vad-->>-TeluguSpeechTranslator: Audio
+    TeluguSpeechTranslator-)+ASRModel: transcribe() «protocol»
+    ASRModel-->>-TeluguSpeechTranslator: list[str]
+    TeluguSpeechTranslator->>+normalize: normalize_for_mt()
+    normalize-->>-TeluguSpeechTranslator: str
+    opt self.cfg.dialect.enabled
+      opt not (self.dialect is None)
+        TeluguSpeechTranslator-)+DialectPredictor: predict() «protocol»
+        DialectPredictor-->>-TeluguSpeechTranslator: tuple[str, float, dict[str, float]]
+        opt conf >= self.cfg.dialect.min_confidence
+          Note over TeluguSpeechTranslator: build DialectPrediction
+        end
+      end
+    end
+    Note over TeluguSpeechTranslator: build SegmentResult
+    opt self.translator is not None
+      loop sr_ in seg_results
+        TeluguSpeechTranslator->>+normalize: canonicalize_for_mt()
+        normalize-->>-TeluguSpeechTranslator: str
+        TeluguSpeechTranslator->>+SafeTranslator: translate()
+        SafeTranslator-->>-TeluguSpeechTranslator: SafeTranslation
+      end
+    end
+    Note over TeluguSpeechTranslator: build PipelineResult
+  TeluguSpeechTranslator-->>-cli: PipelineResult
+  cli->>+PipelineResult: to_dict()
+  PipelineResult-->>-cli: dict[str, Any]
+  cli-->>-CLI: exit code

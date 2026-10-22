@@ -1,0 +1,140 @@
+sequenceDiagram
+  title telugu-asr mt-eval
+  autonumber
+  actor User
+  participant CLI as telugu-asr
+  participant cli_mt as cli_mt
+  participant mt_eval as eval.mt_eval
+  participant config as config
+  participant Glossary as Glossary
+  participant IndicTrans2Translator as IndicTrans2Translator
+  participant SafeTranslator as SafeTranslator
+  participant normalize as text.normalize
+  participant Translator as Translator
+  participant _Scorer as _Scorer
+  participant metrics as eval.metrics
+  User->>CLI: telugu-asr mt-eval
+  CLI->>+cli_mt: _cmd_mt_eval()
+  cli_mt->>+mt_eval: read_test_set()
+    opt p.suffix == ".jsonl"
+      loop lineno, line in enumerate(fh, start=1)
+        Note over mt_eval: build MTItem
+      end
+    end
+    opt not (p.suffix == ".jsonl")
+      loop lineno, row in enumerate(csv.reader(fh, delimiter="\t"), sta
+        Note over mt_eval: build MTItem
+      end
+    end
+  mt_eval-->>-cli_mt: list[MTItem]
+  opt args.hypotheses
+    cli_mt->>+mt_eval: read_translations()
+    mt_eval-->>-cli_mt: dict[str, str]
+  end
+  opt not (args.hypotheses)
+    cli_mt->>cli_mt: _cfg()
+    cli_mt->>+config: load_pipeline_config()
+    config-->>-cli_mt: PipelineConfig
+    cli_mt->>+Glossary: from_config()
+      Glossary->>Glossary: from_tsv()
+    Glossary-->>-cli_mt: Glossary
+    cli_mt->>cli_mt: _inner()
+    cli_mt->>+IndicTrans2Translator: new IndicTrans2Translator()
+    IndicTrans2Translator-->>-cli_mt: IndicTrans2Translator
+    cli_mt->>+SafeTranslator: new SafeTranslator()
+    SafeTranslator-->>-cli_mt: SafeTranslator
+    cli_mt->>cli_mt: _mt_inputs()
+    loop t in texts
+      cli_mt->>+normalize: normalize_for_mt()
+      normalize-->>-cli_mt: str
+      cli_mt->>+normalize: canonicalize_for_mt()
+      normalize-->>-cli_mt: str
+    end
+    cli_mt->>+SafeTranslator: translate_many()
+      SafeTranslator->>SafeTranslator: _counter()
+      SafeTranslator->>SafeTranslator: _prepare()
+      SafeTranslator-)+Translator: translate_batch() «protocol»
+      Translator-->>-SafeTranslator: list[str]
+      loop job in jobs
+        opt job is None
+          Note over SafeTranslator: build SafeTranslation
+        end
+        SafeTranslator->>SafeTranslator: _finish()
+      end
+    SafeTranslator-->>-cli_mt: list[SafeTranslation]
+    cli_mt->>+mt_eval: write_translations()
+    mt_eval-->>-cli_mt: None
+  end
+  cli_mt->>+mt_eval: evaluate()
+    mt_eval->>mt_eval: _clusters()
+    loop name in metrics
+      mt_eval->>mt_eval: sentence_stats()
+      mt_eval->>+_Scorer: new _Scorer()
+      _Scorer-->>-mt_eval: _Scorer
+      mt_eval->>+_Scorer: draws()
+      _Scorer-->>-mt_eval: np.ndarray
+      mt_eval->>+_Scorer: boot()
+      _Scorer-->>-mt_eval: np.ndarray
+      mt_eval->>mt_eval: _ci()
+      mt_eval->>+_Scorer: score()
+      _Scorer-->>-mt_eval: float
+      loop g, ix in sorted(groups.items())
+        mt_eval->>+_Scorer: new _Scorer()
+        _Scorer-->>-mt_eval: _Scorer
+        mt_eval->>+_Scorer: draws()
+        _Scorer-->>-mt_eval: np.ndarray
+        mt_eval->>+_Scorer: boot()
+        _Scorer-->>-mt_eval: np.ndarray
+        mt_eval->>mt_eval: _ci()
+        mt_eval->>+_Scorer: score()
+        _Scorer-->>-mt_eval: float
+      end
+      opt name == "chrf" and len(groups) > 1
+        mt_eval->>mt_eval: _ci()
+      end
+    end
+    loop it, h in zip(items, hyp_list, strict=True)
+      mt_eval->>+metrics: english_span_exact_match()
+      metrics-->>-mt_eval: tuple[int, int]
+    end
+  mt_eval-->>-cli_mt: dict[str, Any]
+  cli_mt->>cli_mt: _write_json()
+  cli_mt->>+mt_eval: to_markdown()
+  mt_eval-->>-cli_mt: str
+  opt args.compare_to
+    cli_mt->>+mt_eval: read_translations()
+    mt_eval-->>-cli_mt: dict[str, str]
+    cli_mt->>+mt_eval: paired()
+      mt_eval->>mt_eval: sentence_stats()
+      mt_eval->>mt_eval: sentence_stats()
+      mt_eval->>mt_eval: _clusters()
+      loop g, ix in [("ALL", list(range(len(items)))), *sorted(groups.i
+        mt_eval->>+_Scorer: new _Scorer()
+        _Scorer-->>-mt_eval: _Scorer
+        mt_eval->>+_Scorer: new _Scorer()
+        _Scorer-->>-mt_eval: _Scorer
+        mt_eval->>+_Scorer: draws()
+        _Scorer-->>-mt_eval: np.ndarray
+        mt_eval->>+_Scorer: boot()
+        _Scorer-->>-mt_eval: np.ndarray
+        mt_eval->>+_Scorer: boot()
+        _Scorer-->>-mt_eval: np.ndarray
+        mt_eval->>mt_eval: _ci()
+        mt_eval->>+_Scorer: score()
+        _Scorer-->>-mt_eval: float
+        mt_eval->>+_Scorer: score()
+        _Scorer-->>-mt_eval: float
+        mt_eval->>+_Scorer: score()
+        _Scorer-->>-mt_eval: float
+        mt_eval->>+_Scorer: score()
+        _Scorer-->>-mt_eval: float
+      end
+      opt len(gap_a) > 1
+        mt_eval->>mt_eval: _ci()
+      end
+    mt_eval-->>-cli_mt: dict[str, Any]
+    cli_mt->>cli_mt: _write_json()
+    cli_mt->>+mt_eval: paired_to_markdown()
+    mt_eval-->>-cli_mt: str
+  end
+  cli_mt-->>-CLI: exit code

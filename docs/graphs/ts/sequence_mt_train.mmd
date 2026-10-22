@@ -1,0 +1,54 @@
+sequenceDiagram
+  title telugu-asr mt-train (E3/E5)
+  autonumber
+  actor User
+  participant CLI as telugu-asr
+  participant cli_mt as cli_mt
+  participant config as config
+  participant TrainConfig as TrainConfig
+  participant train as mt.train
+  participant SourceEncoder as SourceEncoder
+  User->>CLI: telugu-asr mt-train
+  CLI->>+cli_mt: _cmd_mt_train()
+  cli_mt->>+config: load_yaml()
+  config-->>-cli_mt: dict[str, Any]
+  cli_mt->>cli_mt: _parse_sets()
+  cli_mt->>+TrainConfig: from_dict()
+  TrainConfig-->>-cli_mt: TrainConfig
+  cli_mt->>+train: train()
+    train->>train: load_components()
+    train->>train: _resolve_device()
+    train->>train: read_pairs()
+    train->>train: encode_pairs()
+    train->>train: read_pairs()
+    train->>train: encode_pairs()
+    train->>train: read_pairs()
+    train->>train: encode_pairs()
+    Note over train: build SamplingConfig
+    train->>+SourceEncoder: new SourceEncoder()
+    SourceEncoder-->>-train: SourceEncoder
+    opt cfg.method == "lora"
+      train->>train: _wrap_lora()
+    end
+    train->>train: inverse_sqrt()
+    train->>train: _cycle()
+    train->>train: _cycle()
+    opt try
+      loop step in range(1, cfg.max_steps + 1)
+        loop _ in range(cfg.grad_accum)
+          train->>train: collate()
+          train->>train: _loss()
+        end
+        opt step % cfg.eval_every == 0 or step == cfg.max_steps
+          train->>train: dev_loss()
+          opt dev_ex
+            opt dl < best - 1e-4
+              train->>train: _save()
+            end
+          end
+        end
+      end
+    end
+    train->>train: _save()
+  train-->>-cli_mt: dict[str, Any]
+  cli_mt-->>-CLI: exit code

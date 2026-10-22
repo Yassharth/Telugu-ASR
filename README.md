@@ -48,7 +48,7 @@ MT agglutination experiments (E1–E8, criteria pre-registered in `configs/mt_ex
 - [DECISIONS.md](docs/DECISIONS.md) – why each component was chosen and what would reverse it
 - [ROADMAP.md](docs/ROADMAP.md) – phases and exit criteria
 - [EVIDENCE.md](docs/EVIDENCE.md) – numbers used and their sources
-- [GRAPHS.md](docs/GRAPHS.md) – code graph and traced model graph (regenerate: `python tools/build_graphs.py`; interactive: `docs/graphs/index.html`)
+- [GRAPHS.md](docs/GRAPHS.md) – code graph and traced model graph (regenerate: `python tools/build_graphs.py`; interactive: `docs/graphs/index.html`); Tree-sitter class/call graph, UML and sequence diagrams, GraphML and Cypher exports (`python tools/codegraph_ts.py` → `docs/graphs/ts/`)
 - [glossary.md](docs/glossary.md) · [SETUP.md](docs/SETUP.md)
 
 ## Models and data (licences to respect)

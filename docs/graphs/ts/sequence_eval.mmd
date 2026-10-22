@@ -1,0 +1,64 @@
+sequenceDiagram
+  title telugu-asr eval (per-dialect fairness report)
+  autonumber
+  actor User
+  participant CLI as telugu-asr
+  participant cli as cli
+  participant config as config
+  participant harness as eval.harness
+  participant manifest as data.manifest
+  participant Utterance as Utterance
+  participant PSWER as PSWER
+  participant fairness as eval.fairness
+  User->>CLI: telugu-asr eval
+  CLI->>+cli: _cmd_eval()
+  cli->>+config: load_yaml()
+  config-->>-cli: dict[str, Any]
+  cli->>+harness: run()
+    harness->>+manifest: read_manifest()
+      manifest->>manifest: _jsonl_rows()
+      loop lineno, row in _jsonl_rows(path)
+        opt try
+          manifest->>+Utterance: from_json()
+          Utterance-->>-manifest: Utterance
+        end
+      end
+    manifest-->>-harness: list[Utterance]
+    harness->>+manifest: read_hypotheses()
+      manifest->>manifest: _jsonl_rows()
+    manifest-->>-harness: dict[str, str]
+    harness->>+manifest: read_hypotheses()
+    manifest-->>-harness: dict[str, str]
+    harness->>harness: _scorers()
+    harness->>+PSWER: from_config()
+    PSWER-->>-harness: PSWER
+    loop name, fn in _scorers(cfg).items()
+      harness->>harness: score()
+      loop u in utts
+        Note over harness: build ScoredUtt
+      end
+      harness->>+fairness: fairness_report()
+        fairness->>fairness: _boot_rates()
+        fairness->>fairness: _group_result()
+        fairness->>fairness: _boot_rates()
+        fairness->>fairness: _group_result()
+        Note over fairness: build FairnessReport
+      fairness-->>-harness: FairnessReport
+      opt compare is not None
+        harness->>harness: score()
+        harness->>+fairness: paired_comparison()
+          loop g, ua in sorted(groups.items())
+            fairness->>fairness: _arrays()
+            fairness->>fairness: _arrays()
+            fairness->>fairness: _rate()
+            fairness->>fairness: _rate()
+            fairness->>fairness: _rate()
+            fairness->>fairness: _rate()
+            Note over fairness: build PairedResult
+          end
+        fairness-->>-harness: list[PairedResult]
+      end
+    end
+    harness->>harness: to_markdown()
+  harness-->>-cli: dict[str, Any]
+  cli-->>-CLI: exit code

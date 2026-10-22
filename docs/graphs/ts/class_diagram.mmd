@@ -1,0 +1,556 @@
+classDiagram
+  direction LR
+  namespace asr {
+    class ASRModel {
+      <<Protocol>>
+      +str decoder
+      +transcribe() list~str~
+    }
+    class HFIndicConformer {
+      +ASRConfig cfg
+      +__init__() None
+      +transcribe() list~str~
+    }
+    class NeMoIndicConformer {
+      +ASRConfig cfg
+      +__init__() None
+      +transcribe() list~str~
+      +torch_module() Any
+    }
+  }
+  namespace audio {
+    class AudioError {
+      <<exception>>
+    }
+  }
+  namespace core {
+    class ASRConfig {
+      <<dataclass>>
+      +Literal backend
+      +str model_id
+      +str? nemo_path
+      +str language
+      +Literal decoder
+      +str device
+    }
+    class AudioConfig {
+      <<dataclass>>
+      +int sample_rate
+      +float max_segment_s
+      +float min_segment_s
+      +Literal vad
+      +float energy_threshold_db
+    }
+    class DialectConfig {
+      <<dataclass>>
+      +bool enabled
+      +str? checkpoint
+      +list~str~ labels
+      +float min_confidence
+    }
+    class DialectPrediction {
+      <<dataclass>>
+      +str label
+      +float confidence
+      +dict~str, float~ probs
+    }
+    class MTConfig {
+      <<dataclass>>
+      +Literal target
+      +dict~str, str~ model_ids
+      +str src_lang
+      +dict~str, str~ tgt_langs
+      +int num_beams
+      +int max_input_tokens
+      +int max_new_tokens
+      +int batch_size
+      +str device
+      +bool quantize_int8
+    }
+    class PipelineConfig {
+      <<dataclass>>
+      +AudioConfig audio
+      +ASRConfig asr
+      +DialectConfig dialect
+      +TextConfig text
+      +MTConfig mt
+    }
+    class PipelineResult {
+      <<dataclass>>
+      +str telugu
+      +str translation
+      +str target_lang
+      +list~SegmentResult~ segments
+      +DialectPrediction? dialect
+      +list~str~ warnings
+      +dict~str, float~ timings_ms
+      +to_dict() dict~str, Any~
+    }
+    class Segment {
+      <<dataclass>>
+      +float start
+      +float end
+      +duration() float
+    }
+    class SegmentResult {
+      <<dataclass>>
+      +Segment segment
+      +str telugu
+      +str translation
+    }
+    class TextConfig {
+      <<dataclass>>
+      +bool normalize
+      +bool strip_zero_width
+      +str? glossary_path
+      +bool canonicalize_nasals
+      +bool rejoin_suffixes
+      +Literal glossary_suffix_mode
+      +bool glossary_auto_variants
+      +bool glossary_inflect_plural
+    }
+  }
+  namespace data {
+    class LeakageReport {
+      <<dataclass>>
+      +list~str~ speaker_overlap
+      +int sentence_overlap_count
+      +float sentence_overlap_rate
+      +int eval_utts
+      +int eval_unique_sentences
+      +int overlap_unique_sentences
+      +list~str~ examples
+    }
+    class LoadReport {
+      <<dataclass>>
+      +list~str~ problems
+      +int missing_audio
+      +int other_language
+    }
+    class Source {
+      <<dataclass>>
+      +str kind
+      +Path path
+      +str split
+      +str lang
+      +str? variant
+      +tag() str
+    }
+    class Utterance {
+      <<dataclass>>
+      +str id
+      +str audio_filepath
+      +str text
+      +float duration
+      +str speaker
+      +str? dialect
+      +str? dialect3
+      +str? split
+      +to_json() dict~str, Any~
+      +from_json()$ Utterance
+    }
+  }
+  namespace dialect {
+    class AttentiveStatsPool {
+      +__init__() None
+      +forward() Tensor
+    }
+    class DialectClassifier {
+      +str device
+      +list~str~ labels
+      +__init__() None
+      +predict() tuple~str, float, dict~str, float~~
+    }
+    class DialectDataset {
+      +int sr
+      +__init__() None
+      +__len__() int
+      +__getitem__() tuple~torch.Tensor, int~
+    }
+    class DialectHead {
+      +nn.Module? frontend
+      +__init__() None
+      +features() Tensor
+      +forward() tuple~Tensor, Tensor~
+      +num_parameters() int
+    }
+    class DialectHeadConfig {
+      <<dataclass>>
+      +int n_mels
+      +int channels
+      +int embed_dim
+      +int n_classes
+      +int sample_rate
+      +float dropout
+    }
+    class _TDNNBlock {
+      +__init__() None
+      +forward() Tensor
+    }
+  }
+  namespace eval {
+    class Check {
+      <<dataclass>>
+      +str feature
+      +str? expect
+      +str? forbid
+      +passes() bool
+    }
+    class CriterionResult {
+      <<dataclass>>
+      +str experiment
+      +str id
+      +str description
+      +str status
+      +float? value
+      +str op
+      +float? threshold
+      +str detail
+      +str kind
+    }
+    class EditCounts {
+      <<dataclass>>
+      +float sub
+      +float dele
+      +float ins
+      +int ref_len
+      +errors() float
+      +__add__() EditCounts
+      +rate() float
+    }
+    class FairnessReport {
+      <<dataclass>>
+      +GroupResult overall
+      +list~GroupResult~ groups
+      +float disparity
+      +tuple~float, float~ disparity_ci
+      +float ratio
+    }
+    class FoldRules {
+      <<dataclass>>
+      +bool anusvara
+      +bool arasunna
+      +bool archaic_ra
+      +bool nukta
+    }
+    class GroupResult {
+      <<dataclass>>
+      +str group
+      +float rate
+      +float ci_low
+      +float ci_high
+      +int n_utts
+      +int n_speakers
+      +int ref_len
+    }
+    class ItemResult {
+      <<dataclass>>
+      +str id
+      +str category
+      +bool passed
+      +list~str~ failed_features
+      +bool terms_ok
+      +bool? sentinels_ok
+    }
+    class MTItem {
+      <<dataclass>>
+      +str id
+      +str src
+      +str ref
+      +str group
+      +str speaker
+    }
+    class MissingValue {
+      <<exception>>
+    }
+    class PSWER {
+      <<dataclass>>
+      +FoldRules rules
+      +dict~str, str~ lexicon
+      +bool soft
+      +from_config()$ PSWER
+      +key() str
+      +sub_cost() float
+      +counts() EditCounts
+    }
+    class PairedResult {
+      <<dataclass>>
+      +str group
+      +float rate_a
+      +float rate_b
+      +float delta
+      +float ci_low
+      +float ci_high
+      +float p_b_not_worse
+    }
+    class ProbeItem {
+      <<dataclass>>
+      +str id
+      +str category
+      +str src
+      +tuple~Check, ...~ checks
+      +str? ref
+      +str? pair
+      +str? dialect
+      +tuple~str, ...~ terms
+      +str review
+    }
+    class ScoredUtt {
+      <<dataclass>>
+      +str id
+      +str group
+      +str speaker
+      +EditCounts counts
+    }
+    class _Acc {
+      <<dataclass>>
+      +int sentences
+      +int words
+      +int pieces
+      +int indic_words
+      +int indic_pieces
+      +int ge4
+      +int single_akshara
+      +int bare_space
+      +int internal
+      +int mid_akshara
+      +int unk
+      +int suffixed
+      +... 4 more fields
+      +add_sentence() None
+      +merge() None
+      +stem_consistency() tuple~int, int~
+      +summary() dict~str, Any~
+    }
+    class _Scorer {
+      +str name
+      +__init__() None
+      +score() float
+      +boot() np.ndarray
+      +draws() np.ndarray
+    }
+  }
+  namespace mt {
+    class BenchResult {
+      <<dataclass>>
+      +int n_sentences
+      +int batch_size
+      +int warmup_batches
+      +float p50_ms
+      +float p90_ms
+      +float mean_ms
+      +float ms_per_sentence
+      +float sentences_per_s
+      +float? peak_rss_mb
+      +int? threads
+      +str platform
+      +to_dict() dict~str, Any~
+    }
+    class Components {
+      <<dataclass>>
+      +Any model
+      +Any tokenizer
+      +Any processor
+    }
+    class IndicTrans2Translator {
+      +MTConfig cfg
+      +__init__() None
+      +count_tokens() int
+      -_discard_queued_maps() None
+      +translate_batch() list~str~
+    }
+    class SafeTranslation {
+      <<dataclass>>
+      +str text
+      +list~str~ warnings
+      +int glossary_hits
+      +str raw
+      +bool sentinels_ok
+    }
+    class SafeTranslator {
+      +Glossary? glossary
+      +int max_tokens
+      +str target
+      +Translator inner
+      +__init__() None
+      -_counter() TokenCounter
+      -_prepare() _Job
+      -_finish()$ SafeTranslation
+      +translate() SafeTranslation
+      +translate_many() list~SafeTranslation~
+    }
+    class SamplingConfig {
+      <<dataclass>>
+      +float alpha
+      +int nbest_size
+      +float p
+      +__post_init__() None
+    }
+    class SourceEncoder {
+      +SamplingConfig? sampling
+      +int max_length
+      +dict~str, int~ vocab
+      +__init__() None
+      +pieces() list~str~
+      +text_pieces() list~str~
+      +ids() list~int~
+      +is_unknown() bool
+    }
+    class TrainConfig {
+      <<dataclass>>
+      +str model_id
+      +str out_dir
+      +list~str~ train
+      +str? dev
+      +str? replay
+      +float replay_ratio
+      +str src_lang
+      +str tgt_lang
+      +Literal method
+      +int lora_r
+      +int lora_alpha
+      +float lora_dropout
+      +... 20 more fields
+      +__post_init__() None
+      +from_dict()$ TrainConfig
+    }
+    class Translator {
+      <<Protocol>>
+      +translate_batch() list~str~
+      +count_tokens() int
+    }
+    class TrimPlan {
+      <<dataclass>>
+      +list~int~ old_ids
+      +dict~str, int~ vocab
+      +dict~str, Any~ stats
+      +size() int
+    }
+    class _Job {
+      <<dataclass>>
+      +Protected prot
+      +list~str~ chunks
+      +list~str~ warnings
+      +int hits
+    }
+  }
+  namespace pipeline {
+    class DialectPredictor {
+      <<Protocol>>
+      +predict() tuple~str, float, dict~str, float~~
+    }
+    class TeluguSpeechTranslator {
+      +DialectPredictor? dialect
+      +SafeTranslator? translator
+      +ASRModel asr
+      +PipelineConfig cfg
+      +__init__() None
+      +from_config()$ TeluguSpeechTranslator
+      +run_file() PipelineResult
+      +run() PipelineResult
+    }
+  }
+  namespace text {
+    class Glossary {
+      +list~GlossaryEntry~ entries
+      +tuple~str, ...~ suffixes
+      +SuffixMode suffix_mode
+      +bool auto_variants
+      +bool inflect_plural
+      +__post_init__() None
+      +from_config()$ Glossary
+      +from_tsv()$ Glossary
+      +hotwords() list~str~
+      -_match_last() str?
+      -_restore_value() str
+      -_match_window() tuple~str, str, str, str, _Candidate~?
+      +apply() tuple~Protected, list~GlossaryHit~~
+    }
+    class GlossaryEntry {
+      <<dataclass>>
+      +str source
+      +dict~str, str~ targets
+      +str kind
+      +tuple~str, ...~ variants
+      +restore_value() str
+    }
+    class GlossaryHit {
+      <<dataclass>>
+      +GlossaryEntry entry
+      +str surface
+      +str suffix
+      +str mode
+      +plural() bool
+    }
+    class GlossaryOptions {
+      <<Protocol>>
+      +str? glossary_path
+      +str glossary_suffix_mode
+      +bool glossary_auto_variants
+      +bool glossary_inflect_plural
+    }
+    class Placeholder {
+      <<dataclass>>
+      +int index
+      +str original
+      +str restore
+      +str kind
+      +sentinel() str
+    }
+    class Protected {
+      <<dataclass>>
+      +str text
+      +list~Placeholder~ placeholders
+      +add() str
+    }
+    class RestoreReport {
+      <<dataclass>>
+      +str text
+      +list~Placeholder~ missing
+      +list~Placeholder~ duplicated
+      +list~int~ unknown_indices
+      +ok() bool
+    }
+    class Span {
+      <<dataclass>>
+      +str text
+      +Script script
+      +int start
+      +int end
+    }
+    class _Candidate {
+      <<dataclass>>
+      +tuple~str, ...~ words
+      +Allowed allowed
+      +GlossaryEntry entry
+      +bool explicit
+    }
+  }
+  ASRModel <|.. HFIndicConformer : implements
+  ASRModel <|.. NeMoIndicConformer : implements
+  DialectPredictor <|.. DialectClassifier : implements
+  Translator <|.. IndicTrans2Translator : implements
+  HFIndicConformer o-- ASRConfig : cfg
+  NeMoIndicConformer o-- ASRConfig : cfg
+  PipelineConfig o-- AudioConfig : audio
+  PipelineConfig o-- ASRConfig : asr
+  PipelineConfig o-- DialectConfig : dialect
+  PipelineConfig o-- TextConfig : text
+  PipelineConfig o-- MTConfig : mt
+  DialectHead o-- AttentiveStatsPool : pool
+  ScoredUtt o-- EditCounts : counts
+  FairnessReport o-- GroupResult : overall
+  PSWER o-- FoldRules : rules
+  SafeTranslator o-- Glossary : glossary
+  SafeTranslator o-- Translator : inner
+  _Job o-- Protected : prot
+  IndicTrans2Translator o-- MTConfig : cfg
+  SourceEncoder o-- SamplingConfig : sampling
+  TeluguSpeechTranslator o-- DialectPredictor : dialect
+  TeluguSpeechTranslator o-- SafeTranslator : translator
+  TeluguSpeechTranslator o-- ASRModel : asr
+  TeluguSpeechTranslator o-- PipelineConfig : cfg
+  GlossaryHit o-- GlossaryEntry : entry
+  _Candidate o-- GlossaryEntry : entry
+  SegmentResult o-- Segment : segment
+  PipelineResult o-- DialectPrediction : dialect
