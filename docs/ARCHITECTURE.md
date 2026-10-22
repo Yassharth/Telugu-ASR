@@ -8,12 +8,12 @@ fairness audit. Evidence keys in brackets refer to the project audit docs listed
 
 | # | Requirement (project brief) | Design response | Status |
 |---|---|---|---|
-| 1 | Offline, edge devices | Cascade of two small open models; CPU INT8 path; no network calls at inference | Built; on-device latency/RAM **unmeasured** |
-| 2 | Noisy input | VAD front-end; train-time noise + RIR augmentation (`audio/augment.py`) | Built; no Telugu noise ablation yet |
+| 1 | Offline, edge devices | Cascade of two small open models; CPU INT8 path; no network calls at inference; MT vocabulary trimming (E4) and shallow-decoder student (E5) tooling | Built; on-device latency/RAM **unmeasured** |
+| 2 | Noisy input | VAD front-end; train-time noise + RIR augmentation (`audio/augment.py`); MT fine-tuning on ASR hypotheses with SentencePiece sampling (E3) | Built; no Telugu noise ablation yet |
 | 3 | Translated text output | IndicTrans2-Dist (te→en 200M, te→hi 320M) behind `SafeTranslator` | Built |
-| 4 | Code-switching | Script segmentation, CMI, English-span exact-match metric | Measurement built; **model-side handling not solved** |
-| 5 | All dialects, no loss | Dialect-ID head + per-dialect WER with speaker-cluster CIs + paired FP32/INT8, CTC/RNNT tests | Measurement built; "no loss" unverifiable until audited |
-| 6 | Extensible dictionaries | Glossary TSV → sentinel protection → forced target term; ASR hotword export | Built; agglutination handling partial |
+| 4 | Code-switching | Script segmentation, CMI, English-span exact-match metric; intra-word code-mix probes (బ్యాంకులో); Latin-source preservation in `mt-eval` | Measurement built; **model-side handling not solved** |
+| 5 | All dialects, no loss | Dialect-ID head + per-dialect WER with speaker-cluster CIs + paired FP32/INT8, CTC/RNNT tests; per-dialect MT chrF++ gap with CI, tokenizer fertility per dialect (E1), dialect verb-form probes | Measurement built; "no loss" unverifiable until audited |
+| 6 | Extensible dictionaries | Glossary TSV → sentinel protection → forced target term; ASR hotword export; suffix-preserving sentinels, oblique/plural stem variants, sandhi variant column | Built; suffix handling is research variable E2 |
 
 ## 2. Pipeline
 
@@ -24,8 +24,9 @@ flowchart LR
     C --> D[asr.IndicConformer<br/>CTC or RNNT head]
     B --> E[dialect.DialectHead<br/>log-mel → TDNN → ASP<br/>0.73M params]
     D --> F[text.normalize_for_mt<br/>NFC, digits, ZW policy]
-    F --> G[text.placeholders.protect<br/>vars, tags, URLs]
-    G --> H[text.glossary.apply<br/>domain terms → sentinels]
+    F --> F2[text.canonicalize_for_mt<br/>optional, E8:<br/>nasals, rejoin suffixes]
+    F2 --> G[text.placeholders.protect<br/>vars, tags, URLs]
+    G --> H[text.glossary.apply<br/>terms → sentinels<br/>suffix mode E2]
     H --> I[text.chunking<br/>≤ 256 tokens]
     I --> J[mt.IndicTrans2<br/>IndicProcessor + generate]
     J --> K[text.placeholders.restore<br/>verify, never drop]
@@ -41,12 +42,15 @@ flowchart LR
 | VAD | `audio/vad.py` | wav → `Segment[]` | no speech → empty result + warning; segments > `max_segment_s` split |
 | ASR | `asr/indicconformer.py` | chunks → Telugu strings | empty chunk → `""`; count mismatch raises; NeMo return shapes normalised |
 | Dialect | `dialect/model.py` | whole wav → (label, conf, probs) | no checkpoint → skipped with warning; low confidence → not reported |
-| Normalize | `text/normalize.py` | str → str | two profiles: MT-safe vs scoring-only (never mixed) |
+| Normalize | `text/normalize.py` | str → str | two profiles: MT-safe vs scoring-only (never mixed); danda → `". "` so IndicProcessor's URL regex does not swallow `వరి.ఇది`; optional MT-only canonicalisation (E8) never touches the reported transcript |
 | Protect | `text/placeholders.py` | str → sentinel text + table | `{var}`, `{{var}}`, `%s`, `%(n)s`, tags, URLs, e-mails |
-| Glossary | `text/glossary.py` | sentinel text → more sentinels | longest match, multi-word, known suffixes; missing target → source |
+| Glossary | `text/glossary.py` | sentinel text → more sentinels | longest match, multi-word; stem + known suffix with `suffix_mode` attach / separate / swallow; generated oblique/plural stems (పొలాల్లో, స్నేహితునికి) and explicit sandhi variants (ఇంట్లో); insensitive to nasal spelling, ZWJ/ZWNJ and stuck punctuation; missing target → source |
 | Chunk | `text/chunking.py` | str → str[] | empty → `[]`; sentence → clause → word fallback; sentinels never split |
-| MT | `mt/indictrans2.py` | str[] → str[] | empty strings skipped; truncation at 256; batch-size bound |
+| MT | `mt/indictrans2.py` | str[] → str[] | empty strings skipped; truncation at 256; batch-size bound; token counting uses a separate non-inference IndicProcessor so placeholder maps stay aligned; a failed batch drains its own maps |
 | Restore | `text/placeholders.py` | translation → final | dropped sentinels appended + warned; duplicates and hallucinated sentinels reported |
+
+`SafeTranslator.translate_many` runs the protect → glossary → chunk steps per text and sends every
+chunk of every text through one `translate_batch` call; `translate` is the one-text case.
 
 ## 3. Component choices and why
 
@@ -84,14 +88,57 @@ speaker-disjoint (the trainer warns on overlap) and a speaker-shuffled control i
 ### 3.4 MT: IndicTrans2-Dist-200M (te→en), Indic-Indic-Dist-320M (te→hi)
 Only candidate that is MIT, ~211M params, with community INT8 ONNX at 257 MB / <300 MB RAM
 [translation-model-audit]. The 1.1B teacher scores 64.8 / 66.1 / 52.9 chrF++ te→en on
-IN22-Gen / FLORES / IN22-Conv. **Gap:** no Telugu number exists for the distilled 200M model.
+IN22-Gen / FLORES / IN22-Conv; the distilled 200M model scores 63.0 on IN22-Gen (−1.8, against a
+−0.9 average distillation loss for Indic→En) [agglutination-mt-research]. **Gap:** IT2-Dist
+FLORES and IN22-Conv Telugu rows (IT2 Appendix D, Tables 52–53) were not retrieved.
 Every system loses 12–13 chrF++ from FLORES to conversational text, so spoken-style input, not
 model choice, is the main MT risk [translation-model-audit].
+
+Shape of the te→en model (config.json): 18 encoder + 18 decoder layers, d = 512, FFN 2048, 8 heads,
+122,706-entry Indic source vocabulary, 32,296-entry English target vocabulary with tied input/output
+embeddings, 211.78M parameters of which 37.5% are embeddings (the Indic source table alone is 29.7%).
+The te→hi model has an untied 122,672-row output layer; its size is 320.86M by config vs "about 350M"
+in the IT2 paper (unreconciled) [agglutination-mt-research].
 
 ### 3.5 Structural-token protection
 `XPH<n>X` sentinels survive MT as Latin tokens (assumption to verify per model). Restoration is
 tolerant of inserted spaces/case and **never drops content**: missing spans are appended and
 warned. This also powers the glossary (restore value = target term instead of original).
+
+### 3.6 Agglutination: an encoder-side problem in this cascade
+In te→en and te→hi the MT *encoder* reads agglutinative Telugu and the decoder writes English or
+Hindi, so morphology costs encoder sequence length (paid once, in parallel) rather than decoder
+steps (paid per output token, the CPU latency driver at batch 1). IndicProcessor transliterates
+Telugu to Devanagari before SentencePiece, so the encoder sees Devanagari pieces shared with
+Hindi/Marathi; every tokenizer statistic and the vocabulary trimming run on that processed text.
+
+| Component | te→en | te→hi | en→te | Cost of finer units |
+|---|---|---|---|---|
+| ASR output (CTC/RNNT) | Telugu emitted | Telugu emitted | — | RNNT: more emission steps; CTC: same frame count, more word-boundary variance (వరిలో vs వరి లో) |
+| MT encoder | **Telugu** | **Telugu** | English | longer source, parallel; 256-position limit |
+| MT decoder | English | Hindi | **Telugu** | more sequential steps: not edge-viable for byte/char units |
+
+The research report [agglutination-mt-research] ranked retrofit changes on IT2-Dist before any
+retraining. Each one is implemented as a command with a pre-registered success criterion
+(`configs/mt_experiments.yaml`, checked by `telugu-asr prereg`); none changes the default pipeline
+output until its criterion passes.
+
+| Exp | What it tests | Command(s) | Pre-registered criterion | Default |
+|---|---|---|---|---|
+| E1 | Tokenizer fertility, mid-akshara cuts, stem\|suffix alignment, stem inconsistency per dialect/benchmark | `tokstats` | report; triggers E7 if stem inconsistency > 15% or any dialect > 1.10× D1 pieces/word | — |
+| E2 | Glossary sentinel keeps the case suffix (attach / separate) vs swallows it | `probe --glossary` | stem-only mode ≥ +10 case-accuracy points, chrF++ ≥ −0.3 vs swallow | `attach` |
+| E2b | Switch default to `separate` | `probe --glossary` | ≥ +5 case points vs attach, chrF++ ≥ −0.3, sentinel survival ≥ −2 | proposal |
+| E3 | LoRA fine-tune with SentencePiece sampling on conversational + ASR-noised Telugu, replay | `distill-data`, `asr-pairs`, `mt-train`, `merge-lora`, `soup` | ≥ +1.0 chrF++ on ASR input; ≥ −0.5 on FLORES; dialect gap not widened > 1.0; E6 guard | off |
+| E4 | Source-vocabulary trimming | `trim-vocab`, `trim-verify` | 100% identical translations on every set | off |
+| E5 | 18-2 / 18-4 deep-encoder/shallow-decoder student with sequence-level KD | `make-student`, `distill-data`, `mt-train`, `mt-bench` | ≥ 1.5× CPU speedup at batch 1; ≥ −1.0 chrF++ IN22-Gen; E6 guard | off |
+| E6 | Morphology probe baseline (draft, review pending) | `probe` | baseline; guard: no category drops > 5 points | — |
+| E7 | Morphology/grapheme-aware tokenizer + re-distillation | not implemented | starts only if an E1 trigger fires | — |
+| E8 | MT-input canonicalisation (nasals, rejoin detached suffixes) | `mt-eval --canonicalize-nasals --rejoin-suffixes` | ≥ +0.3 chrF++ on ASR input; no dialect < −0.5; FLORES ≥ −0.2 | off |
+
+Not pursued (report §10c): byte/char decoders for Telugu targets, byte-level encoders (≈7.6× longer
+input, past the 256-position limit after ~12 words), BLT/H-Net/CANINE-style models (need
+pretraining), segmental or latent-morphology decoders for te→en (the target is not agglutinative),
+and full sandhi splitting at inference (80–89% accuracy on tiny test sets).
 
 ## 4. Evaluation architecture (the research core)
 
@@ -114,7 +161,13 @@ Design rules enforced in code:
 - CER-without-spaces isolates agglutinative word-boundary choices (వరిలో vs వరి లో).
 - PS-WER v0 forgives only listed benign variants (place-matched anusvara, arasunna, ఱ→ర, nukta,
   or identical lexicon phone strings). Vowel length is phonemic and never folded. Soft
-  substitution is off by default because it would also discount genuine character slips.
+  substitution is off by default because it would also discount genuine character slips. The
+  nasal rule lives in `text/orthography.py` and is shared with the MT canonicalisation (E8).
+
+The MT side follows the same rules (`eval/mt_eval.py`): chrF++ and BLEU are summed from sacrebleu's
+per-sentence sufficient statistics inside every bootstrap draw (exact corpus scores), clusters are
+speakers when the test set has them, the per-dialect chrF++ gap has its own CI, and paired
+comparisons draw the same clusters for both systems.
 
 ## 5. Compression path
 
@@ -124,40 +177,60 @@ Design rules enforced in code:
 | Dynamic INT8 (Linear only) | `quant.dynamic.quantize_linear_int8` | Community IndicConformer-600M INT8: 15.08 → 29.39 WER | Built; Telugu Δ unmeasured |
 | Layer sensitivity | `quant.dynamic.sensitivity_scan` | Whisper INT8 needed last-layer projection + final norm in float | Built |
 | Calibration set | `quant.calibration.stratified_calibration_set` | Random vs matched calibration: +2.47 WER (English) | Built |
-| Distill → quantize | not yet | Recommended order from the project research | Planned (roadmap phase 7) |
+| MT vocabulary trimming (E4) | `mt.vocab_trim`, `trim-vocab` | Indic source table = 29.7% of IT2-Dist-200M | Built; savings unmeasured |
+| MT shallow decoder (E5) | `mt.student`, `make-student`, `mt-train`, `mt-bench` | 12-1 vs 6-6: 2.7–2.9× at batch 1 (GPU, with KD) [agglutination-mt-research] | Built; untrained |
+| Distill → quantize (ASR) | not yet | Recommended order from the project research | Planned (roadmap phase 7) |
 
 `torch.ao.quantization` is deprecated upstream; migrating to `torchao` is on the suggestion list.
 
 ## 6. Repository layout
 
 ```
-configs/            pipeline.yaml, eval.yaml, data.yaml
-glossaries/         domain TSVs (example_agri.tsv)
-scripts/            run_baseline.sh (zero-shot CTC vs RNNT per-dialect pilot)
+configs/            pipeline.yaml, eval.yaml, data.yaml, finetune.yaml, mt_experiments.yaml (pre-registration)
+glossaries/         domain TSVs (example_agri.tsv, probe_terms.tsv for E2)
+probes/             morph_te.jsonl (E6, 292 items), glossary_te.jsonl (E2, 24 items) - generated, review pending
+scripts/            run_baseline.sh (ASR pilot), run_mt_experiments.sh (E1-E8 stages)
 src/telugu_asr/
   audio/            io, vad, augment
   asr/              protocol + IndicConformer (HF remote code, NeMo Telugu)
   dialect/          DialectHead model + trainer (balanced accuracy, confusion matrix)
-  text/             normalize, codeswitch, placeholders, glossary, chunking
-  mt/               SafeTranslator wrapper + IndicTrans2
+  text/             normalize, orthography, akshara, codeswitch, placeholders, glossary, chunking
+  mt/               SafeTranslator, IndicTrans2, it2 (source encoding + sampling), vocab_trim, student, train, bench
   data/             manifest schema, RESPIN adapter, audit (hours, speakers, leakage)
-  eval/             metrics, pswer, fairness, harness
+  eval/             metrics, pswer, fairness, harness, tokstats, probes, mt_eval, prereg
   quant/            dynamic INT8, sensitivity scan, stratified calibration
   pipeline.py       orchestration with injected components
-  cli.py            translate | prepare-respin | audit | decode | eval
-tests/              48 model-free tests (fakes for ASR/MT) + architecture guards
-tools/              build_graphs.py (code + model graphs), graph_viewer.html
+  cli.py            translate | prepare-respin | audit | decode | eval  (+ MT commands from cli_mt.py)
+tests/              198 tests (fakes for ASR/MT, tiny SentencePiece and M2M100 models) + architecture guards
+tools/              build_graphs.py (code + model graphs), graph_viewer.html, make_probes.py, check_it2_tooling.py
 ```
 
 ## 7. Known gaps (do not smooth over)
 
 1. No measured on-device latency, RAM or battery for any component.
 2. No Telugu WER for IndicConformer-600M on RESPIN; zero-shot RESPIN numbers may be contaminated.
-3. No Telugu chrF++ for IT2-Dist-200M, and no INT8 accuracy for it.
+3. IT2-Dist-200M Telugu: only IN22-Gen te→en (63.0 chrF++) is known; no FLORES / IN22-Conv row and
+   no INT8 accuracy.
 4. Code-switching: the cascade transliterates English into Telugu script at ASR time, so English
    is lost before MT. No Telugu–English code-switched training corpus beyond ~2.3 h (CoSTA test)
    and ~32 h (2020 Microsoft task) was found.
 5. RESPIN is read speech, two domains (agriculture, finance); RESPIN-only models collapse out of
    domain (Whisper-small: 27.61 in-domain vs 44–72 WER elsewhere) [scratch-vs-finetune].
-6. RESPIN licence unconfirmed; IndicConformer gated; check before redistributing weights.
+6. RESPIN licence unconfirmed; IndicConformer and the IndicTrans2 repos are gated; check before
+   redistributing weights.
 7. `data/respin.py` follows the published RESPIN-S1.0 format (`meta_*.json`, per `respin_baselines/data_prep.py`) and Kaldi dirs; it has not been run on a real Telugu copy yet.
+8. The MT experiment tooling has been run against fakes, tiny SentencePiece models, a tiny M2M100
+   and IndicTrans2's own model code with a tiny random config (`tools/check_it2_tooling.py`:
+   trimming, untied save/reload and the student are bit-exact), but not against real IT2 weights,
+   which are gated and were not downloaded here. Under transformers 5 the 2024 IndicTrans2 code
+   cannot `save_pretrained` a tied model (shared-tensor error) and loads with its sinusoidal
+   position tables uninitialised (NaN logits); `save_pretrained_untied` and
+   `repair_sinusoidal_positions` (run on every load) handle both. Re-run the check script with the
+   snapshot you download.
+9. The probe sets are drafts written without native-speaker review; dialect forms (D2 -ినాడు,
+   D3 -ిండు, D4 ఏటి/సేత్తన్న-) are textbook features, not validated with speakers.
+10. RESPIN has no English translations: the ASR-input set pairs ASR hypotheses with teacher
+    translations of the gold transcripts (pseudo-references), so E3/E8 measure robustness relative
+    to the 1.1B teacher on clean text, not translation quality against human references.
+11. No evidence links Telugu dialect morphology to MT quality; E1's per-dialect fertility and the
+    dialect probes are proxies [agglutination-mt-research].

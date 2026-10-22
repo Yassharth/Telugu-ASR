@@ -1,0 +1,183 @@
+# Pre-registered success criteria for the MT-side agglutination experiments.
+#
+# Written BEFORE any result exists. Do not edit a threshold after running: add a new version with
+# a dated reason instead. `telugu-asr prereg` evaluates every criterion against the result files
+# the commands in scripts/run_mt_experiments.sh write (paths are relative to the repo root).
+#
+# Sources: E1-E6 and the E1 -> E7 trigger come from the agglutination research report
+# (claude.ai project doc claude/agglutination-mt-research.md). E2b and E8 were added with the
+# implementation; their thresholds are proposals, marked `origin: implementation`, and should be
+# confirmed (or changed and re-dated) before the first run.
+#
+# Value syntax: ${<file>.json:<dotted.key>} references, combined with + - * / and numbers.
+version: 1
+registered: "2026-10-22"
+rules:
+  - Every chrF++ delta is paired (same items, speaker-cluster bootstrap); report its CI with the point estimate.
+  - Probe sets are drafts (native-speaker review pending); a probe result alone cannot accept a method.
+  - "No method is accepted if it lowers any E6 probe category by more than 5 points (E6 guard)."
+
+experiments:
+  E1:
+    title: Tokenizer diagnostics - IT2 source tokenizer on processed Telugu, per dialect and benchmark
+    origin: report
+    report:
+      - {id: fertility, value: "${runs/E1/tokstats.json:overall.fertility}"}
+      - {id: suffix-alignment, value: "${runs/E1/tokstats.json:overall.suffix_alignment}"}
+      - {id: mid-akshara-rate, value: "${runs/E1/tokstats.json:overall.mid_akshara_rate}"}
+      - {id: unk-rate, value: "${runs/E1/tokstats.json:overall.unk_rate}"}
+    triggers:
+      - id: E7-stem-inconsistency
+        description: start E7 if more than 15% of multi-form stems are segmented inconsistently
+        value: "${runs/E1/tokstats.json:overall.stem_inconsistency}"
+        op: ">"
+        threshold: 0.15
+      - id: E7-dialect-fertility
+        description: start E7 if any dialect needs >10% more pieces per word than D1
+        value: "${runs/E1/tokstats.json:max_fertility_rel}"
+        op: ">"
+        threshold: 1.10
+
+  E2:
+    title: Glossary sentinel keeps the case suffix (attach / separate) vs swallows it
+    origin: report
+    criteria:
+      - id: attach-case-gain
+        description: attach beats swallow on case-feature accuracy by >= 10 points
+        value: "${runs/E2/attach.json:feature_groups.case.accuracy} - ${runs/E2/swallow.json:feature_groups.case.accuracy}"
+        op: ">="
+        threshold: 10
+      - id: attach-chrf
+        description: attach is not more than 0.3 chrF++ below swallow
+        value: "${runs/E2/attach.json:chrf} - ${runs/E2/swallow.json:chrf}"
+        op: ">="
+        threshold: -0.3
+      - id: separate-case-gain
+        description: separate beats swallow on case-feature accuracy by >= 10 points
+        value: "${runs/E2/separate.json:feature_groups.case.accuracy} - ${runs/E2/swallow.json:feature_groups.case.accuracy}"
+        op: ">="
+        threshold: 10
+      - id: separate-chrf
+        description: separate is not more than 0.3 chrF++ below swallow
+        value: "${runs/E2/separate.json:chrf} - ${runs/E2/swallow.json:chrf}"
+        op: ">="
+        threshold: -0.3
+    report:
+      - {id: sentinel-survival-attach, value: "${runs/E2/attach.json:sentinel_survival}"}
+      - {id: sentinel-survival-separate, value: "${runs/E2/separate.json:sentinel_survival}"}
+      - {id: term-accuracy-no-glossary, value: "${runs/E2/none.json:term_accuracy}"}
+
+  E2b:
+    title: Switch the glossary default from attach to separate
+    origin: implementation
+    criteria:
+      - id: case-gain
+        value: "${runs/E2/separate.json:feature_groups.case.accuracy} - ${runs/E2/attach.json:feature_groups.case.accuracy}"
+        op: ">="
+        threshold: 5
+      - id: chrf
+        value: "${runs/E2/separate.json:chrf} - ${runs/E2/attach.json:chrf}"
+        op: ">="
+        threshold: -0.3
+      - id: sentinel-survival
+        value: "${runs/E2/separate.json:sentinel_survival} - ${runs/E2/attach.json:sentinel_survival}"
+        op: ">="
+        threshold: -2
+
+  E3:
+    title: LoRA fine-tune with SentencePiece sampling on conversational and ASR-noised Telugu
+    origin: report
+    criteria:
+      - id: asr-input-gain
+        description: ">= +1.0 chrF++ on ASR-hypothesis input (RESPIN test, teacher pseudo-references)"
+        value: "${runs/E3/ft_asr/paired.json:delta}"
+        op: ">="
+        threshold: 1.0
+      - id: flores-no-regression
+        description: no more than 0.5 chrF++ lost on FLORES devtest
+        value: "${runs/E3/ft_flores/paired.json:delta}"
+        op: ">="
+        threshold: -0.5
+      - id: dialect-gap
+        description: per-dialect max-min chrF++ gap not widened by more than 1.0
+        value: "${runs/E3/ft_asr/paired.json:gap.delta}"
+        op: "<="
+        threshold: 1.0
+      - id: probe-guard
+        value: "${runs/E3/probe/probe.compare.json:max_category_drop}"
+        op: "<="
+        threshold: 5
+    report:
+      - {id: in22conv-delta, value: "${runs/E3/ft_in22conv/paired.json:delta}"}
+      - id: sampling-effect
+        description: chrF++ with sampling minus the alpha=0 control (attributes the gain)
+        value: "${runs/E3/ft_asr/report.json:overall.chrf.score} - ${runs/E3/ctl_asr/report.json:overall.chrf.score}"
+
+  E4:
+    title: Source-vocabulary trimming is lossless on every evaluation set
+    origin: report
+    criteria:
+      - {id: identical-flores, value: "${runs/E4/verify_flores.json:identical_rate}", op: ">=", threshold: 1.0}
+      - {id: identical-in22conv, value: "${runs/E4/verify_in22conv.json:identical_rate}", op: ">=", threshold: 1.0}
+      - {id: identical-asr, value: "${runs/E4/verify_asr.json:identical_rate}", op: ">=", threshold: 1.0}
+    report:
+      - {id: size-mb-base, value: "${runs/E4/verify_flores.json:size_mb_base}"}
+      - {id: size-mb-trimmed, value: "${runs/E4/verify_flores.json:size_mb_trimmed}"}
+      - {id: params-saved, value: "${runs/E4/verify_flores.json:params_base} - ${runs/E4/verify_flores.json:params_trimmed}"}
+
+  E5:
+    title: Deep-encoder / shallow-decoder student (18-2 or 18-4), sequence-level KD
+    origin: report
+    criteria:
+      - id: cpu-speedup
+        description: ">= 1.5x faster at batch 1 on CPU (p50 latency ratio, same threads and beams)"
+        value: "${runs/E5/bench_base.json:p50_ms} / ${runs/E5/bench_student.json:p50_ms}"
+        op: ">="
+        threshold: 1.5
+      - id: in22gen-quality
+        description: no more than 1.0 chrF++ below IT2-Dist-200M on IN22-Gen te->en (paired)
+        value: "${runs/E5/student_in22gen/paired.json:delta}"
+        op: ">="
+        threshold: -1.0
+      - id: probe-guard
+        value: "${runs/E5/probe/probe.compare.json:max_category_drop}"
+        op: "<="
+        threshold: 5
+    report:
+      - id: student-in22gen-chrf
+        description: published IT2-Dist-200M te->en IN22-Gen is 63.0 chrF++ (IT2 Table 22)
+        value: "${runs/E5/student_in22gen/report.json:overall.chrf.score}"
+
+  E6:
+    title: Morphology probe baseline (draft probe set)
+    origin: report
+    report:
+      - {id: accuracy, value: "${runs/E6/base/probe.json:accuracy}"}
+      - {id: case, value: "${runs/E6/base/probe.json:feature_groups.case.accuracy}"}
+      - {id: tense, value: "${runs/E6/base/probe.json:feature_groups.tense.accuracy}"}
+      - {id: person, value: "${runs/E6/base/probe.json:feature_groups.person.accuracy}"}
+      - {id: polarity, value: "${runs/E6/base/probe.json:feature_groups.polarity.accuracy}"}
+      - {id: minimal-pairs, value: "${runs/E6/base/probe.json:pairs.accuracy}"}
+
+  E7:
+    title: Morphology/grapheme-aware source tokenizer + re-distillation (starts only if an E1 trigger fires)
+    origin: report
+    status: not-started
+
+  E8:
+    title: MT-input canonicalisation (nasal + virama -> anusvara; re-attach detached suffixes)
+    origin: implementation
+    criteria:
+      - id: asr-input-gain
+        value: "${runs/E8/asr_canon/paired.json:delta}"
+        op: ">="
+        threshold: 0.3
+      - id: no-dialect-worse
+        description: no dialect loses more than 0.5 chrF++
+        value: "${runs/E8/asr_canon/paired.json:min_group_delta}"
+        op: ">="
+        threshold: -0.5
+      - id: flores-unchanged
+        value: "${runs/E8/flores_canon/paired.json:delta}"
+        op: ">="
+        threshold: -0.2

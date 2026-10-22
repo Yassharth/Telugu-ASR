@@ -945,7 +945,11 @@
     "kind": "text",
     "facts": [
      [
-      "NFC, Telugu digits → ASCII, danda → '.', ZWJ kept",
+      "NFC, Telugu digits → ASCII, danda → '. ', ZWJ kept",
+      "code"
+     ],
+     [
+      "optional MT-only canonicalisation: nasal + virama → anusvara, rejoin suffixes (E8)",
       "code"
      ]
     ],
@@ -963,7 +967,7 @@
       "code"
      ],
      [
-      "glossary terms → sentinel + suffix",
+      "glossary suffix mode attach | separate | swallow (E2); stem variants; ZWJ/ZWNJ-blind",
       "code"
      ]
     ],
@@ -993,6 +997,10 @@
      [
       "tel_Telu → eng_Latn / hin_Deva tags + script normalisation",
       "code"
+     ],
+     [
+      "Telugu transliterated to Devanagari before SentencePiece (IndicTransToolkit 1.1.1)",
+      "code"
      ]
     ],
     "module": "telugu_asr.mt.indictrans2"
@@ -1009,16 +1017,20 @@
       "doc"
      ],
      [
-      "te→en: indic-en-dist-200M, ~211M params [translation-model-audit]",
+      "te→en: indic-en-dist-200M, 211.78M params, 37.5% in embeddings [agglutination-mt-research]",
       "doc"
      ],
      [
-      "te→hi: indic-indic-dist-320M, ~350M params [translation-model-audit]",
+      "Dist: 18 + 18 layers, d = 512, FFN 2048, 8 heads; vocab 122,706 src / 32,296 tgt",
       "doc"
      ],
      [
-      "Dist layer dims: not retrieved (config fetch failed)",
-      "missing"
+      "te→hi: indic-indic-dist-320M, 320.86M (config) vs ~350M (IT2 paper), unreconciled",
+      "doc"
+     ],
+     [
+      "IT2-Dist te→en IN22-Gen 63.0 chrF++ (teacher 64.8) [agglutination-mt-research]",
+      "doc"
      ],
      [
       "teacher 1.1B: 18 + 18 layers, d = 1024, FFN 8192 [translation-model-audit]",
@@ -1158,7 +1170,7 @@
   ]
  },
  "meta": {
-  "commit": "6890d35",
-  "generated": "2026-10-16 07:32 UTC"
+  "commit": "2af43e4",
+  "generated": "2026-10-22 08:54 UTC"
  }
 }

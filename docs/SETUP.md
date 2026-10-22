@@ -5,6 +5,7 @@
 python -m venv .venv && source .venv/bin/activate      # Python 3.11+
 pip install -e ".[dev]"
 pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu   # for dialect/quant tests
+pip install sentencepiece protobuf transformers peft   # MT tooling tests (tiny models, no downloads)
 pytest
 ```
 
@@ -63,3 +64,47 @@ first five `_`-separated fields of the utterance ID, as in RESPIN's own `data_pr
 
 The pilot is 100 utterances (4 dialects × 25, at most 2 per speaker, so ≥ 52 speakers); its CIs are wide and it checks the setup works, it
 is not a result. The full test set is 160 speakers: run `scripts/run_baseline.sh` for that.
+
+## 5. MT agglutination experiments (E1–E8)
+What each experiment tests and its pre-registered success criterion: `docs/ARCHITECTURE.md` §3.6 and
+`configs/mt_experiments.yaml`. Read the criteria before running anything; do not edit a threshold
+after results exist.
+
+```bash
+pip install -e ".[models,train]"   # train = peft (LoRA); a GPU is needed only for e3/e5 training
+huggingface-cli login              # accept the terms on each ai4bharat/indictrans2-* page first:
+                                   # indic-en-dist-200M (system), indic-en-1B (teacher), indic-indic-dist-320M (te->hi)
+```
+
+Check the tooling against the IndicTrans2 code you actually downloaded (tiny random model, no weights):
+`python tools/check_it2_tooling.py --it2-code <snapshot dir with modeling_indictrans.py>` (add
+`--compat-shims` for the older GitHub `huggingface_interface` code under transformers 5).
+
+**Data** (under `data/mt/`, never committed). Test sets are JSONL rows `{"id", "src", "ref"}` plus
+optional `"dialect"` and `"speaker"`; `telugu-asr mt-testset` converts line-aligned text files.
+
+| File | How to make it |
+|---|---|
+| `flores_devtest_te_en.jsonl` | FLORES-200 devtest, Telugu and English sides as line files → `telugu-asr mt-testset --src tel.txt --ref eng.txt --group flores --out data/mt/flores_devtest_te_en.jsonl` |
+| `in22_gen_te_en.jsonl`, `in22_conv_te_en.jsonl` | IN22-Gen / IN22-Conv (AI4Bharat), same conversion |
+| `respin_test_asr_pairs.jsonl` | `telugu-asr decode --manifest data/manifests/respin_te_test.jsonl --out runs/asr_test/hyps.jsonl`, then teacher translations of the *gold* transcripts: `telugu-asr distill-data --input data/manifests/respin_te_test.jsonl --out data/mt/respin_test_teacher.jsonl`, then `telugu-asr asr-pairs --manifest data/manifests/respin_te_test.jsonl --hypotheses runs/asr_test/hyps.jsonl --translations data/mt/respin_test_teacher.jsonl --out data/mt/respin_test_asr_pairs.jsonl` |
+| `respin_{train,dev}_asr_pairs.jsonl` | Same on train/dev (decode a dialect-balanced subset with `--per-dialect`; add `--include-clean` for gold-transcript pairs) |
+| `bpcc_h_daily_te_en.jsonl` | BPCC-H-Daily Telugu–English (~8.5K human-translated conversational pairs) |
+| `bpcc_general_te_en.jsonl` | A general-domain BPCC Telugu–English sample: the experience-replay pool |
+| `te_corpus.txt` | Telugu sentences, one per line (e.g. the Telugu side of BPCC): vocabulary trimming and KD sources |
+
+RESPIN has no English translations, so the ASR-input references are the 1.1B teacher's translations
+of the gold transcripts (pseudo-references): E3/E8 measure robustness to ASR noise relative to the
+teacher on clean text, not quality against human references.
+
+**Run** (stages in order; each writes the files `configs/mt_experiments.yaml` reads):
+```bash
+scripts/run_mt_experiments.sh e1 e6 e2 base e8   # CPU: diagnostics, probes, baselines, canonicalisation
+scripts/run_mt_experiments.sh e4                 # CPU: trim the source vocabulary, verify identical outputs
+scripts/run_mt_experiments.sh e3                 # GPU: LoRA + SentencePiece sampling (and its alpha=0 control)
+scripts/run_mt_experiments.sh e5                 # GPU for KD data + training; CPU benchmark
+scripts/run_mt_experiments.sh prereg             # PASS / FAIL / MISSING per criterion -> runs/prereg.md
+```
+Teacher translations (`distill-data`, 1.1B model) are slow on CPU: generate them on a GPU (Colab) and
+copy the JSONL back. The probe sets in `probes/` are drafts: have a native speaker from each region
+review the tables in `tools/make_probes.py` (then rerun it) before quoting probe results.

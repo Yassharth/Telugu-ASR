@@ -6,6 +6,9 @@ Commands
   audit          per-split/per-dialect stats and train/test leakage check
   decode         batch ASR over a manifest -> hyps.jsonl (decoder / backend overrides for WP2)
   eval           score hyps.jsonl against a manifest -> per-dialect report with CIs
+
+MT experiment commands (E1-E8: tokstats, probe, mt-eval, trim-vocab, trim-verify, make-student,
+distill-data, asr-pairs, mt-train, merge-lora, soup, mt-bench, mt-testset, prereg) live in ``cli_mt``.
 """
 
 from __future__ import annotations
@@ -17,6 +20,7 @@ import sys
 from dataclasses import asdict, replace
 from pathlib import Path
 
+from telugu_asr import cli_mt
 from telugu_asr.config import load_pipeline_config, load_yaml
 
 
@@ -212,6 +216,8 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument("--compare-to", dest="compare_to")
     e.add_argument("--group-by", dest="group_by")
     e.set_defaults(fn=_cmd_eval)
+
+    cli_mt.register(sub)
     return ap
 
 

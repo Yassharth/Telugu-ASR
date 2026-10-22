@@ -47,6 +47,8 @@ HEAVY = {
     "onnx",
     "onnxruntime",
     "sentencepiece",
+    "peft",
+    "psutil",
 }
 
 # Calls made through a Protocol-typed attribute. Static analysis cannot resolve them, so they
@@ -58,7 +60,7 @@ DISPATCH: list[tuple[str, str, str]] = [
         "pipe.run_file",
     ),
     (
-        "telugu_asr.mt.base:SafeTranslator.translate",
+        "telugu_asr.mt.base:SafeTranslator._prepare",
         "telugu_asr.text.glossary:Glossary.apply",
         "self.glossary.apply",
     ),
@@ -93,7 +95,7 @@ DISPATCH: list[tuple[str, str, str]] = [
         "self.translator.translate",
     ),
     (
-        "telugu_asr.mt.base:SafeTranslator.translate",
+        "telugu_asr.mt.base:SafeTranslator.translate_many",
         "telugu_asr.mt.indictrans2:IndicTrans2Translator.translate_batch",
         "self.inner.translate_batch",
     ),
@@ -696,7 +698,10 @@ SYSTEM_GRAPH: dict[str, Any] = {
             "col": 5,
             "label": "Normalize",
             "kind": "text",
-            "facts": [["NFC, Telugu digits → ASCII, danda → '.', ZWJ kept", "code"]],
+            "facts": [
+                ["NFC, Telugu digits → ASCII, danda → '. ', ZWJ kept", "code"],
+                ["optional MT-only canonicalisation: nasal + virama → anusvara, rejoin suffixes (E8)", "code"],
+            ],
             "module": "telugu_asr.text.normalize",
         },
         {
@@ -705,7 +710,10 @@ SYSTEM_GRAPH: dict[str, Any] = {
             "col": 6,
             "label": "Protect + glossary",
             "kind": "text",
-            "facts": [["{var}, %s, tags, URLs → XPH<n>X", "code"], ["glossary terms → sentinel + suffix", "code"]],
+            "facts": [
+                ["{var}, %s, tags, URLs → XPH<n>X", "code"],
+                ["glossary suffix mode attach | separate | swallow (E2); stem variants; ZWJ/ZWNJ-blind", "code"],
+            ],
             "module": "telugu_asr.text.placeholders",
         },
         {
@@ -723,7 +731,10 @@ SYSTEM_GRAPH: dict[str, Any] = {
             "col": 7,
             "label": "IndicProcessor",
             "kind": "text",
-            "facts": [["tel_Telu → eng_Latn / hin_Deva tags + script normalisation", "code"]],
+            "facts": [
+                ["tel_Telu → eng_Latn / hin_Deva tags + script normalisation", "code"],
+                ["Telugu transliterated to Devanagari before SentencePiece (IndicTransToolkit 1.1.1)", "code"],
+            ],
             "module": "telugu_asr.mt.indictrans2",
         },
         {
@@ -734,9 +745,10 @@ SYSTEM_GRAPH: dict[str, Any] = {
             "kind": "neural",
             "facts": [
                 ["Transformer encoder–decoder (no architectural novelty) [translation-model-audit]", "doc"],
-                ["te→en: indic-en-dist-200M, ~211M params [translation-model-audit]", "doc"],
-                ["te→hi: indic-indic-dist-320M, ~350M params [translation-model-audit]", "doc"],
-                ["Dist layer dims: not retrieved (config fetch failed)", "missing"],
+                ["te→en: indic-en-dist-200M, 211.78M params, 37.5% in embeddings [agglutination-mt-research]", "doc"],
+                ["Dist: 18 + 18 layers, d = 512, FFN 2048, 8 heads; vocab 122,706 src / 32,296 tgt", "doc"],
+                ["te→hi: indic-indic-dist-320M, 320.86M (config) vs ~350M (IT2 paper), unreconciled", "doc"],
+                ["IT2-Dist te→en IN22-Gen 63.0 chrF++ (teacher 64.8) [agglutination-mt-research]", "doc"],
                 ["teacher 1.1B: 18 + 18 layers, d = 1024, FFN 8192 [translation-model-audit]", "doc"],
                 ["community INT8 ONNX 257 MB, RAM < 300 MB [translation-model-audit]", "doc"],
             ],

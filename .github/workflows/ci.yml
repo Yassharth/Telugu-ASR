@@ -22,6 +22,8 @@ jobs:
           python -m pip install --upgrade pip
           pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
           pip install -e ".[dev]"
+          # MT tooling tests: tiny SentencePiece models and a tiny M2M100, no model downloads
+          pip install sentencepiece protobuf transformers peft
       - name: Lint
         run: ruff check src tests tools && ruff format --check src tests tools
       - name: Test
