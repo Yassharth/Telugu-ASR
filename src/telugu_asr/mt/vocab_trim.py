@@ -106,14 +106,26 @@ def coverage(plan: TrimPlan, pieces: Iterable[str]) -> dict[str, float]:
 
 
 def _new_embedding(old: Any, ids: list[int]) -> Any:
+    """Row-sliced copy of an embedding module that keeps its class and attributes.
+
+    Newer transformers code wraps embeddings in subclasses that carry e.g. an ``embed_scale``;
+    rebuilding a plain ``nn.Embedding`` would silently drop it. The weight is detached for the
+    copy so the full table is not duplicated.
+    """
+    import copy
+
     import torch
     from torch import nn
 
     index = torch.tensor(ids, dtype=torch.long, device=old.weight.device)
-    pad = old.padding_idx
-    emb = nn.Embedding(len(ids), old.embedding_dim, padding_idx=pad, device=old.weight.device, dtype=old.weight.dtype)
-    with torch.no_grad():
-        emb.weight.copy_(old.weight.index_select(0, index))
+    weight = old.weight
+    old.weight = None
+    try:
+        emb = copy.deepcopy(old)
+    finally:
+        old.weight = weight
+    emb.weight = nn.Parameter(weight.detach().index_select(0, index).clone(), requires_grad=weight.requires_grad)
+    emb.num_embeddings = len(ids)
     return emb
 
 

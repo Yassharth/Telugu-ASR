@@ -201,8 +201,8 @@ src/telugu_asr/
   quant/            dynamic INT8, sensitivity scan, stratified calibration
   pipeline.py       orchestration with injected components
   cli.py            translate | prepare-respin | audit | decode | eval  (+ MT commands from cli_mt.py)
-tests/              196 tests (fakes for ASR/MT, tiny SentencePiece and M2M100 models) + architecture guards
-tools/              build_graphs.py (code + model graphs), graph_viewer.html, make_probes.py
+tests/              198 tests (fakes for ASR/MT, tiny SentencePiece and M2M100 models) + architecture guards
+tools/              build_graphs.py (code + model graphs), graph_viewer.html, make_probes.py, check_it2_tooling.py
 ```
 
 ## 7. Known gaps (do not smooth over)
@@ -219,10 +219,14 @@ tools/              build_graphs.py (code + model graphs), graph_viewer.html, ma
 6. RESPIN licence unconfirmed; IndicConformer and the IndicTrans2 repos are gated; check before
    redistributing weights.
 7. `data/respin.py` follows the published RESPIN-S1.0 format (`meta_*.json`, per `respin_baselines/data_prep.py`) and Kaldi dirs; it has not been run on a real Telugu copy yet.
-8. The MT experiment tooling has been run only against fakes, tiny SentencePiece models and a tiny
-   M2M100 (IT2 weights are gated and were not downloaded here); module names and tokenizer
-   internals follow IndicTrans2's published code (`modeling_indictrans.py`,
-   `tokenization_indictrans.py`), but the first real run is the real test.
+8. The MT experiment tooling has been run against fakes, tiny SentencePiece models, a tiny M2M100
+   and IndicTrans2's own model code with a tiny random config (`tools/check_it2_tooling.py`:
+   trimming, untied save/reload and the student are bit-exact), but not against real IT2 weights,
+   which are gated and were not downloaded here. Under transformers 5 the 2024 IndicTrans2 code
+   cannot `save_pretrained` a tied model (shared-tensor error) and loads with its sinusoidal
+   position tables uninitialised (NaN logits); `save_pretrained_untied` and
+   `repair_sinusoidal_positions` (run on every load) handle both. Re-run the check script with the
+   snapshot you download.
 9. The probe sets are drafts written without native-speaker review; dialect forms (D2 -ినాడు,
    D3 -ిండు, D4 ఏటి/సేత్తన్న-) are textbook features, not validated with speakers.
 10. RESPIN has no English translations: the ASR-input set pairs ASR hypotheses with teacher

@@ -145,3 +145,27 @@ def test_verification_report() -> None:
     assert rep["size_mb_base"] == 4.0
     with pytest.raises(ValueError):
         verification_report(["1"], [], [])
+
+
+class ScaledEmbedding(nn.Embedding):
+    """Like transformers' scaled word embeddings: the scale lives on the module."""
+
+    def __init__(self, n: int, dim: int, padding_idx: int, embed_scale: float) -> None:
+        super().__init__(n, dim, padding_idx=padding_idx)
+        self.embed_scale = embed_scale
+
+    def forward(self, ids: Any) -> Any:
+        return super().forward(ids) * self.embed_scale
+
+
+def test_trim_keeps_embedding_subclass_and_attributes() -> None:
+    model = FakeIT2(len(VOCAB), len(VOCAB))
+    old = ScaledEmbedding(len(VOCAB), 8, 1, embed_scale=4.0)
+    model.model.encoder.embed_tokens = old
+    plan = plan_trim(VOCAB, {"▁वरि": 1}, keep_ascii=False)
+    apply_trim(model, plan)
+    new = model.get_encoder().embed_tokens
+    assert isinstance(new, ScaledEmbedding) and new.embed_scale == 4.0 and new.num_embeddings == plan.size
+    i_old, i_new = torch.tensor([VOCAB["▁वरि"]]), torch.tensor([plan.vocab["▁वरि"]])
+    assert torch.equal(new(i_new), old(i_old))
+    assert old.weight.shape[0] == len(VOCAB)  # the original module is left intact

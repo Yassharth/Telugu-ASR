@@ -114,3 +114,35 @@ def test_empty_sentences_skip_the_model() -> None:
     t = _translator()
     assert t.translate_batch(["", "   ", "వరి 1,200"]) == ["", "", "వరి 1,200"]
     assert t.translate_batch([]) == []
+
+
+def test_repair_sinusoidal_positions() -> None:
+    torch = pytest.importorskip("torch")
+    from torch import nn
+
+    from telugu_asr.mt.indictrans2 import repair_sinusoidal_positions
+
+    class Sinusoidal(nn.Module):  # same interface as IndicTransSinusoidalPositionalEmbedding
+        def __init__(self, n: int, dim: int, padding_idx: int) -> None:
+            super().__init__()
+            self.embedding_dim, self.padding_idx = dim, padding_idx
+            self.register_buffer("weights", self.get_embedding(n, dim, padding_idx), persistent=False)
+
+        @staticmethod
+        def get_embedding(n: int, dim: int, padding_idx: int | None = None) -> Any:
+            half = dim // 2
+            freq = torch.exp(torch.arange(half, dtype=torch.float) * -(torch.log(torch.tensor(10000.0)) / (half - 1)))
+            emb = torch.arange(n, dtype=torch.float).unsqueeze(1) * freq.unsqueeze(0)
+            emb = torch.cat([torch.sin(emb), torch.cos(emb)], dim=1)
+            if padding_idx is not None:
+                emb[padding_idx, :] = 0
+            return emb
+
+    model = nn.Module()
+    model.enc = Sinusoidal(10, 8, 1)
+    model.dec = Sinusoidal(10, 8, 1)
+    good = model.enc.weights.clone()
+    assert repair_sinusoidal_positions(model) == 0
+    model.enc.weights = torch.full_like(good, float("nan"))  # what meta-device loading can leave behind
+    assert repair_sinusoidal_positions(model) == 1
+    assert torch.equal(model.enc.weights, good) and "weights" not in model.state_dict().keys()

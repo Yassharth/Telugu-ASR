@@ -32,6 +32,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
+from telugu_asr.mt.indictrans2 import repair_sinusoidal_positions
 from telugu_asr.mt.it2 import (
     SamplingConfig,
     SourceEncoder,
@@ -149,6 +150,7 @@ def load_components(cfg: TrainConfig, model_id: str | None = None) -> Components
     if cfg.dropout is not None:
         kwargs["dropout"] = cfg.dropout
     model = AutoModelForSeq2SeqLM.from_pretrained(mid, **kwargs)
+    repair_sinusoidal_positions(model)  # see mt.indictrans2.repair_sinusoidal_positions
     return Components(model, load_tokenizer(mid), load_processor(inference=False))
 
 
@@ -362,7 +364,7 @@ def train(cfg: TrainConfig, comps: Components | None = None) -> dict[str, Any]:
                 rec = {
                     "step": step,
                     "train_loss": running / max(since_eval, 1),
-                    "dev_loss": dl,
+                    "dev_loss": dl if dev_ex else None,  # strict JSON: no NaN
                     "lr": sched.get_last_lr()[0],
                     "elapsed_s": round(time.perf_counter() - t0, 1),
                 }

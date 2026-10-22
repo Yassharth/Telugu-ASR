@@ -76,6 +76,10 @@ huggingface-cli login              # accept the terms on each ai4bharat/indictra
                                    # indic-en-dist-200M (system), indic-en-1B (teacher), indic-indic-dist-320M (te->hi)
 ```
 
+Check the tooling against the IndicTrans2 code you actually downloaded (tiny random model, no weights):
+`python tools/check_it2_tooling.py --it2-code <snapshot dir with modeling_indictrans.py>` (add
+`--compat-shims` for the older GitHub `huggingface_interface` code under transformers 5).
+
 **Data** (under `data/mt/`, never committed). Test sets are JSONL rows `{"id", "src", "ref"}` plus
 optional `"dialect"` and `"speaker"`; `telugu-asr mt-testset` converts line-aligned text files.
 

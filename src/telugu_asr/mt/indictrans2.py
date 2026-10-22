@@ -20,9 +20,12 @@ next translation, so counting uses a second, non-inference processor that never 
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from telugu_asr.config import MTConfig
+
+log = logging.getLogger(__name__)
 
 
 def _load_processor(inference: bool = True) -> Any:
@@ -34,6 +37,32 @@ def _load_processor(inference: bool = True) -> Any:
         except ImportError as e:  # pragma: no cover
             raise ImportError("pip install IndicTransToolkit (or 'telugu-asr[models]')") from e
     return IndicProcessor(inference=inference)
+
+
+def repair_sinusoidal_positions(model: Any) -> int:
+    """Recompute IndicTrans2's sinusoidal position tables when loading left them wrong.
+
+    The tables are non-persistent buffers built in ``__init__``. With transformers 5 and older
+    IndicTrans2 remote code, ``from_pretrained`` initialises on the meta device and never rebuilds
+    them, which gives NaN or garbage logits (seen with the 2024 ``modeling_indictrans.py`` from
+    the IndicTrans2 GitHub repo). Any module exposing ``get_embedding``, ``weights``,
+    ``embedding_dim`` and ``padding_idx`` is checked against a fresh table and fixed in place.
+    Returns how many tables were repaired.
+    """
+    import torch
+
+    repaired = 0
+    for module in model.modules():
+        make = getattr(module, "get_embedding", None)
+        weights = getattr(module, "weights", None)
+        if not callable(make) or not isinstance(weights, torch.Tensor) or not hasattr(module, "embedding_dim"):
+            continue
+        expected = make(weights.shape[0], module.embedding_dim, getattr(module, "padding_idx", None))
+        expected = expected.to(dtype=weights.dtype, device=weights.device)
+        if weights.shape != expected.shape or not torch.allclose(weights, expected, atol=1e-5, equal_nan=False):
+            module.register_buffer("weights", expected, persistent=False)
+            repaired += 1
+    return repaired
 
 
 class IndicTrans2Translator:
@@ -51,6 +80,12 @@ class IndicTrans2Translator:
         self.tokenizer = AutoTokenizer.from_pretrained(self.model_id, trust_remote_code=True)
         model = AutoModelForSeq2SeqLM.from_pretrained(self.model_id, trust_remote_code=True)
         model.eval()
+        fixed = repair_sinusoidal_positions(model)
+        if fixed:
+            log.warning(
+                "rebuilt %d sinusoidal position tables left uninitialised by loading (remote code vs transformers)",
+                fixed,
+            )
         if cfg.quantize_int8:
             from telugu_asr.quant.dynamic import quantize_linear_int8
 

@@ -1845,43 +1845,49 @@
    "name": "telugu_asr.mt.indictrans2",
    "path": "src/telugu_asr/mt/indictrans2.py",
    "package": "mt",
-   "loc": 98,
+   "loc": 128,
    "doc": "IndicTrans2 via Hugging Face transformers + IndicTransToolkit.",
    "symbols": [
     {
      "qualname": "_load_processor",
      "kind": "function",
-     "line": 28,
+     "line": 31,
      "doc": ""
+    },
+    {
+     "qualname": "repair_sinusoidal_positions",
+     "kind": "function",
+     "line": 42,
+     "doc": "Recompute IndicTrans2's sinusoidal position tables when loading left them wrong."
     },
     {
      "qualname": "IndicTrans2Translator",
      "kind": "class",
-     "line": 39,
+     "line": 68,
      "doc": ""
     },
     {
      "qualname": "IndicTrans2Translator.__init__",
      "kind": "method",
-     "line": 40,
+     "line": 69,
      "doc": ""
     },
     {
      "qualname": "IndicTrans2Translator.count_tokens",
      "kind": "method",
-     "line": 64,
+     "line": 99,
      "doc": "Source length the model sees (language tags + pieces + EOS). Side-effect free."
     },
     {
      "qualname": "IndicTrans2Translator._discard_queued_maps",
      "kind": "method",
-     "line": 69,
+     "line": 104,
      "doc": "Pop the ``n`` maps a failed batch left behind so the next batch stays aligned."
     },
     {
      "qualname": "IndicTrans2Translator.translate_batch",
      "kind": "method",
-     "line": 76,
+     "line": 111,
      "doc": ""
     }
    ],
@@ -2077,125 +2083,126 @@
    "name": "telugu_asr.mt.train",
    "path": "src/telugu_asr/mt/train.py",
    "package": "mt",
-   "loc": 385,
+   "loc": 387,
    "doc": "Fine-tuning and student training for IndicTrans2 (experiments E3 and E5).",
    "symbols": [
     {
      "qualname": "TrainConfig",
      "kind": "class",
-     "line": 51,
+     "line": 52,
      "doc": ""
     },
     {
      "qualname": "TrainConfig.__post_init__",
      "kind": "method",
-     "line": 85,
+     "line": 86,
      "doc": ""
     },
     {
      "qualname": "TrainConfig.from_dict",
      "kind": "method",
-     "line": 94,
+     "line": 95,
      "doc": ""
     },
     {
      "qualname": "read_pairs",
      "kind": "function",
-     "line": 105,
+     "line": 106,
      "doc": "Parallel data: JSONL rows with ``src`` and ``ref`` (or ``tgt``), or TSV ``src<TAB>tgt``."
     },
     {
      "qualname": "Components",
      "kind": "class",
-     "line": 136,
+     "line": 137,
      "doc": ""
     },
     {
      "qualname": "load_components",
      "kind": "function",
-     "line": 142,
+     "line": 143,
      "doc": ""
     },
     {
      "qualname": "encode_pairs",
      "kind": "function",
-     "line": 158,
+     "line": 160,
      "doc": "IndicProcessor + target tokenization once; source ids are drawn per batch (sampling)."
     },
     {
      "qualname": "_cycle",
      "kind": "function",
-     "line": 167,
+     "line": 169,
      "doc": ""
     },
     {
      "qualname": "collate",
      "kind": "function",
-     "line": 174,
+     "line": 176,
      "doc": ""
     },
     {
      "qualname": "inverse_sqrt",
      "kind": "function",
-     "line": 192,
+     "line": 194,
      "doc": "LR multiplier: linear warmup to 1, then 1/sqrt decay (fairseq/IndicTrans2 default)."
     },
     {
      "qualname": "_resolve_device",
      "kind": "function",
-     "line": 200,
+     "line": 202,
      "doc": ""
     },
     {
      "qualname": "_loss",
      "kind": "function",
-     "line": 211,
+     "line": 213,
      "doc": ""
     },
     {
      "qualname": "dev_loss",
      "kind": "function",
-     "line": 221,
+     "line": 223,
      "doc": "Token-level cross-entropy on dev (no sampling, no smoothing)."
     },
     {
      "qualname": "_wrap_lora",
      "kind": "function",
-     "line": 249,
+     "line": 251,
      "doc": ""
     },
     {
      "qualname": "_save",
      "kind": "function",
-     "line": 265,
+     "line": 267,
      "doc": ""
     },
     {
      "qualname": "train",
      "kind": "function",
-     "line": 278,
+     "line": 280,
      "doc": "Run training; returns a summary (also written to ``out_dir/train_summary.json``)."
     },
     {
      "qualname": "merge_lora",
      "kind": "function",
-     "line": 404,
+     "line": 406,
      "doc": "Fold a LoRA adapter into the base weights and save a plain model (for INT8 / ONNX / eval)."
     },
     {
      "qualname": "soup_state_dicts",
      "kind": "function",
-     "line": 417,
+     "line": 419,
      "doc": "(1 - w) * base + w * tuned for floating tensors; others must be equal and are copied."
     },
     {
      "qualname": "soup",
      "kind": "function",
-     "line": 432,
+     "line": 434,
      "doc": "Weight-space interpolation between the original and a fine-tuned (merged) model."
     }
    ],
    "imports_top": [
+    "telugu_asr.mt.indictrans2",
     "telugu_asr.mt.it2"
    ],
    "imports_lazy": [],
@@ -2213,7 +2220,7 @@
    "name": "telugu_asr.mt.vocab_trim",
    "path": "src/telugu_asr/mt/vocab_trim.py",
    "package": "mt",
-   "loc": 191,
+   "loc": 201,
    "doc": "Vocabulary trimming for IndicTrans2 (experiment E4).",
    "symbols": [
     {
@@ -2250,30 +2257,30 @@
      "qualname": "_new_embedding",
      "kind": "function",
      "line": 108,
-     "doc": ""
+     "doc": "Row-sliced copy of an embedding module that keeps its class and attributes."
     },
     {
      "qualname": "apply_trim",
      "kind": "function",
-     "line": 120,
+     "line": 132,
      "doc": "Slice the encoder and/or decoder vocabulary of an IndicTrans2-style model in place."
     },
     {
      "qualname": "retarget_tokenizer",
      "kind": "function",
-     "line": 167,
+     "line": 179,
      "doc": "Point an ``IndicTransTokenizer`` at the trimmed vocabularies (in memory)."
     },
     {
      "qualname": "save_trimmed",
      "kind": "function",
-     "line": 180,
+     "line": 192,
      "doc": "Save model + tokenizer (+ remote code files) so ``from_pretrained(out_dir)`` works offline."
     },
     {
      "qualname": "verification_report",
      "kind": "function",
-     "line": 206,
+     "line": 218,
      "doc": "E4 check: translations of the trimmed model must equal the original's, item by item."
     }
    ],
@@ -3450,7 +3457,7 @@
    "name": "tests.test_mt_indictrans2",
    "path": "tests/test_mt_indictrans2.py",
    "package": "tests",
-   "loc": 86,
+   "loc": 112,
    "doc": "IndicTrans2 wrapper with fake processor/tokenizer/model (no downloads, no torch).",
    "symbols": [
     {
@@ -3560,6 +3567,12 @@
      "kind": "function",
      "line": 113,
      "doc": ""
+    },
+    {
+     "qualname": "test_repair_sinusoidal_positions",
+     "kind": "function",
+     "line": 119,
+     "doc": ""
     }
    ],
    "imports_top": [
@@ -3571,7 +3584,9 @@
    "external_top": [
     "pytest"
    ],
-   "external_lazy": [],
+   "external_lazy": [
+    "torch"
+   ],
    "layer": 7,
    "order": 8,
    "heavy_top": []
@@ -4420,7 +4435,7 @@
    "name": "tests.test_vocab_trim",
    "path": "tests/test_vocab_trim.py",
    "package": "tests",
-   "loc": 115,
+   "loc": 133,
    "doc": "E4 vocabulary trimming: plan, embedding slicing (tied and untied), tokenizer retargeting.",
    "symbols": [
     {
@@ -4523,6 +4538,30 @@
      "qualname": "test_verification_report",
      "kind": "function",
      "line": 142,
+     "doc": ""
+    },
+    {
+     "qualname": "ScaledEmbedding",
+     "kind": "class",
+     "line": 150,
+     "doc": "Like transformers' scaled word embeddings: the scale lives on the module."
+    },
+    {
+     "qualname": "ScaledEmbedding.__init__",
+     "kind": "method",
+     "line": 153,
+     "doc": ""
+    },
+    {
+     "qualname": "ScaledEmbedding.forward",
+     "kind": "method",
+     "line": 157,
+     "doc": ""
+    },
+    {
+     "qualname": "test_trim_keeps_embedding_subclass_and_attributes",
+     "kind": "function",
+     "line": 161,
      "doc": ""
     }
    ],
@@ -4856,6 +4895,11 @@
   },
   {
    "source": "telugu_asr.mt.it2",
+   "target": "telugu_asr.mt.indictrans2",
+   "kind": "top"
+  },
+  {
+   "source": "telugu_asr.mt.train",
    "target": "telugu_asr.mt.indictrans2",
    "kind": "top"
   },
@@ -5481,6 +5525,7 @@
   "telugu_asr.mt.indictrans2:IndicTrans2Translator.count_tokens",
   "telugu_asr.mt.indictrans2:IndicTrans2Translator.translate_batch",
   "telugu_asr.mt.indictrans2:_load_processor",
+  "telugu_asr.mt.indictrans2:repair_sinusoidal_positions",
   "telugu_asr.mt.it2:SamplingConfig",
   "telugu_asr.mt.it2:SamplingConfig.__post_init__",
   "telugu_asr.mt.it2:SourceEncoder",
@@ -5686,6 +5731,7 @@
   "tests.test_mt_indictrans2:test_counting_does_not_misalign_placeholder_maps",
   "tests.test_mt_indictrans2:test_empty_sentences_skip_the_model",
   "tests.test_mt_indictrans2:test_failed_batch_leaves_no_stale_maps",
+  "tests.test_mt_indictrans2:test_repair_sinusoidal_positions",
   "tests.test_pipeline_torch:EchoMT",
   "tests.test_pipeline_torch:EchoMT.__init__",
   "tests.test_pipeline_torch:EchoMT.count_tokens",
@@ -5797,6 +5843,9 @@
   "tests.test_vocab_trim:FakeIT2.get_output_embeddings",
   "tests.test_vocab_trim:FakeIT2.save_pretrained",
   "tests.test_vocab_trim:FakeIT2.set_output_embeddings",
+  "tests.test_vocab_trim:ScaledEmbedding",
+  "tests.test_vocab_trim:ScaledEmbedding.__init__",
+  "tests.test_vocab_trim:ScaledEmbedding.forward",
   "tests.test_vocab_trim:_Stack",
   "tests.test_vocab_trim:_Stack.__init__",
   "tests.test_vocab_trim:test_apply_trim_rejects_mismatched_plan",
@@ -5806,6 +5855,7 @@
   "tests.test_vocab_trim:test_plan_rejects_bad_vocabularies",
   "tests.test_vocab_trim:test_retarget_tokenizer",
   "tests.test_vocab_trim:test_save_untied_then_retie",
+  "tests.test_vocab_trim:test_trim_keeps_embedding_subclass_and_attributes",
   "tests.test_vocab_trim:test_verification_report"
  ],
  "calls": [
@@ -7551,6 +7601,12 @@
   },
   {
    "source": "telugu_asr.mt.indictrans2:IndicTrans2Translator.__init__",
+   "target": "telugu_asr.mt.indictrans2:repair_sinusoidal_positions",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "telugu_asr.mt.indictrans2:IndicTrans2Translator.__init__",
    "target": "telugu_asr.quant.dynamic:quantize_linear_int8",
    "kind": "call",
    "via": ""
@@ -7642,6 +7698,12 @@
   {
    "source": "telugu_asr.mt.train:encode_pairs",
    "target": "telugu_asr.mt.it2:target_ids",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "telugu_asr.mt.train:load_components",
+   "target": "telugu_asr.mt.indictrans2:repair_sinusoidal_positions",
    "kind": "call",
    "via": ""
   },
@@ -8806,6 +8868,12 @@
   {
    "source": "tests.test_mt_indictrans2:test_failed_batch_leaves_no_stale_maps",
    "target": "tests.test_mt_indictrans2:_translator",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "tests.test_mt_indictrans2:test_repair_sinusoidal_positions",
+   "target": "telugu_asr.mt.indictrans2:repair_sinusoidal_positions",
    "kind": "call",
    "via": ""
   },
@@ -9992,6 +10060,30 @@
    "via": ""
   },
   {
+   "source": "tests.test_vocab_trim:test_trim_keeps_embedding_subclass_and_attributes",
+   "target": "telugu_asr.mt.vocab_trim:apply_trim",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "tests.test_vocab_trim:test_trim_keeps_embedding_subclass_and_attributes",
+   "target": "telugu_asr.mt.vocab_trim:plan_trim",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "tests.test_vocab_trim:test_trim_keeps_embedding_subclass_and_attributes",
+   "target": "tests.test_vocab_trim:FakeIT2.__init__",
+   "kind": "call",
+   "via": ""
+  },
+  {
+   "source": "tests.test_vocab_trim:test_trim_keeps_embedding_subclass_and_attributes",
+   "target": "tests.test_vocab_trim:ScaledEmbedding.__init__",
+   "kind": "call",
+   "via": ""
+  },
+  {
    "source": "tests.test_vocab_trim:test_verification_report",
    "target": "telugu_asr.mt.vocab_trim:verification_report",
    "kind": "call",
@@ -10136,6 +10228,11 @@
   },
   {
    "fn": "telugu_asr.mt.indictrans2:_load_processor",
+   "depth": 3,
+   "from": "telugu_asr.mt.indictrans2:IndicTrans2Translator.__init__"
+  },
+  {
+   "fn": "telugu_asr.mt.indictrans2:repair_sinusoidal_positions",
    "depth": 3,
    "from": "telugu_asr.mt.indictrans2:IndicTrans2Translator.__init__"
   },
@@ -10404,15 +10501,15 @@
  "stats": {
   "modules": 39,
   "tests": 17,
-  "loc": 5279,
-  "symbols": 355,
-  "import_edges": 81,
+  "loc": 5321,
+  "symbols": 356,
+  "import_edges": 82,
   "lazy_edges": 30,
-  "call_edges": 396,
+  "call_edges": 398,
   "dispatch_edges": 10
  },
  "meta": {
-  "commit": "388178a",
-  "generated": "2026-10-22 08:45 UTC"
+  "commit": "2af43e4",
+  "generated": "2026-10-22 08:54 UTC"
  }
 }
