@@ -43,6 +43,14 @@ class TextConfig:
     normalize: bool = True
     strip_zero_width: bool = False
     glossary_path: str | None = None
+    # MT-input canonicalisation (experiment E8). Applied to the MT copy only; the reported
+    # transcript keeps the ASR spelling.
+    canonicalize_nasals: bool = False  # place-matched nasal + virama -> anusvara (సమ్బంధం -> సంబంధం)
+    rejoin_suffixes: bool = False  # "వరి లో" -> "వరిలో" when ASR splits off a bound suffix
+    # Glossary (experiment E2): what happens to the case/plural suffix after a matched term.
+    glossary_suffix_mode: Literal["attach", "separate", "swallow"] = "attach"
+    glossary_auto_variants: bool = True  # regular oblique/plural stems (పొలం -> పొలాల్లో, పొలానికి)
+    glossary_inflect_plural: bool = False  # English targets: farmer + -లు -> "farmers"
 
 
 @dataclass(slots=True)

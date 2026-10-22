@@ -15,7 +15,7 @@ from telugu_asr.audio.io import Audio, AudioError, load_audio, validate
 from telugu_asr.audio.vad import detect_segments, slice_audio
 from telugu_asr.config import PipelineConfig
 from telugu_asr.mt.base import SafeTranslator
-from telugu_asr.text.normalize import normalize_for_mt
+from telugu_asr.text.normalize import canonicalize_for_mt, normalize_for_mt
 from telugu_asr.types import DialectPrediction, PipelineResult, SegmentResult
 
 log = logging.getLogger(__name__)
@@ -49,7 +49,7 @@ class TeluguSpeechTranslator:
         from telugu_asr.text.glossary import Glossary
 
         asr = build_asr(cfg.asr)
-        glossary = Glossary.from_tsv(cfg.text.glossary_path) if cfg.text.glossary_path else None
+        glossary = Glossary.from_config(cfg.text) if cfg.text.glossary_path else None
         translator = SafeTranslator(IndicTrans2Translator(cfg.mt), cfg.mt.target, cfg.mt.max_input_tokens, glossary)
         dialect: DialectPredictor | None = None
         if cfg.dialect.enabled and cfg.dialect.checkpoint:
@@ -103,8 +103,10 @@ class TeluguSpeechTranslator:
         translation = ""
         if self.translator is not None:
             t0 = time.perf_counter()
+            tc = self.cfg.text
             for sr_ in seg_results:
-                res = self.translator.translate(sr_.telugu)
+                mt_input = canonicalize_for_mt(sr_.telugu, tc.canonicalize_nasals, tc.rejoin_suffixes)
+                res = self.translator.translate(mt_input)
                 sr_.translation = res.text
                 warnings.extend(res.warnings)
             translation = " ".join(s.translation for s in seg_results if s.translation)

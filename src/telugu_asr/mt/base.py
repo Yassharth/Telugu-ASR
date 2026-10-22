@@ -6,6 +6,7 @@ import logging
 from dataclasses import dataclass, field
 from typing import Protocol, runtime_checkable
 
+from telugu_asr.text.akshara import truncate_aksharas
 from telugu_asr.text.chunking import TokenCounter, chunk_text, whitespace_token_count
 from telugu_asr.text.glossary import Glossary
 from telugu_asr.text.placeholders import Protected, protect, restore
@@ -64,7 +65,8 @@ class SafeTranslator:
         warnings: list[str] = []
         for c in chunks:
             if count(c) > self.max_tokens:
-                warnings.append(f"chunk exceeds {self.max_tokens} tokens and may be truncated: {c[:40]}...")
+                preview = truncate_aksharas(c, 40)  # never cut a Telugu cluster in half
+                warnings.append(f"chunk exceeds {self.max_tokens} tokens and may be truncated: {preview}...")
         outputs = self.inner.translate_batch(chunks) if chunks else []
         if len(outputs) != len(chunks):
             raise RuntimeError(f"translator returned {len(outputs)} outputs for {len(chunks)} inputs")

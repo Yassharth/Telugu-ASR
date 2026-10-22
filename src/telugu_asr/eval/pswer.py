@@ -19,29 +19,15 @@ reporting PS-WER in a paper.
 from __future__ import annotations
 
 import csv
-import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from telugu_asr.eval.metrics import EditCounts, align_counts
 from telugu_asr.text.normalize import normalize_for_scoring
+from telugu_asr.text.orthography import ANUSVARA, ARASUNNA, NUKTA, RA, RRA
+from telugu_asr.text.orthography import HOMORGANIC_RE as _HOMORGANIC_RE  # shared with MT canonicalisation
 
-ANUSVARA = "ం"  # ం
-ARASUNNA = "ఁ"  # ఁ
-VIRAMA = "్"  # ్
-NUKTA = "఼"
-RRA = "ఱ"  # ఱ archaic
-RA = "ర"  # ర
-# Homorganic nasal + virama before a stop of the same place -> anusvara (సమ్బంధం == సంబంధం).
-# Place-matched only: geminates (న్న) and nasal + sonorant (న్య) are left alone.
-_PLACE_CLASSES: tuple[tuple[str, str], ...] = (
-    ("ఙ", "క-ఘ"),  # ఙ + velars క-ఘ
-    ("ఞ", "చ-ఝ"),  # ఞ + palatals చ-ఝ
-    ("ణ", "ట-ఢ"),  # ణ + retroflex ట-ఢ
-    ("న", "త-ధ"),  # న + dentals త-ధ
-    ("మ", "ప-భ"),  # మ + labials ప-భ
-)
-_HOMORGANIC_RE = re.compile("|".join(f"{n}{VIRAMA}(?=[{stops}])" for n, stops in _PLACE_CLASSES))
+__all__ = ["PSWER", "FoldRules", "fold_word", "load_lexicon"]
 
 
 @dataclass(slots=True)
