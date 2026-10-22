@@ -24,8 +24,11 @@ models = [
     "soundfile>=0.12",
     "transformers>=4.44",
     "sentencepiece>=0.2",
+    "protobuf>=4",  # reads the SentencePiece model type (unigram vs BPE) in tokstats
     "IndicTransToolkit>=1.0",
 ]
+# MT fine-tuning and students (E3/E5): LoRA adapters. Training wants a GPU.
+train = ["peft>=0.11"]
 # Telugu-only IndicConformer checkpoint and fine-tuning use AI4Bharat's NeMo fork.
 nemo = ["nemo_toolkit[asr]"]
 # Optional VAD + export runtimes.

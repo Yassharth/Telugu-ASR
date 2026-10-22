@@ -1,0 +1,41 @@
+# `telugu-asr mt-train` defaults (experiment E3: LoRA + SentencePiece sampling + replay).
+# Override any field with --set key=value (YAML values), e.g. --set sampling_alpha=0 for the control.
+# Data formats: JSONL {id, src, ref} (or TSV src<TAB>tgt). See docs/SETUP.md §5 for how each file is made.
+train:
+  model_id: ai4bharat/indictrans2-indic-en-dist-200M
+  out_dir: runs/E3/lora
+  train:
+    - data/mt/bpcc_h_daily_te_en.jsonl     # human-translated conversational pairs (BPCC-H-Daily, ~8.5K)
+    - data/mt/respin_train_asr_pairs.jsonl  # asr-pairs: ASR hypotheses -> teacher translation of gold text
+  dev: data/mt/respin_dev_asr_pairs.jsonl
+  replay: data/mt/bpcc_general_te_en.jsonl  # general-domain pool for experience replay
+  replay_ratio: 0.25                        # share of every batch drawn from the replay pool
+  src_lang: tel_Telu
+  tgt_lang: eng_Latn
+  method: lora                               # lora | full (full for E5 students)
+  lora_r: 16
+  lora_alpha: 32
+  lora_dropout: 0.1
+  lora_targets: [q_proj, k_proj, v_proj, out_proj]   # IT2's own train_lora.py default is q_proj,k_proj
+  sampling_alpha: 0.1                        # SentencePiece sampling; 0 = off (E3 control)
+  sampling_nbest: -1
+  sampling_p: 1.0
+  lr: 2.0e-4
+  weight_decay: 0.01
+  warmup_steps: 500
+  max_steps: 5000
+  batch_size: 16
+  grad_accum: 4
+  max_length: 256
+  label_smoothing: 0.1
+  clip_norm: 1.0
+  eval_every: 250
+  patience: 5
+  seed: 13
+  device: auto                               # cuda if available
+  precision: fp32                            # fp16 | bf16 on GPU
+
+# E5 student, after `make-student` and `distill-data` (sequence-level KD targets):
+#   telugu-asr mt-train --set model_id=models/student-18-2 --set method=full --set lr=5.0e-4 \
+#     --set "train=[data/mt/kd_te_en.jsonl]" --set replay=null --set replay_ratio=0 \
+#     --set sampling_alpha=0 --set out_dir=runs/E5/student

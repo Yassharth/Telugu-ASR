@@ -19,8 +19,9 @@ pre-registered criteria (``configs/mt_experiments.yaml``); the default does not 
 Stem alternations before suffixes (sandhi / oblique stems) are matched through stem variants:
 explicit ones from the TSV's fifth column, plus a few regular classes generated automatically
 (``auto_variants``, see ``stem_variants``). Irregular obliques (ఇల్లు -> ఇంటి) need explicit
-variants. Matching is insensitive to anusvara vs homorganic nasal spelling (సంబంధం == సమ్బంధం)
-and to punctuation stuck to the first/last word of a term (``"వరిలో,"``); punctuation is kept.
+variants. Matching is insensitive to anusvara vs homorganic nasal spelling (సంబంధం == సమ్బంధం),
+to ZWJ/ZWNJ (ట్రాక్టర్‌తో == ట్రాక్టర్తో) and to punctuation stuck to the first/last word of a term
+(``"వరిలో,"``); punctuation is kept.
 
 File format (TSV, UTF-8, ``#`` comments): ``source_te  target_en  target_hi  kind  [variants]``
 kind: ``term`` (use target), ``keep`` (copy source verbatim), ``entity`` (use target if given).
@@ -186,8 +187,16 @@ class _Candidate:
     explicit: bool  # base form or TSV variant (wins over generated variants)
 
 
+_ZERO_WIDTH = str.maketrans("", "", "\u200c\u200d")
+
+
+def _key(token: str) -> str:
+    """Matching key: nasal spelling canonicalised, ZWJ/ZWNJ removed (ట్రాక్టర్‌తో == ట్రాక్టర్తో)."""
+    return canonicalize_nasals(token).translate(_ZERO_WIDTH)
+
+
 def _canon(text: str) -> str:
-    return canonicalize_nasals(normalize_for_mt(text))
+    return _key(normalize_for_mt(text))
 
 
 def _split_lead(token: str) -> tuple[str, str]:
@@ -282,7 +291,7 @@ class Glossary:
 
     def _match_last(self, token: str, cand: _Candidate) -> str | None:
         """Suffix if ``token`` is the candidate's stem + an allowed suffix (or the bare stem), else None."""
-        canon = canonicalize_nasals(token)
+        canon = _key(token)
         stem = cand.words[-1]
         if not canon.startswith(stem):
             return None
@@ -307,8 +316,8 @@ class Glossary:
         cores[-1] = last
         if not all(cores):
             return None
-        prefix = tuple(canonicalize_nasals(w) for w in cores[:-1])
-        key_last = canonicalize_nasals(last)
+        prefix = tuple(_key(w) for w in cores[:-1])
+        key_last = _key(last)
         for cand in self._index.get((len(cores), prefix, key_last[:1]), ()):
             suffix = self._match_last(last, cand)
             if suffix is not None:

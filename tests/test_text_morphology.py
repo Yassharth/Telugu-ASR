@@ -221,3 +221,10 @@ def test_from_tsv_variants_column_and_from_config(tmp_path) -> None:  # type: ig
     Opts.glossary_path = None  # type: ignore[assignment]
     with pytest.raises(ValueError, match="glossary path"):
         Glossary.from_config(Opts())
+
+
+def test_zero_width_joiners_do_not_block_matches() -> None:
+    g = Glossary([GlossaryEntry("ట్రాక్టర్", {"en": "tractor"})], suffix_mode="separate")
+    prot, hits = g.apply("ట్రాక్టర్" + ZWNJ + "తో దున్నాము", "en")
+    assert len(hits) == 1 and hits[0].suffix == "తో"
+    assert prot.text == "XPH0X తో దున్నాము"

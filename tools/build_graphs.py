@@ -47,6 +47,8 @@ HEAVY = {
     "onnx",
     "onnxruntime",
     "sentencepiece",
+    "peft",
+    "psutil",
 }
 
 # Calls made through a Protocol-typed attribute. Static analysis cannot resolve them, so they
