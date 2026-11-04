@@ -3,6 +3,7 @@
 [![ci](https://github.com/Yassharth/Telugu-ASR/actions/workflows/ci.yml/badge.svg)](https://github.com/Yassharth/Telugu-ASR/actions/workflows/ci.yml)
 ![python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)
 ![typed](https://img.shields.io/badge/typing-mypy%20strict-informational)
+[![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 Offline, edge-deployable **Telugu speech → English / Hindi text** with **dialect identification**
 and a **per-dialect fairness audit**. M.Tech project (Woxsen University), codename *Edge-ASR-Telugu*.
@@ -67,6 +68,10 @@ MT agglutination experiments (E1–E8, criteria pre-registered in `configs/mt_ex
 | RESPIN-S1.0 (IISc SPIRE) | Licence **unconfirmed**; do not redistribute derived weights until checked |
 
 No audio, transcripts or checkpoints are committed (`.gitignore`).
+
+## Licence
+Code: [MIT](LICENSE). The licence covers this repository's code only, not the models or datasets
+above, which keep their own terms.
 
 ## Citation
 See [CITATION.cff](CITATION.cff) (GitHub shows a "Cite this repository" button).
