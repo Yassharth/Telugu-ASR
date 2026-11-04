@@ -107,7 +107,7 @@ def spm_model_type(spm: Any) -> str:
     except Exception:  # pragma: no cover - optional
         return "unknown"
     try:
-        proto = pb.ModelProto()
+        proto = pb.ModelProto()  # type: ignore[attr-defined]  # generated protobuf module, no stubs
         proto.ParseFromString(spm.serialized_model_proto())
         return {1: "unigram", 2: "bpe", 3: "word", 4: "char"}.get(int(proto.trainer_spec.model_type), "unknown")
     except Exception:  # pragma: no cover - corrupt or foreign object
@@ -262,14 +262,14 @@ def save_pretrained_untied(model: Any, out_dir: str | Path) -> None:
     head = model.get_output_embeddings() if hasattr(model, "get_output_embeddings") else None
     dec = model.get_decoder() if hasattr(model, "get_decoder") else None
     emb = getattr(dec, "embed_tokens", None)
-    tied = head is not None and emb is not None and head.weight is emb.weight
-    if tied:
-        head.weight = nn.Parameter(emb.weight.detach().clone(), requires_grad=emb.weight.requires_grad)
+    if head is None or emb is None or head.weight is not emb.weight:
+        model.save_pretrained(out_dir)
+        return
+    head.weight = nn.Parameter(emb.weight.detach().clone(), requires_grad=emb.weight.requires_grad)
     try:
         model.save_pretrained(out_dir)
     finally:
-        if tied:
-            head.weight = emb.weight
+        head.weight = emb.weight
 
 
 def ensure_remote_code(source_model_id: str, out_dir: str | Path) -> tuple[list[str], list[str]]:

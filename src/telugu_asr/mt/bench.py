@@ -38,19 +38,26 @@ class BenchResult:
 
 
 def peak_rss_mb() -> float | None:
-    """Peak resident memory of this process in MB (Linux/macOS via resource, else psutil)."""
-    try:
-        import resource
+    """Peak resident memory of this process in MB.
 
-        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-        return peak / 1e6 if sys.platform == "darwin" else peak / 1e3  # bytes on macOS, KiB elsewhere
-    except Exception:
+    Linux/macOS: ``resource.getrusage``. Windows: psutil's peak working set. If neither is
+    available, psutil's *current* RSS (an underestimate of the peak), else None.
+    """
+    if sys.platform != "win32":
         try:
-            import psutil
+            import resource
 
-            return float(psutil.Process(os.getpid()).memory_info().rss) / 1e6
+            peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+            return peak / 1e6 if sys.platform == "darwin" else peak / 1e3  # bytes on macOS, KiB elsewhere
         except Exception:
-            return None
+            pass
+    try:
+        import psutil
+
+        mem = psutil.Process(os.getpid()).memory_info()
+        return float(getattr(mem, "peak_wset", mem.rss)) / 1e6
+    except Exception:
+        return None
 
 
 def _threads() -> int | None:

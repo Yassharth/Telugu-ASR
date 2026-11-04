@@ -104,8 +104,9 @@ def main() -> None:
     cfg = DialectHeadConfig(n_classes=len(args.labels))
     model = DialectHead(cfg).to(args.device)
     print(f"[dialect] params: {model.num_parameters():,}")
+    train_ds = DialectDataset(train_utts, args.labels, args.crop_s)
     tr = DataLoader(
-        DialectDataset(train_utts, args.labels, args.crop_s),
+        train_ds,
         batch_size=args.batch_size,
         shuffle=True,
         collate_fn=collate,
@@ -114,7 +115,7 @@ def main() -> None:
     dv = DataLoader(DialectDataset(dev_utts, args.labels, None), batch_size=8, collate_fn=collate, num_workers=2)
 
     # Class-balanced loss: RESPIN clean hours are 348.78/333.28/331.65/290.27 (D1..D4).
-    counts = np.bincount([tr.dataset.lab[str(u.dialect)] for u in tr.dataset.utts], minlength=len(args.labels))
+    counts = np.bincount([train_ds.lab[str(u.dialect)] for u in train_ds.utts], minlength=len(args.labels))
     weights = torch.tensor(counts.sum() / np.maximum(counts, 1) / len(counts), dtype=torch.float32, device=args.device)
     loss_fn = nn.CrossEntropyLoss(weight=weights)
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)

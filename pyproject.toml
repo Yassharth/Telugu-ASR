@@ -1,14 +1,30 @@
 [build-system]
-requires = ["setuptools>=69", "wheel"]
+requires = ["setuptools>=77", "wheel"]   # >=77: PEP 639 licence expression
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "telugu-asr"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Edge-deployable, dialect-aware Telugu speech -> English/Hindi text translation (cascade: IndicConformer + IndicTrans2)."
 readme = "README.md"
 requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Ken (Yassharth)" }]
+keywords = ["asr", "speech-recognition", "telugu", "machine-translation", "indictrans2", "indicconformer", "dialect", "fairness"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Natural Language :: Telugu",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Typing :: Typed",
+]
 # Core deps are deliberately light so the text/eval stack runs on any laptop and in CI.
 dependencies = [
     "numpy>=1.26",
@@ -25,6 +41,10 @@ models = [
     "transformers>=4.44",
     "sentencepiece>=0.2",
     "protobuf>=4",  # reads the SentencePiece model type (unigram vs BPE) in tokstats
+    # The HF IndicConformer remote code (model_onnx.py) runs on onnxruntime. For CUDA, replace it with
+    # onnxruntime-gpu matching your torch CUDA build (docs/SETUP.md).
+    "onnxruntime>=1.18",
+    # Builds a C extension: needs a C compiler (on Windows, Microsoft C++ Build Tools).
     "IndicTransToolkit>=1.0",
 ]
 # MT fine-tuning and students (E3/E5): LoRA adapters. Training wants a GPU.
@@ -39,18 +59,49 @@ edge = [
 ]
 # Static code graph (tools/codegraph_ts.py): Tree-sitter parse -> NetworkX -> JSON / GraphML / Cypher / Mermaid.
 graphs = ["tree-sitter>=0.23", "tree-sitter-python>=0.23", "networkx>=3.2"]
-dev = ["pytest>=8", "ruff>=0.5"]
+dev = [
+    "pytest>=8",
+    "pytest-cov>=5",
+    "ruff>=0.5",
+    "mypy>=1.10",
+    "types-PyYAML",
+    "pre-commit>=3.7",
+    "build>=1.2",
+    "twine>=5",
+]
+
+[project.urls]
+Homepage = "https://github.com/Yassharth/Telugu-ASR"
+Repository = "https://github.com/Yassharth/Telugu-ASR"
+Issues = "https://github.com/Yassharth/Telugu-ASR/issues"
+Changelog = "https://github.com/Yassharth/Telugu-ASR/blob/main/CHANGELOG.md"
 
 [project.scripts]
 telugu-asr = "telugu_asr.cli:main"
 
+[tool.setuptools.dynamic]
+version = { attr = "telugu_asr.__version__" }
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+telugu_asr = ["py.typed"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q"
+addopts = ["-q", "-ra", "--strict-markers", "--strict-config"]
+xfail_strict = true
 filterwarnings = ["ignore::DeprecationWarning:torch.*", "ignore:torch.ao.quantization is deprecated:DeprecationWarning"]
+
+[tool.coverage.run]
+source = ["telugu_asr"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "\\.\\.\\."]
 
 [tool.ruff]
 line-length = 120
@@ -59,3 +110,23 @@ target-version = "py311"
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "RUF"]
 ignore = ["RUF001", "RUF002", "RUF003"]  # Telugu/ambiguous-unicode chars are intentional
+
+[tool.mypy]
+python_version = "3.11"
+files = ["src"]
+check_untyped_defs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+no_implicit_optional = true
+strict_equality = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_unused_configs = true
+
+# Heavy / optional ML dependencies ship no type information.
+[[tool.mypy.overrides]]
+module = [
+    "torch.*", "torchaudio.*", "transformers.*", "sentencepiece.*", "soundfile.*", "sacrebleu.*", "peft.*",
+    "nemo.*", "IndicTransToolkit.*", "onnxruntime.*", "silero_vad.*", "psutil.*", "huggingface_hub.*", "scipy.*",
+]
+ignore_missing_imports = true

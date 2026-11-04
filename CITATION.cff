@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "Telugu-ASR: edge-deployable, dialect-aware Telugu speech translation"
+abstract: >-
+  Offline Telugu speech to English/Hindi text: IndicConformer ASR, a Telugu text layer for
+  agglutination and domain glossaries, IndicTrans2 translation, dialect identification and a
+  per-dialect fairness audit. M.Tech project, Woxsen University.
+type: software
+authors:
+  - given-names: Yassharth Mani
+    family-names: Tripathi
+    affiliation: Woxsen University
+version: 0.1.0
+license: MIT
+repository-code: "https://github.com/Yassharth/Telugu-ASR"
+keywords:
+  - speech recognition
+  - Telugu
+  - machine translation
+  - dialect identification
+  - fairness

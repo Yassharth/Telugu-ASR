@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import numpy as np
 import pytest
 
@@ -201,6 +203,35 @@ def test_pipeline_yaml_loads() -> None:
     cfg = load_pipeline_config("configs/pipeline.yaml")
     assert cfg.asr.decoder in {"ctc", "rnnt"}
     assert cfg.mt.model_ids["en"].endswith("dist-200M")
+
+
+def test_check_audio_rejects_silent_and_corrupt_files(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]
+    sf = pytest.importorskip("soundfile")
+    from telugu_asr.cli import main
+
+    sf.write(tmp_path / "ok.wav", _tone(1.0), SR)
+    sf.write(tmp_path / "silent.wav", np.zeros(SR, dtype=np.float32), SR)
+    (tmp_path / "corrupt.wav").write_bytes(b"RIFF not really a wav")
+    utts = [Utterance(n, str(tmp_path / f"{n}.wav"), "t", 1.0, "s1", "D1") for n in ("ok", "silent", "corrupt")]
+    utts.append(Utterance("missing", str(tmp_path / "missing.wav"), "t", 1.0, "s1", "D1"))
+    write_manifest(utts, tmp_path / "m.jsonl")
+
+    rc = main(
+        [
+            "check-audio",
+            "--manifest", str(tmp_path / "m.jsonl"),
+            "--out", str(tmp_path / "bad.jsonl"),
+            "--write-clean", str(tmp_path / "clean.jsonl"),
+            "--workers", "2",
+        ]
+    )  # fmt: skip
+
+    assert rc == 0
+    bad = {r["id"]: r["error"] for r in map(json.loads, (tmp_path / "bad.jsonl").read_text("utf-8").splitlines())}
+    assert set(bad) == {"silent", "corrupt", "missing"}
+    assert "digital silence" in bad["silent"] and "not found" in bad["missing"]
+    assert [u.id for u in read_manifest(tmp_path / "clean.jsonl")] == ["ok"]
+    assert "4 utterances checked, 3 rejected" in capsys.readouterr().out
 
 
 def test_config_rejects_unknown_key(tmp_path) -> None:  # type: ignore[no-untyped-def]
