@@ -1,5 +1,9 @@
 # Telugu-ASR
 
+[![ci](https://github.com/Yassharth/Telugu-ASR/actions/workflows/ci.yml/badge.svg)](https://github.com/Yassharth/Telugu-ASR/actions/workflows/ci.yml)
+![python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)
+![typed](https://img.shields.io/badge/typing-mypy%20strict-informational)
+
 Offline, edge-deployable **Telugu speech → English / Hindi text** with **dialect identification**
 and a **per-dialect fairness audit**. M.Tech project (Woxsen University), codename *Edge-ASR-Telugu*.
 
@@ -35,10 +39,13 @@ How each is addressed, and what is still unmeasured: [docs/ARCHITECTURE.md](docs
 
 ## Quickstart
 ```bash
+python -m venv .venv && source .venv/bin/activate         # Windows: .\.venv\Scripts\Activate.ps1
 pip install -e ".[dev]" && pytest                         # code-only, no model downloads
-pip install -e ".[models]" && huggingface-cli login       # then:
+pip install -e ".[models]" && hf auth login               # then:
 telugu-asr translate clip.wav --target en --decoder ctc
 ```
+Windows and GPU specifics (onnxruntime-gpu vs CUDA version, C compiler for IndicTransToolkit, bash
+scripts): [SETUP.md §6](docs/SETUP.md#6-windows-and-gpu-notes).
 Research pilot (zero-shot, per-dialect, CTC vs RNNT): `scripts/run_baseline.sh`.
 MT agglutination experiments (E1–E8, criteria pre-registered in `configs/mt_experiments.yaml`):
 `scripts/run_mt_experiments.sh e1 e6 e2 base e8` then `telugu-asr prereg` ([setup](docs/SETUP.md#5-mt-agglutination-experiments-e1e8)).
@@ -50,6 +57,7 @@ MT agglutination experiments (E1–E8, criteria pre-registered in `configs/mt_ex
 - [EVIDENCE.md](docs/EVIDENCE.md) – numbers used and their sources
 - [GRAPHS.md](docs/GRAPHS.md) – code graph and traced model graph (regenerate: `python tools/build_graphs.py`; interactive: `docs/graphs/index.html`); Tree-sitter class/call graph, UML and sequence diagrams, GraphML and Cypher exports (`python tools/codegraph_ts.py` → `docs/graphs/ts/`)
 - [glossary.md](docs/glossary.md) · [SETUP.md](docs/SETUP.md)
+- [CONTRIBUTING.md](CONTRIBUTING.md) – dev setup, checks (ruff, mypy, pytest, pre-commit), conventions · [CHANGELOG.md](CHANGELOG.md)
 
 ## Models and data (licences to respect)
 | Asset | Licence / access |
@@ -59,3 +67,6 @@ MT agglutination experiments (E1–E8, criteria pre-registered in `configs/mt_ex
 | RESPIN-S1.0 (IISc SPIRE) | Licence **unconfirmed**; do not redistribute derived weights until checked |
 
 No audio, transcripts or checkpoints are committed (`.gitignore`).
+
+## Citation
+See [CITATION.cff](CITATION.cff) (GitHub shows a "Cite this repository" button).

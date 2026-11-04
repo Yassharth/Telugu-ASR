@@ -2,7 +2,7 @@
 
 ## 1. Code-only (laptop, CI)
 ```bash
-python -m venv .venv && source .venv/bin/activate      # Python 3.11+
+python -m venv .venv && source .venv/bin/activate      # Python 3.11+; Windows: .\.venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
 pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu   # for dialect/quant tests
 pip install sentencepiece protobuf transformers peft   # MT tooling tests (tiny models, no downloads)
@@ -12,7 +12,7 @@ pytest
 ## 2. Model inference
 ```bash
 pip install -e ".[models]"
-huggingface-cli login          # accept terms on the IndicConformer and IndicTrans2 model pages first
+hf auth login                  # accept terms on the IndicConformer and IndicTrans2 model pages first
 telugu-asr translate sample.wav --target en
 ```
 
@@ -108,3 +108,28 @@ scripts/run_mt_experiments.sh prereg             # PASS / FAIL / MISSING per cri
 Teacher translations (`distill-data`, 1.1B model) are slow on CPU: generate them on a GPU (Colab) and
 copy the JSONL back. The probe sets in `probes/` are drafts: have a native speaker from each region
 review the tables in `tools/make_probes.py` (then rerun it) before quoting probe results.
+
+## 6. Windows and GPU notes
+Verified on Windows 11, Python 3.13, RTX 4070.
+
+- **Venv.** `python -m venv .venv`, then `.\.venv\Scripts\Activate.ps1` (PowerShell) or
+  `source .venv/Scripts/activate` (Git Bash). Without activating, call `.\.venv\Scripts\python`
+  and `.\.venv\Scripts\telugu-asr` directly.
+- **CUDA torch.** `pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu124`;
+  check with `python -c "import torch; print(torch.cuda.is_available())"`.
+- **ASR on the GPU.** The HF IndicConformer runs through onnxruntime and asks for the CUDA provider
+  when torch sees a GPU. Install `onnxruntime-gpu` built for the *same CUDA major version* as torch:
+  `onnxruntime-gpu==1.22.0` for CUDA 12. Newer onnxruntime-gpu wheels on PyPI target CUDA 13 and
+  print `Failed to create CUDAExecutionProvider ... cublasLt64_13.dll ... missing` for every
+  session, then keep running on the CPU (about 5x slower). Check with
+  `python -c "import torch, onnxruntime as o; print(o.__version__, o.get_device())"`.
+- **IndicTransToolkit** (MT) builds a C extension: install
+  [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) ("Desktop
+  development with C++") first, or `pip install -e ".[models]"` fails with
+  `Microsoft Visual C++ 14.0 or greater is required`. ASR decoding and evaluation do not need it.
+- **Hugging Face cache.** The warning about symlinks is harmless (files are copied instead); enable
+  Developer Mode to save disk space, or set `HF_HUB_DISABLE_SYMLINKS_WARNING=1`.
+- **Shell scripts.** `scripts/*.sh` need Git Bash or WSL. The individual `telugu-asr` commands they
+  call work in PowerShell unchanged; `.gitattributes` keeps the scripts LF so bash can run them.
+- **Paths** with spaces work when quoted: `--root "D:/Data/RESPIN set"`.
+- **Telugu in the console.** Set `PYTHONUTF8=1` if a redirected stdout shows `?` for Telugu.

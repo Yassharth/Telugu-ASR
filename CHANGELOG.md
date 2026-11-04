@@ -1,0 +1,30 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+- `py.typed` marker; the package is fully type-annotated and checked with strict mypy in CI.
+- CI on Windows (Python 3.13) next to Ubuntu (3.11-3.13); build + `twine check` + installed-CLI
+  smoke test; coverage report; Dependabot.
+- pre-commit hooks (ruff, mypy, file hygiene), `.gitattributes` (LF everywhere), `.editorconfig`.
+- `CONTRIBUTING.md`, `CITATION.cff`, pull-request template, Windows notes in `docs/SETUP.md`.
+
+### Changed
+- The `models` extra now installs `onnxruntime`, which the Hugging Face IndicConformer code imports.
+- `probe` rejects an unknown `--suffix-modes` value before loading any model.
+- `DialectPredictor` is a `typing.Protocol`.
+- The package version is read from `telugu_asr.__version__`.
+
+### Fixed
+- `mt-bench` on Windows reports the process's peak working set; it previously reported the
+  current RSS, which underestimates the peak.
+
+## [0.1.0]
+
+First tagged state: cascade pipeline (VAD -> IndicConformer -> text layer -> IndicTrans2),
+RESPIN adapter and audit, evaluation harness with per-dialect confidence intervals, MT experiment
+tooling E1-E8, dialect-ID head and trainer, INT8 utilities, code and model graphs.
