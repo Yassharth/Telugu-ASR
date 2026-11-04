@@ -1,0 +1,35 @@
+# pip install -e ".[dev]" && pre-commit install   (then hooks run on every commit)
+# pre-commit run --all-files                        (run once over the whole repo)
+# The mypy hook runs the venv's mypy: activate the venv before committing.
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: ^docs/graphs/
+      - id: end-of-file-fixer
+        exclude: ^docs/graphs/
+      - id: check-yaml
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: mixed-line-ending
+        args: [--fix=lf]
+        exclude: ^docs/graphs/
+      - id: check-added-large-files
+        args: [--maxkb=1024]  # audio, checkpoints and corpora never belong in git
+      - id: detect-private-key
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.3  # keep in step with the ruff in your venv (`ruff --version`)
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+  - repo: local
+    hooks:
+      - id: mypy
+        name: mypy
+        entry: mypy
+        language: system  # uses the project venv, so the ML packages' types resolve as in CI
+        types: [python]
+        pass_filenames: false
+        files: ^src/
