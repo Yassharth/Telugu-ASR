@@ -23,7 +23,7 @@ import json
 import sys
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from telugu_asr.config import PipelineConfig, load_pipeline_config, load_yaml
 
@@ -177,23 +177,32 @@ def _cmd_probe(args: argparse.Namespace) -> int:
 
     items = load_probes(args.probes)
     out = Path(args.out_dir)
+    # name -> (hyps, sentinel survival per id or None, extra fields per id)
+    runs: dict[str, tuple[dict[str, str], dict[str, bool] | None, dict[str, dict[str, str]]]]
     if args.hypotheses:
         hyps = read_translations(args.hypotheses)
         runs = {"probe": (hyps, None, {})}
     else:
         from telugu_asr.mt.base import SafeTranslator
-        from telugu_asr.text.glossary import Glossary
+        from telugu_asr.text.glossary import SUFFIX_MODES, Glossary, SuffixMode
 
         cfg = _cfg(args)
+        modes = [m.strip() for m in args.suffix_modes.split(",")] if args.glossary else ["none"]
+        bad = [m for m in modes if m != "none" and m not in SUFFIX_MODES]
+        if bad:
+            print(f"unknown --suffix-modes {bad}; choose from none,{','.join(SUFFIX_MODES)}", file=sys.stderr)
+            return 2
         inner = _inner(cfg, args.model_id)
         inputs = _mt_inputs([it.src for it in items], cfg, args)
-        modes = [m.strip() for m in args.suffix_modes.split(",")] if args.glossary else ["none"]
         runs = {}
         for mode in modes:
             glossary = None
             if mode != "none":
                 glossary = Glossary.from_tsv(
-                    args.glossary, mode, cfg.text.glossary_auto_variants, cfg.text.glossary_inflect_plural
+                    args.glossary,
+                    cast(SuffixMode, mode),
+                    cfg.text.glossary_auto_variants,
+                    cfg.text.glossary_inflect_plural,
                 )
             safe = SafeTranslator(inner, cfg.mt.target, cfg.mt.max_input_tokens, glossary)
             res = safe.translate_many(inputs)

@@ -43,7 +43,7 @@ class HFIndicConformer:
             raise ImportError("install extras: pip install 'telugu-asr[models]'") from e
         self._torch = torch
         self.cfg = cfg
-        self.decoder = cfg.decoder
+        self.decoder: str = cfg.decoder  # ASRModel declares a mutable ``str`` attribute
         self.model = AutoModel.from_pretrained(cfg.model_id, trust_remote_code=True)
         if hasattr(self.model, "to"):
             try:
@@ -74,7 +74,7 @@ class NeMoIndicConformer:
         except ImportError as e:  # pragma: no cover
             raise ImportError("install AI4Bharat's NeMo fork (branch nemo-v2): see docs/SETUP.md") from e
         self.cfg = cfg
-        self.decoder = cfg.decoder
+        self.decoder: str = cfg.decoder
         self.model = NeMoASR.restore_from(restore_path=cfg.nemo_path, map_location=cfg.device)
         self.model.eval()
         # Hybrid CTC/RNNT models expose the active head via ``cur_decoder``.

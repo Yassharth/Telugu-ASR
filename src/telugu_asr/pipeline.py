@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 import time
 from pathlib import Path
+from typing import Protocol
 
 from telugu_asr.asr.base import ASRModel
 from telugu_asr.audio.io import Audio, AudioError, load_audio, validate
@@ -21,11 +22,10 @@ from telugu_asr.types import DialectPrediction, PipelineResult, SegmentResult
 log = logging.getLogger(__name__)
 
 
-class DialectPredictor:
+class DialectPredictor(Protocol):
     """Structural type for anything with ``predict(wav) -> (label, confidence, probs)``."""
 
-    def predict(self, wav: Audio) -> tuple[str, float, dict[str, float]]:  # pragma: no cover
-        raise NotImplementedError
+    def predict(self, wav: Audio) -> tuple[str, float, dict[str, float]]: ...
 
 
 class TeluguSpeechTranslator:

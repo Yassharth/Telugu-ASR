@@ -823,7 +823,8 @@ class Builder:
             if n.kind == "class" and n.is_protocol
         }
         nominal = {
-            "telugu_asr.pipeline.DialectPredictor": {"predict"},  # documented structural type, not a Protocol subclass
+            # Now a Protocol (detected above); kept so graphs of older checkouts still link it.
+            "telugu_asr.pipeline.DialectPredictor": {"predict"},
         }
         for c, meths in nominal.items():
             if c in self.nodes:

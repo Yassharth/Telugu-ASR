@@ -34,7 +34,7 @@ import csv
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal, Protocol, cast
+from typing import Literal, Protocol
 
 from telugu_asr.text.normalize import normalize_for_mt
 from telugu_asr.text.orthography import AA_SIGN, ANUSVARA, DA, U_SIGN, canonicalize_nasals, is_telugu
@@ -48,7 +48,7 @@ class GlossaryOptions(Protocol):
     """The ``text`` section of the pipeline config (structural, so ``text`` never imports config)."""
 
     glossary_path: str | None
-    glossary_suffix_mode: str
+    glossary_suffix_mode: SuffixMode
     glossary_auto_variants: bool
     glossary_inflect_plural: bool
 
@@ -254,7 +254,7 @@ class Glossary:
             raise ValueError("no glossary path: set text.glossary_path or pass path")
         return cls.from_tsv(
             src,
-            cast(SuffixMode, opts.glossary_suffix_mode),
+            opts.glossary_suffix_mode,
             opts.glossary_auto_variants,
             opts.glossary_inflect_plural,
         )
