@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `check-audio` command: decodes every file in a manifest and lists silent, unreadable, too-short
+  or NaN audio, optionally writing a clean manifest. `prepare-respin` only checks that files exist,
+  and RESPIN `train_te_noisy` contains clips that are pure digital silence (207 of 73,390).
 - `py.typed` marker; the package is fully type-annotated and checked with strict mypy in CI.
 - CI on Windows (Python 3.13) next to Ubuntu (3.11-3.13); build + `twine check` + installed-CLI
   smoke test; coverage report; Dependabot.

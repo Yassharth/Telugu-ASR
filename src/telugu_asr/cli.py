@@ -4,7 +4,8 @@ Commands
   translate      audio file -> Telugu transcript + translation (+ dialect) as JSON
   prepare-respin RESPIN-S1.0 folder (meta JSON or Kaldi dirs) -> JSONL manifests (+ problems log)
   audit          per-split/per-dialect stats and train/test leakage check
-  decode         batch ASR over a manifest -> hyps.jsonl (decoder / backend overrides for WP2)
+  check-audio    decode every file in a manifest; list silent/unreadable clips (+ clean manifest)
+  decode        batch ASR over a manifest -> hyps.jsonl (decoder / backend overrides for WP2)
   eval           score hyps.jsonl against a manifest -> per-dialect report with CIs
 
 MT experiment commands (E1-E8: tokstats, probe, mt-eval, trim-vocab, trim-verify, make-student,
@@ -104,6 +105,39 @@ def _cmd_audit(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_check_audio(args: argparse.Namespace) -> int:
+    """Decode every file and apply ``load_audio``'s checks; ``prepare-respin`` only checks existence."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from telugu_asr.audio.io import AudioError, load_audio
+    from telugu_asr.data.manifest import read_manifest, write_manifest
+
+    utts = read_manifest(args.manifest)
+
+    def check(path: str) -> str | None:
+        try:
+            load_audio(path, args.sample_rate)
+        except AudioError as e:
+            return str(e)
+        return None
+
+    with ThreadPoolExecutor(max_workers=args.workers) as pool:  # libsndfile I/O releases the GIL
+        errors = list(pool.map(check, (u.audio_filepath for u in utts)))
+    bad = [(u, err) for u, err in zip(utts, errors, strict=True) if err is not None]
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with out.open("w", encoding="utf-8", newline="\n") as fh:
+        for u, err in bad:
+            fh.write(json.dumps({"id": u.id, "audio_filepath": u.audio_filepath, "error": err}, ensure_ascii=False))
+            fh.write("\n")
+    print(f"{len(utts)} utterances checked, {len(bad)} rejected -> {out}")
+    if args.write_clean:
+        rejected = {u.id for u, _ in bad}
+        write_manifest([u for u in utts if u.id not in rejected], args.write_clean)
+        print(f"clean manifest: {args.write_clean} ({len(utts) - len(bad)} utterances)")
+    return 0
+
+
 def _cmd_decode(args: argparse.Namespace) -> int:
     from telugu_asr.asr.base import build_asr
     from telugu_asr.audio.io import AudioError, load_audio
@@ -195,6 +229,14 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--train", required=True)
     a.add_argument("--eval")
     a.set_defaults(fn=_cmd_audit)
+
+    c = sub.add_parser("check-audio", help="decode every file; report silent/unreadable/too-short audio")
+    c.add_argument("--manifest", required=True)
+    c.add_argument("--out", required=True, help="rejected utterances as JSONL (id, audio_filepath, error)")
+    c.add_argument("--write-clean", dest="write_clean", help="also write the manifest without rejected rows")
+    c.add_argument("--sample-rate", type=int, default=16000)
+    c.add_argument("--workers", type=int, default=8)
+    c.set_defaults(fn=_cmd_check_audio)
 
     d = sub.add_parser("decode")
     d.add_argument("--manifest", required=True)

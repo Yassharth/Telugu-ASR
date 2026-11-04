@@ -50,6 +50,10 @@ telugu-asr prepare-respin --root ~/Desktop/RESPIN --list
 # 2. Build manifests (checks every wav exists; problems go to data/manifests/*.problems.txt)
 telugu-asr prepare-respin --root ~/Desktop/RESPIN
 
+# 2b. Decode every file and drop silent / corrupt clips before training (step 2 only checks existence)
+telugu-asr check-audio --manifest data/manifests/respin_te_train.jsonl \
+  --out data/manifests/respin_te_train.bad.jsonl --write-clean data/manifests/respin_te_train.clean.jsonl
+
 # 3. Audit: hours / speakers / dialects per split, train-test speaker and sentence overlap
 telugu-asr audit --train data/manifests/respin_te_train.jsonl --eval data/manifests/respin_te_test.jsonl
 
@@ -121,7 +125,7 @@ Verified on Windows 11, Python 3.13, RTX 4070.
   when torch sees a GPU. Install `onnxruntime-gpu` built for the *same CUDA major version* as torch:
   `onnxruntime-gpu==1.22.0` for CUDA 12. Newer onnxruntime-gpu wheels on PyPI target CUDA 13 and
   print `Failed to create CUDAExecutionProvider ... cublasLt64_13.dll ... missing` for every
-  session, then keep running on the CPU (about 5x slower). Check with
+  session, then keep running on the CPU (2.5-3x slower than the 4070 in our runs). Check with
   `python -c "import torch, onnxruntime as o; print(o.__version__, o.get_device())"`.
 - **IndicTransToolkit** (MT) builds a C extension: install
   [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) ("Desktop
