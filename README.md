@@ -34,7 +34,7 @@ How each is addressed, and what is still unmeasured: [docs/ARCHITECTURE.md](docs
 | MT experiment tooling E1–E8: tokenizer diagnostics, probes, chrF++ with CIs, vocab trimming, shallow-decoder student, LoRA/full training with SentencePiece sampling, CPU bench, pre-registration check | Implemented; tested on fakes and tiny models; **not yet run on IndicTrans2 weights** |
 | Dialect-ID head + trainer | Implemented; **not trained** |
 | Evaluation harness (WER, CER, CER-no-space, PS-WER v0, per-dialect CIs, paired tests) | Implemented, unit-tested |
-| RESPIN adapter + audit | Reads the native `meta_*.json` release and Kaldi dirs; **not yet run on real Telugu data** ([setup](docs/SETUP.md#4-connect-the-respin-folder-on-your-computer)) |
+| RESPIN adapter + audit | Reads the native `meta_*.json` release and Kaldi dirs; run on the Telugu release, zero-shot baseline: RNNT 27.27 / CTC 28.34 WER on test ([results](docs/RESULTS.md), [setup](docs/SETUP.md#4-connect-the-respin-folder-on-your-computer)) |
 | INT8 (dynamic), sensitivity scan, stratified calibration | Implemented; no Telugu numbers yet |
 | ASR distillation, on-device export, app | Not started (MT student tooling exists: E5) |
 
@@ -55,6 +55,7 @@ MT agglutination experiments (E1–E8, criteria pre-registered in `configs/mt_ex
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md) – pipeline, contracts, evaluation design, known gaps
 - [DECISIONS.md](docs/DECISIONS.md) – why each component was chosen and what would reverse it
 - [ROADMAP.md](docs/ROADMAP.md) – phases and exit criteria
+- [RESULTS.md](docs/RESULTS.md) – measured zero-shot WER: overall, per dialect, noise, gender, domain
 - [EVIDENCE.md](docs/EVIDENCE.md) – numbers used and their sources
 - [GRAPHS.md](docs/GRAPHS.md) – code graph and traced model graph (regenerate: `python tools/build_graphs.py`; interactive: `docs/graphs/index.html`); Tree-sitter class/call graph, UML and sequence diagrams, GraphML and Cypher exports (`python tools/codegraph_ts.py` → `docs/graphs/ts/`)
 - [glossary.md](docs/glossary.md) · [SETUP.md](docs/SETUP.md)

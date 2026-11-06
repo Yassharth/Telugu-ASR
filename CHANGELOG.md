@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `docs/RESULTS.md`: zero-shot WER baseline on RESPIN and OpenSLR-66.
 - MIT licence (`LICENSE`, `license = "MIT"` in `pyproject.toml`, `CITATION.cff`).
 - `check-audio` command: decodes every file in a manifest and lists silent, unreadable, too-short
   or NaN audio, optionally writing a clean manifest. `prepare-respin` only checks that files exist,
