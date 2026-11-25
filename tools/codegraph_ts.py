@@ -237,7 +237,7 @@ def package_of(mod: str) -> str:
         return parts[0]
     if len(parts) == 1:
         return "core"
-    if parts[1] in ("cli", "cli_mt"):
+    if parts[1] in ("cli", "cli_mt", "cli_ablation"):
         return "cli"
     if parts[1] == "pipeline":
         return "pipeline"

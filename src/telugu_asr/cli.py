@@ -21,7 +21,7 @@ import sys
 from dataclasses import asdict, replace
 from pathlib import Path
 
-from telugu_asr import cli_mt
+from telugu_asr import cli_ablation, cli_mt
 from telugu_asr.config import load_pipeline_config, load_yaml
 
 
@@ -260,6 +260,7 @@ def build_parser() -> argparse.ArgumentParser:
     e.set_defaults(fn=_cmd_eval)
 
     cli_mt.register(sub)
+    cli_ablation.register(sub)
     return ap
 
 

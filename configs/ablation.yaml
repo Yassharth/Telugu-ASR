@@ -1,0 +1,121 @@
+# ASR fine-tuning ablation: data-size ladder + one training-length arm, read through paired contrasts.
+# PRE-REGISTRATION: the rules at the bottom were written before any fine-tuned result existed.
+# Do not edit a threshold after results exist; add a new rule with a new id instead.
+
+slice:
+  source: data/manifests/respin_te_test.jsonl
+  per_speaker: 3              # 160 test speakers x 3 -> 478 clips (one speaker has only 1 clip)
+  seed: 13
+  out: data/ablation/slice_test.jsonl
+  exclude: [runs/check_audio/train_noisy.bad.jsonl]   # any id listed here is never sampled
+
+rungs:
+  pool: data/manifests/respin_te_train_small.clean.jsonl   # check-audio clean train_small (155.9 h)
+  fallback_pool: data/manifests/respin_te_train_small.jsonl
+  hours: [4, 16, 64]          # 4x spacing so neighbouring rungs clear the paired noise floor
+  include_full: true          # the confirmatory full-pool arm
+  max_duration_s: 30.0        # Whisper's window; longer clips are dropped from every rung
+  seed: 13
+  out_dir: data/ablation
+
+budget:
+  steps: 2500                 # S: every data rung trains exactly S optimizer steps (compute-matched)
+  long_multiplier: 4          # the single training-length arm trains long_multiplier x S steps
+  long_rung: 64               # ... on this rung
+
+# Checks the slice's precision claims on two systems that already exist (zero-shot CTC vs RNNT,
+# decoded on the full test set): slice vs full half-widths, the paired floor, and the speaker ICC.
+design_check:
+  manifest: data/manifests/respin_te_test.jsonl
+  a: {hyps: runs/zs_ctc_fp32/hyps.jsonl, label: "600M zero-shot CTC"}
+  b: {hyps: runs/zs_rnnt_fp32/hyps.jsonl, label: "600M zero-shot RNNT"}
+
+bootstrap:
+  n_resamples: 2000
+  ci: 0.95
+  seed: 13
+  stratify: dialect           # speakers are resampled within dialect, jointly across all arms
+
+# Prior: the published IndicWav2Vec Telugu fine-tuning ladder (WER % at h hours of labelled data).
+prior:
+  ladder_hours: [1, 10, 20, 40]
+  ladder_wer: [42.6, 28.1, 25.4, 22.9]
+  zero_shot_wer: 26.9         # the pilot's zero-shot WER that anchors the h-equivalent
+  full_hours: 98              # as written in the plan; the clean train_small pool is 155.9 h
+  # The claim as written in the plan, kept verbatim for the falsification test:
+  stated: {b: 0.32, h_equiv: 14, gain_64h: 5.1, available: 5.8, gain_full_over_64h: 0.74}
+
+tracks:
+  M:
+    title: IndicConformer (Telugu-only NeMo checkpoint)
+    backend: nemo
+    checkpoint: ai4bharat/indicconformer_stt_te_hybrid_ctc_rnnt_large   # gated: access request pending
+    reference_arms:
+      zs_600m: {hyps: runs/zs_rnnt_fp32/hyps.jsonl, label: "600M multilingual, zero-shot RNNT"}
+  V:
+    title: Whisper-small (ungated validation track)
+    backend: whisper
+    model_id: openai/whisper-small
+    language: telugu
+    lr: 1.0e-5
+    warmup_steps: 250
+    micro_batch: 8
+    grad_accum: 2             # effective batch 16
+    weight_decay: 0.0
+    precision: bf16
+    num_workers: 4
+    decode_batch: 16
+    max_new_tokens: 440
+    published_endpoint: {hours: 155.89, wer: 27.82, band: 2.0}
+
+# Decision rules. Every rule is a contrast (B - A, WER points, negative = B better) on the same
+# 478 clips, so the speaker effect cancels. Verdicts: PASS / FAIL / INCONCLUSIVE / MISSING.
+rules:
+  - id: M1
+    track: M
+    title: More data helps, 4 h -> 16 h
+    contrast: [r4, r16]
+    expect: negative          # PASS if the CI upper bound < 0
+  - id: M2
+    track: M
+    title: More data helps, 16 h -> 64 h
+    contrast: [r16, r64]
+    expect: negative
+  - id: M3
+    track: M
+    title: Data-limited or step-limited at 64 h
+    contrast: [r64, r64_long]
+    expect: classify          # CI upper < 0 -> step-limited; otherwise data-limited
+  - id: M4
+    track: M
+    title: Prior predicts the zero-shot -> 64 h gain
+    contrast: [zs, r64]
+    expect: prior_gain        # PASS if -prior gain lies inside the contrast CI
+    prior_key: gain_64h
+  - id: M5
+    track: M
+    title: Prior predicts the full run buys little over 64 h
+    contrast: [r64, full]
+    expect: prior_gain
+    prior_key: gain_full_over_64h
+  - id: M6
+    track: M
+    title: Fine-tuning does not widen the dialect gap
+    contrast: [zs, r64]
+    metric: dialect_gap
+    expect: not_widened       # FAIL if CI lower > 0; PASS if CI upper < margin; else INCONCLUSIVE
+    margin: 1.0               # same tolerance as the MT track's E3 dialect-gap guard
+  - id: V1
+    track: V
+    title: More data helps (Whisper), 4 h -> 16 h
+    contrast: [r4, r16]
+    expect: negative
+  - id: V2
+    track: V
+    title: More data helps (Whisper), 16 h -> 64 h
+    contrast: [r16, r64]
+    expect: negative
+  - id: V3
+    track: V
+    title: Ladder extrapolates to the published RESPIN endpoint
+    expect: endpoint          # PASS if the fitted WER at 155.89 h is within 27.82 +- 2.0

@@ -7,6 +7,13 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- ASR fine-tuning ablation (`telugu-asr ablation ...`, `configs/ablation.yaml`, `docs/ABLATION.md`): 478-clip
+  test slice, nested compute-matched 4/16/64 h + full rungs, a 4×-steps length arm, joint speaker bootstrap
+  contrasts, a scaling-law prior and pre-registered rules. Track V (Whisper-small) runs locally; Track M
+  (IndicConformer, NeMo) through `tools/nemo_finetune.py`.
+- Streamlit supervisor dashboard: `app/ablation_dashboard.py`, with live GPU memory and utilisation.
+- `docs/ABLATION_RESULTS.md`: Track V (Whisper-small) results. 4/16/64 h/full give 46.6/35.9/30.1/29.5 WER on the
+  slice; V1–V3 pass. Track V now includes the full-pool arm (`run-v --arm full`), held out of the scaling fit.
 - `docs/RESULTS.md`: zero-shot WER baseline on RESPIN and OpenSLR-66.
 - MIT licence (`LICENSE`, `license = "MIT"` in `pyproject.toml`, `CITATION.cff`).
 - `check-audio` command: decodes every file in a manifest and lists silent, unreadable, too-short

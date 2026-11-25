@@ -111,6 +111,9 @@ target-version = "py311"
 select = ["E", "F", "I", "B", "UP", "RUF"]
 ignore = ["RUF001", "RUF002", "RUF003"]  # Telugu/ambiguous-unicode chars are intentional
 
+[tool.ruff.lint.per-file-ignores]
+"app/*" = ["E501"]  # dashboard prose lives in long Markdown strings
+
 [tool.mypy]
 python_version = "3.11"
 files = ["src"]

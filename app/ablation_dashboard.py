@@ -1,0 +1,865 @@
+"""Supervisor dashboard for the ASR fine-tuning ablation.
+
+Run from the repo root:   .\\.venv\\Scripts\\streamlit run app/ablation_dashboard.py
+Reads runs/ablation/summary.json (re-generated with the button in the sidebar or
+`telugu-asr ablation analyze`), the per-arm train_log.jsonl / hyps.jsonl, and configs/ablation.yaml.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
+import streamlit as st
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "src"))
+
+from telugu_asr.ablation import GRID, TRACK_ARMS  # noqa: E402
+from telugu_asr.config import load_yaml  # noqa: E402
+from telugu_asr.eval.metrics import word_counts  # noqa: E402
+
+ROOT = REPO / "runs" / "ablation"
+CFG_PATH = REPO / "configs" / "ablation.yaml"
+ARM_LABEL = {
+    "zs": "zero-shot",
+    "r4": "4 h",
+    "r16": "16 h",
+    "r64": "64 h",
+    "r64_long": "64 h × 4 steps",
+    "full": "full pool",
+    "zs_600m": "600M multilingual (ref)",
+}
+VERDICT_COLOR = {
+    "PASS": "#1a7f37",
+    "FAIL": "#cf222e",
+    "INCONCLUSIVE": "#9a6700",
+    "MISSING": "#6e7781",
+    "STEP-LIMITED": "#0969da",
+    "DATA-LIMITED": "#8250df",
+}
+DIALECT_NAME = {"D1": "D1 (Uttarandhra)", "D2": "D2 (Rayalaseema)", "D3": "D3 (Telangana)", "D4": "D4 (Coastal)"}
+TRACK_COLOR = {"M": "#0969da", "V": "#bf3989"}
+
+st.set_page_config(page_title="Telugu ASR ablation", page_icon="📈", layout="wide")
+st.markdown(
+    """<style>
+    .block-container {padding-top: 1.6rem; max-width: 1400px;}
+    .badge {display:inline-block; padding:2px 10px; border-radius:12px; color:white; font-weight:600; font-size:0.82rem;}
+    .muted {color:#6e7781; font-size:0.9rem;}
+    div[data-testid="stMetricValue"] {font-size: 1.7rem;}
+    </style>""",
+    unsafe_allow_html=True,
+)
+
+
+def badge(v: str) -> str:
+    return f'<span class="badge" style="background:{VERDICT_COLOR.get(v, "#6e7781")}">{v}</span>'
+
+
+def _mtime(p: Path) -> float:
+    return p.stat().st_mtime if p.exists() else 0.0
+
+
+@st.cache_data(show_spinner=False)
+def load_summary(_mtime: float) -> dict[str, Any] | None:
+    p = ROOT / "summary.json"
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+
+
+@st.cache_data(show_spinner=False)
+def load_cfg(_mtime: float) -> dict[str, Any]:
+    return load_yaml(CFG_PATH)
+
+
+@st.cache_data(show_spinner=False)
+def load_jsonl(path: str, _mtime: float) -> list[dict[str, Any]]:
+    p = Path(path)
+    if not p.exists():
+        return []
+    return [json.loads(line) for line in p.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def run_analysis() -> None:
+    import os
+
+    from telugu_asr.ablation.analysis import analyze, to_markdown
+
+    cwd = os.getcwd()
+    os.chdir(REPO)
+    try:
+        s = analyze(load_yaml(CFG_PATH), "runs/ablation")
+        ROOT.mkdir(parents=True, exist_ok=True)
+        (ROOT / "summary.json").write_text(json.dumps(s, ensure_ascii=False, indent=2), encoding="utf-8")
+        (ROOT / "summary.md").write_text(to_markdown(s), encoding="utf-8")
+    finally:
+        os.chdir(cwd)
+
+
+def arm_status(track: str, arm: str) -> dict[str, Any]:
+    meta = ROOT / track / arm / "meta.json"
+    if not meta.exists():
+        return {"status": "pending"}
+    return dict(json.loads(meta.read_text(encoding="utf-8")))
+
+
+def _smi(query: str, kind: str = "gpu") -> list[list[str]]:
+    import shutil
+    import subprocess
+
+    exe = shutil.which("nvidia-smi")
+    if exe is None:
+        return []
+    flag = "--query-gpu" if kind == "gpu" else "--query-compute-apps"
+    try:
+        out = subprocess.run(
+            [exe, f"{flag}={query}", "--format=csv,noheader,nounits"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=True,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return [[c.strip() for c in line.split(",")] for line in out.splitlines() if line.strip()]
+
+
+def _num(x: str) -> float | None:
+    try:
+        return float(x)
+    except ValueError:  # "[N/A]" on some drivers / WDDM
+        return None
+
+
+def gpu_stats() -> list[dict[str, Any]]:
+    """Live per-GPU readings from nvidia-smi (VRAM in GB); empty list when no NVIDIA GPU or driver."""
+    rows = _smi("index,name,memory.used,memory.total,utilization.gpu,temperature.gpu,power.draw,power.limit")
+    out = []
+    for r in rows:
+        if len(r) < 8:
+            continue
+        used, total = _num(r[2]), _num(r[3])
+        out.append(
+            {
+                "index": r[0],
+                "name": r[1],
+                "used_gb": used / 1024 if used is not None else None,
+                "total_gb": total / 1024 if total is not None else None,
+                "util": _num(r[4]),
+                "temp": _num(r[5]),
+                "power": _num(r[6]),
+                "power_limit": _num(r[7]),
+            }
+        )
+    return out
+
+
+def gpu_processes() -> pd.DataFrame:
+    rows = _smi("pid,process_name,used_memory", kind="apps")
+    recs = []
+    for r in rows:
+        if len(r) >= 3:
+            mem = _num(r[2])
+            recs.append(
+                {
+                    "pid": r[0],
+                    "process": Path(r[1]).name,
+                    "VRAM GB": round(mem / 1024, 2) if mem is not None else "n/a (WDDM)",
+                }
+            )
+    return pd.DataFrame(recs)
+
+
+def _fmt_gb(x: float | None) -> str:
+    return "—" if x is None else f"{x:.1f}"
+
+
+@st.fragment(run_every=5)
+def gpu_sidebar() -> None:
+    stats = gpu_stats()
+    if not stats:
+        st.caption("GPU: nvidia-smi not available")
+        return
+    for g in stats:
+        st.markdown(f"**GPU {g['index']}** · {g['name']}")
+        if g["used_gb"] is not None and g["total_gb"]:
+            st.progress(
+                min(g["used_gb"] / g["total_gb"], 1.0),
+                text=f"VRAM {_fmt_gb(g['used_gb'])} / {_fmt_gb(g['total_gb'])} GB",
+            )
+        bits = []
+        if g["util"] is not None:
+            bits.append(f"{g['util']:.0f}% util")
+        if g["temp"] is not None:
+            bits.append(f"{g['temp']:.0f} °C")
+        if g["power"] is not None:
+            bits.append(f"{g['power']:.0f} W")
+        st.caption(" · ".join(bits) + " · live, every 5 s")
+
+
+@st.fragment(run_every=3)
+def gpu_panel() -> None:
+    import time as _time
+
+    stats = gpu_stats()
+    if not stats:
+        st.info("No NVIDIA GPU readings (nvidia-smi not found or failed).")
+        return
+    hist: list[dict[str, Any]] = st.session_state.setdefault("gpu_hist", [])
+    now = _time.time()
+    for g in stats:
+        hist.append({"t": now, "gpu": g["index"], "used_gb": g["used_gb"], "util": g["util"]})
+    cutoff = now - 600
+    st.session_state["gpu_hist"] = hist = [h for h in hist if h["t"] >= cutoff]
+    for g in stats:
+        c = st.columns(5)
+        c[0].metric(
+            f"VRAM used · GPU {g['index']}",
+            f"{_fmt_gb(g['used_gb'])} GB",
+            f"of {_fmt_gb(g['total_gb'])} GB",
+            delta_color="off",
+        )
+        free = g["total_gb"] - g["used_gb"] if g["used_gb"] is not None and g["total_gb"] is not None else None
+        c[1].metric("VRAM free", f"{_fmt_gb(free)} GB")
+        c[2].metric("GPU utilisation", "—" if g["util"] is None else f"{g['util']:.0f}%")
+        c[3].metric("Temperature", "—" if g["temp"] is None else f"{g['temp']:.0f} °C")
+        c[4].metric(
+            "Power",
+            "—" if g["power"] is None else f"{g['power']:.0f} W",
+            None if g["power_limit"] is None else f"limit {g['power_limit']:.0f} W",
+            delta_color="off",
+        )
+        if g["used_gb"] is not None and g["total_gb"]:
+            st.progress(min(g["used_gb"] / g["total_gb"], 1.0), text=g["name"])
+        h = [x for x in hist if x["gpu"] == g["index"]]
+        if len(h) > 1:
+            t0 = h[0]["t"]
+            fig = go.Figure()
+            fig.add_trace(
+                go.Scatter(
+                    x=[(x["t"] - t0) / 60 for x in h],
+                    y=[x["used_gb"] for x in h],
+                    name="VRAM GB",
+                    line=dict(color="#0969da"),
+                )
+            )
+            fig.add_trace(
+                go.Scatter(
+                    x=[(x["t"] - t0) / 60 for x in h],
+                    y=[x["util"] for x in h],
+                    name="utilisation %",
+                    yaxis="y2",
+                    line=dict(color="#bf3989", dash="dot"),
+                )
+            )
+            fig.update_layout(
+                height=230,
+                margin=dict(l=10, r=10, t=10, b=10),
+                xaxis_title="minutes (since this page opened)",
+                yaxis=dict(title="VRAM GB", range=[0, g["total_gb"] or None]),
+                yaxis2=dict(title="util %", overlaying="y", side="right", range=[0, 100]),
+                legend=dict(orientation="h", y=1.15),
+            )
+            st.plotly_chart(fig, width="stretch", key=f"gpu_hist_{g['index']}")
+    procs = gpu_processes()
+    if not procs.empty:
+        st.dataframe(procs, hide_index=True, width="stretch")
+    st.caption(
+        "Live from nvidia-smi every 3 s; history covers the last 10 minutes this page has been open. "
+        "nvidia-smi VRAM includes PyTorch's cached blocks and the CUDA context, so it reads higher than "
+        "the per-arm 'peak GPU GB' below (torch's own allocation peak). On Windows (WDDM) per-process "
+        "VRAM is usually not reported."
+    )
+
+
+# ---------------------------------------------------------------- sidebar
+cfg = load_cfg(_mtime(CFG_PATH))
+with st.sidebar:
+    st.header("Telugu ASR · ablation")
+    st.caption("Fine-tuning data ladder, read through paired contrasts on one fixed test slice.")
+    if st.button("Re-run analysis", type="primary", width="stretch"):
+        with st.spinner("Scoring arms and bootstrapping…"):
+            run_analysis()
+        st.cache_data.clear()
+    if st.button("Refresh", width="stretch"):
+        st.cache_data.clear()
+    summary = load_summary(_mtime(ROOT / "summary.json"))
+    if summary:
+        st.caption(f"Analysis generated {summary['generated']}")
+    st.divider()
+    st.markdown("**Tracks**")
+    for t, arms in TRACK_ARMS.items():
+        done = sum(arm_status(t, a)["status"] == "done" for a in arms)
+        st.markdown(f"**{t}** · {cfg['tracks'][t]['title']}  \n{done}/{len(arms)} arms done")
+        st.progress(done / len(arms))
+    st.divider()
+    gpu_sidebar()
+
+if summary is None:
+    st.warning("No analysis yet. Build the slice (`telugu-asr ablation slice`) and press **Re-run analysis**.")
+    st.stop()
+
+tabs = st.tabs(["Overview", "Design & power", "Results", "Scaling law", "Training", "Examples", "Method"])
+
+# ---------------------------------------------------------------- overview
+with tabs[0]:
+    st.title("Does more Telugu fine-tuning data help, and where does it stop paying?")
+    st.markdown(
+        "Three compute-matched data rungs (**4 / 16 / 64 h**), one arm that spends the same compute on "
+        "**training length** instead of data, and a confirmatory full-pool run. Every decision is a "
+        "**paired contrast** on the same test clips, so the speaker effect cancels."
+    )
+    rules = summary["rules"]
+    counts = pd.Series([r["verdict"] for r in rules]).value_counts()
+    c = st.columns(5)
+    c[0].metric(
+        "Eval slice",
+        f"{summary['slice']['n_utts']} clips",
+        f"{summary['slice']['n_speakers']} speakers",
+        delta_color="off",
+    )
+    c[1].metric("Rules passed", int(counts.get("PASS", 0)), f"of {len(rules)}", delta_color="off")
+    c[2].metric("Failed", int(counts.get("FAIL", 0)))
+    c[3].metric("Inconclusive", int(counts.get("INCONCLUSIVE", 0)))
+    c[4].metric("Awaiting runs", int(counts.get("MISSING", 0)))
+
+    st.subheader("Pre-registered decision rules")
+    st.caption("Written before any fine-tuned result existed. Δ = WER(B) − WER(A), points; negative means B is better.")
+    rows = []
+    for r in rules:
+        cc = r.get("contrast")
+        if r.get("expect") == "endpoint" and r.get("endpoint"):
+            ep = r["endpoint"]
+            est = f"fit {ep['predicted']:.2f} vs published {ep['published']:.2f} ± {ep['band']}"
+            ci = f"{ep['predicted_ci'][0]:.1f} … {ep['predicted_ci'][1]:.1f}"
+        elif cc:
+            est = f"{ARM_LABEL.get(cc['a'], cc['a'])} → {ARM_LABEL.get(cc['b'], cc['b'])}: {cc['delta']:+.2f}"
+            ci = f"{cc['ci'][0]:+.2f} … {cc['ci'][1]:+.2f}"
+        else:
+            est, ci = "—", "—"
+        extra = ""
+        if "predicted_delta_stated" in r:
+            extra = f"prior predicts {r['predicted_delta_stated']:+.2f} (stated) / {r['predicted_delta_refit']:+.2f} (refit)"
+        rows.append(
+            f"<tr><td><b>{r['id']}</b></td><td>{r['title']}</td><td>{est}</td><td>{ci}</td>"
+            f"<td>{badge(r['verdict'])}</td><td class='muted'>{extra or r.get('note', '')}</td></tr>"
+        )
+    st.markdown(
+        "<table style='width:100%'><tr><th>Rule</th><th>Question</th><th>Estimate</th><th>95% CI</th>"
+        "<th>Verdict</th><th>Notes</th></tr>" + "".join(rows) + "</table>",
+        unsafe_allow_html=True,
+    )
+    m_done = arm_status("M", "r4")["status"] == "done"
+    if not m_done:
+        st.info(
+            "**Track M is blocked**: the Telugu-only IndicConformer checkpoint "
+            f"(`{cfg['tracks']['M']['checkpoint']}`) is gated and this machine's Hugging Face token is not yet "
+            "authorised, and its NeMo fork needs a Linux/WSL environment. Track V (Whisper-small, ungated) "
+            "runs the same ladder now and checks that the extrapolation method can be trusted."
+        )
+
+# ---------------------------------------------------------------- design
+with tabs[1]:
+    st.header("Why a 478-clip slice, and how precise it is")
+    dc = summary.get("design_check")
+    left, right = st.columns([3, 2])
+    with left:
+        st.subheader("The grid")
+        grid_rows = []
+        rung_hours = {r["name"]: r["hours"] for r in summary.get("rungs", {}).get("rungs", [])}
+        for t, arms in TRACK_ARMS.items():
+            for a in arms:
+                rung, mult = GRID[a]
+                steps = int(cfg["budget"]["steps"]) * (
+                    int(cfg["budget"]["long_multiplier"]) if a == "r64_long" else mult
+                )
+                stt = arm_status(t, a)
+                grid_rows.append(
+                    {
+                        "track": t,
+                        "arm": ARM_LABEL.get(a, a),
+                        "rung": rung or "—",
+                        "hours": round(rung_hours.get(rung, 0.0), 2) if rung else 0.0,
+                        "optimizer steps": steps,
+                        "status": stt["status"],
+                    }
+                )
+        st.dataframe(pd.DataFrame(grid_rows), hide_index=True, width="stretch")
+        st.caption(
+            f"Compute-matched: each data rung trains exactly S = {cfg['budget']['steps']} steps at effective "
+            "batch 16, so a 64 h rung costs what a 4 h rung costs. Rungs are nested (4 h ⊂ 16 h ⊂ 64 h ⊂ full) "
+            "and dialect-balanced."
+        )
+    with right:
+        st.subheader("Slice by dialect")
+        pdial = summary["slice"]["per_dialect"]
+        fig = go.Figure(
+            go.Bar(
+                x=[DIALECT_NAME.get(k, k) for k in pdial],
+                y=list(pdial.values()),
+                marker_color="#57606a",
+                text=list(pdial.values()),
+                textposition="outside",
+            )
+        )
+        fig.update_layout(height=260, margin=dict(l=10, r=10, t=10, b=10), yaxis_title="clips")
+        st.plotly_chart(fig, width="stretch")
+
+    if dc:
+        st.subheader("Precision claims, checked on data we already have")
+        st.caption(
+            f"Two existing systems decoded on the full test set: A = {dc['a']}, B = {dc['b']}. "
+            "95% half-widths from a speaker bootstrap stratified by dialect."
+        )
+        sl, fu = dc["slice"], dc["full"]
+        table = pd.DataFrame(
+            [
+                {
+                    "quantity": "Absolute WER, all dialects",
+                    "plan claim": "±2.3",
+                    "slice (measured)": f"±{sl['abs_half_width']:.2f}",
+                    "full test (measured)": f"±{fu['abs_half_width']:.2f}",
+                },
+                {
+                    "quantity": "Absolute WER, per dialect",
+                    "plan claim": "±4.3 → ±3.7",
+                    "slice (measured)": f"±{sl['dialect_half_width_mean']:.2f}",
+                    "full test (measured)": f"±{fu['dialect_half_width_mean']:.2f}",
+                },
+                {
+                    "quantity": "Paired contrast A→B, all dialects",
+                    "plan claim": "±0.7–1.0",
+                    "slice (measured)": f"±{sl['paired_half_width']:.2f}",
+                    "full test (measured)": f"±{fu['paired_half_width']:.2f}",
+                },
+                {
+                    "quantity": "Paired contrast, per dialect",
+                    "plan claim": "—",
+                    "slice (measured)": f"±{np.mean(list(sl['paired_dialect_half_width'].values())):.2f}",
+                    "full test (measured)": f"±{np.mean(list(fu['paired_dialect_half_width'].values())):.2f}",
+                },
+                {
+                    "quantity": "Intra-speaker correlation ρ",
+                    "plan claim": "0.2–0.6",
+                    "slice (measured)": "—",
+                    "full test (measured)": f"{dc['icc_rho']:.3f}",
+                },
+            ]
+        )
+        st.dataframe(table, hide_index=True, width="stretch")
+        a, b = st.columns(2)
+        with a:
+            st.markdown(
+                "**Contrasts, not levels.** The paired interval is about a third of the absolute one: "
+                f"±{sl['paired_half_width']:.2f} vs ±{sl['abs_half_width']:.2f} on the slice. That is what lets "
+                "a 478-clip slice separate arms whose levels overlap."
+            )
+        with b:
+            st.markdown(
+                f"**Correction to the plan.** Measured ρ is {dc['icc_rho']:.2f}, not 0.2–0.6, so clips from "
+                "one speaker are nearly independent for this model. Going to the full test set halves the "
+                f"per-dialect interval (±{sl['dialect_half_width_mean']:.1f} → ±{fu['dialect_half_width_mean']:.1f}) "
+                "rather than trimming 0.6 points. Small contrasts (the 64 h → full gain) should be confirmed "
+                "on the full test set."
+            )
+        st.markdown("**Design-effect calculator**")
+        rho = st.slider("Assumed intra-speaker correlation ρ", 0.0, 0.8, float(round(dc["icc_rho"], 2)), 0.01)
+        from telugu_asr.ablation.design import half_width_ratio
+
+        ratio = half_width_ratio(sl["clips_per_speaker"], fu["clips_per_speaker"], rho)
+        st.write(
+            f"With ρ = {rho:.2f}, the slice's interval is **{ratio:.2f}×** the full test set's "
+            f"(measured: {dc['formula']['empirical_ratio']:.2f}×)."
+        )
+        xs = np.linspace(0, 0.8, 81)
+        fig = go.Figure()
+        fig.add_trace(
+            go.Scatter(
+                x=xs,
+                y=[half_width_ratio(sl["clips_per_speaker"], fu["clips_per_speaker"], x) for x in xs],
+                name="formula",
+                line=dict(color="#57606a"),
+            )
+        )
+        fig.add_trace(
+            go.Scatter(
+                x=[dc["icc_rho"]],
+                y=[dc["formula"]["empirical_ratio"]],
+                mode="markers",
+                marker=dict(size=12, color="#cf222e"),
+                name="measured",
+            )
+        )
+        fig.add_vrect(x0=0.2, x1=0.6, fillcolor="#9a6700", opacity=0.08, line_width=0, annotation_text="plan's ρ range")
+        fig.update_layout(
+            height=300, xaxis_title="ρ", yaxis_title="slice ÷ full half-width", margin=dict(l=10, r=10, t=10, b=10)
+        )
+        st.plotly_chart(fig, width="stretch")
+
+# ---------------------------------------------------------------- results
+with tabs[2]:
+    st.header("Word error rate per arm")
+    track = st.radio(
+        "Track", list(summary["tracks"]), horizontal=True, format_func=lambda t: f"{t} · {cfg['tracks'][t]['title']}"
+    )
+    ts = summary["tracks"][track]
+    if not ts["levels"]:
+        st.info("No finished arms on this track yet.")
+    else:
+        order = [a for a in ["zs_600m", *TRACK_ARMS[track]] if a in ts["levels"]]
+        lv = ts["levels"]
+        fig = go.Figure()
+        fig.add_trace(
+            go.Scatter(
+                x=[ARM_LABEL.get(a, a) for a in order],
+                y=[lv[a]["wer"] for a in order],
+                mode="markers+text",
+                error_y=dict(
+                    type="data",
+                    symmetric=False,
+                    array=[lv[a]["ci"][1] - lv[a]["wer"] for a in order],
+                    arrayminus=[lv[a]["wer"] - lv[a]["ci"][0] for a in order],
+                ),
+                text=[f"{lv[a]['wer']:.1f}" for a in order],
+                textposition="middle right",
+                marker=dict(size=12, color=TRACK_COLOR[track]),
+                name="WER",
+            )
+        )
+        fig.update_layout(height=360, yaxis_title="WER % (95% CI)", margin=dict(l=10, r=10, t=10, b=10))
+        st.plotly_chart(fig, width="stretch")
+        st.caption("Absolute levels carry the speaker noise (wide bars). Decisions use the contrasts below.")
+
+        st.subheader("By dialect")
+        dfig = go.Figure()
+        palette = ["#0969da", "#bf3989", "#1a7f37", "#9a6700"]
+        dialects = sorted(next(iter(lv.values()))["dialects"])
+        for i, d in enumerate(dialects):
+            dfig.add_trace(
+                go.Bar(
+                    name=DIALECT_NAME.get(d, d),
+                    x=[ARM_LABEL.get(a, a) for a in order],
+                    y=[lv[a]["dialects"][d]["wer"] for a in order],
+                    marker_color=palette[i % 4],
+                )
+            )
+        dfig.update_layout(
+            barmode="group",
+            height=340,
+            yaxis_title="WER %",
+            margin=dict(l=10, r=10, t=10, b=10),
+            legend=dict(orientation="h", y=1.1),
+        )
+        st.plotly_chart(dfig, width="stretch")
+        gap = pd.DataFrame(
+            [
+                {
+                    "arm": ARM_LABEL.get(a, a),
+                    "dialect gap (max − min)": round(lv[a]["gap"]["value"], 2),
+                    "95% CI": f"{lv[a]['gap']['ci'][0]:.2f} … {lv[a]['gap']['ci'][1]:.2f}",
+                }
+                for a in order
+            ]
+        )
+        st.dataframe(gap, hide_index=True, width="stretch")
+
+        st.subheader("Paired contrasts between neighbouring arms")
+        cons = ts["contrasts"]
+        if cons:
+            labels = [f"{ARM_LABEL.get(c['a'], c['a'])} → {ARM_LABEL.get(c['b'], c['b'])}" for c in cons]
+            ffig = go.Figure(
+                go.Scatter(
+                    x=[c["delta"] for c in cons],
+                    y=labels,
+                    mode="markers",
+                    error_x=dict(
+                        type="data",
+                        symmetric=False,
+                        array=[c["ci"][1] - c["delta"] for c in cons],
+                        arrayminus=[c["delta"] - c["ci"][0] for c in cons],
+                    ),
+                    marker=dict(
+                        size=12,
+                        color=[
+                            "#1a7f37" if c["ci"][1] < 0 else "#cf222e" if c["ci"][0] > 0 else "#9a6700" for c in cons
+                        ],
+                    ),
+                )
+            )
+            ffig.add_vline(x=0, line_dash="dash", line_color="#6e7781")
+            ffig.update_layout(
+                height=80 + 60 * len(cons),
+                xaxis_title="Δ WER points (negative = later arm better)",
+                margin=dict(l=10, r=10, t=10, b=10),
+            )
+            st.plotly_chart(ffig, width="stretch")
+
+# ---------------------------------------------------------------- scaling
+with tabs[3]:
+    st.header("Scaling law: prior, observation, validation")
+    pr = summary["prior"]
+    stated, refit = pr["stated"], pr["refit"]
+    c = st.columns(4)
+    c[0].metric("Exponent b", f"{refit['law']['b']:.2f}", f"plan states {stated['b']}", delta_color="off")
+    c[1].metric(
+        "Zero-shot ≈ h-equivalent", f"{refit['h_equiv']:.1f} h", f"plan states {stated['h_equiv']} h", delta_color="off"
+    )
+    c[2].metric(
+        "Predicted gain by 64 h", f"{refit['gain_64h']:.2f} pts", f"plan states {stated['gain_64h']}", delta_color="off"
+    )
+    c[3].metric(
+        "Full run over 64 h",
+        f"{refit['gain_full_over_64h']:.2f} pts",
+        f"plan states {stated['gain_full_over_64h']}",
+        delta_color="off",
+    )
+    st.caption(
+        "Prior: WER(h) = a + c·(h + h₀)^−b fitted to the published IndicWav2Vec Telugu ladder "
+        "(42.6 / 28.1 / 25.4 / 22.9 at 1 / 10 / 20 / 40 h); h₀ places the zero-shot checkpoint on that curve. "
+        "Refit values are computed here; 'plan states' are the values written in the plan, tested as stated."
+    )
+
+    law = pr["refit"]["law"]
+    heq = pr["refit"]["h_equiv"]
+    hh = np.geomspace(0.5, 400, 200)
+    fig = go.Figure()
+    fig.add_trace(
+        go.Scatter(
+            x=hh,
+            y=law["a"] + law["c"] * hh ** -law["b"],
+            name="prior: IndicWav2Vec fit (from scratch)",
+            line=dict(color="#6e7781", dash="dot"),
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=cfg["prior"]["ladder_hours"],
+            y=cfg["prior"]["ladder_wer"],
+            mode="markers",
+            name="IndicWav2Vec published",
+            marker=dict(color="#6e7781", size=9, symbol="square"),
+        )
+    )
+    added = np.geomspace(1, 400, 200)
+    fig.add_trace(
+        go.Scatter(
+            x=added,
+            y=law["a"] + law["c"] * (added + heq) ** -law["b"],
+            name=f"prior for our checkpoint (h₀ = {heq:.1f} h)",
+            line=dict(color=TRACK_COLOR["M"], dash="dash"),
+        )
+    )
+    for t, ts in summary["tracks"].items():
+        fit = ts.get("fit")
+        if not fit:
+            continue
+        cv = fit["curve"]
+        fig.add_trace(
+            go.Scatter(
+                x=cv["hours"] + cv["hours"][::-1],
+                y=cv["hi"] + cv["lo"][::-1],
+                fill="toself",
+                fillcolor=TRACK_COLOR[t],
+                opacity=0.15,
+                line=dict(width=0),
+                name=f"Track {t} fit, 95% band",
+            )
+        )
+        fig.add_trace(go.Scatter(x=cv["hours"], y=cv["wer"], line=dict(color=TRACK_COLOR[t]), name=f"Track {t} fit"))
+        pts = [p for p in fit["points"] if p["hours"] > 0]
+        fig.add_trace(
+            go.Scatter(
+                x=[p["hours"] for p in pts],
+                y=[p["wer"] for p in pts],
+                mode="markers",
+                marker=dict(size=12, color=TRACK_COLOR[t]),
+                name=f"Track {t} observed",
+            )
+        )
+        if fit.get("endpoint"):
+            ep = fit["endpoint"]
+            fig.add_trace(
+                go.Scatter(
+                    x=[ep["hours"]],
+                    y=[ep["published"]],
+                    mode="markers",
+                    name="published Whisper-small RESPIN",
+                    marker=dict(size=14, symbol="star", color="#cf222e"),
+                    error_y=dict(type="constant", value=ep["band"], color="#cf222e"),
+                )
+            )
+    fig.update_xaxes(type="log", title="labelled fine-tuning hours added")
+    fig.update_layout(
+        height=520, yaxis_title="WER %", margin=dict(l=10, r=10, t=10, b=10), legend=dict(orientation="h", y=-0.2)
+    )
+    st.plotly_chart(fig, width="stretch")
+    v = summary["tracks"].get("V", {}).get("fit")
+    if v and v.get("endpoint"):
+        ep = v["endpoint"]
+        ok = abs(ep["predicted"] - ep["published"]) <= ep["band"]
+        st.markdown(
+            f"**Track V check:** the Whisper-small ladder extrapolates to **{ep['predicted']:.2f}** WER at "
+            f"{ep['hours']} h (95% band {ep['predicted_ci'][0]:.1f}–{ep['predicted_ci'][1]:.1f}); published "
+            f"{ep['published']:.2f} ± {ep['band']}. {badge('PASS' if ok else 'FAIL')}",
+            unsafe_allow_html=True,
+        )
+        st.caption(
+            f"Fitted exponent b = {v['law']['b']:.2f} (95% CI {v['b_ci'][0]:.2f}–{v['b_ci'][1]:.2f}). "
+            "The published figure is on the full RESPIN test set with its own scorer; ours is the 478-clip slice "
+            "with this repo's normaliser."
+        )
+    else:
+        st.info("Track V's fit appears once at least two Whisper rungs have finished.")
+
+# ---------------------------------------------------------------- training
+with tabs[4]:
+    st.header("Training runs")
+    st.subheader("GPU, live")
+    gpu_panel()
+    for t in TRACK_ARMS:
+        arms = [a for a in TRACK_ARMS[t] if (ROOT / t / a / "train_log.jsonl").exists()]
+        if not arms:
+            continue
+        st.subheader(f"Track {t}")
+        fig = go.Figure()
+        for a in arms:
+            p = ROOT / t / a / "train_log.jsonl"
+            rows = load_jsonl(str(p), _mtime(p))
+            if rows:
+                fig.add_trace(
+                    go.Scatter(x=[r["step"] for r in rows], y=[r["loss_ema"] for r in rows], name=ARM_LABEL.get(a, a))
+                )
+        fig.update_layout(
+            height=340,
+            xaxis_title="optimizer step",
+            yaxis_title="training loss (EMA)",
+            margin=dict(l=10, r=10, t=10, b=10),
+        )
+        st.plotly_chart(fig, width="stretch")
+        info = []
+        for a in TRACK_ARMS[t]:
+            m = arm_status(t, a)
+            logp = ROOT / t / a / "train_log.jsonl"
+            last = load_jsonl(str(logp), _mtime(logp))[-1:] if logp.exists() else []
+            info.append(
+                {
+                    "arm": ARM_LABEL.get(a, a),
+                    "status": m["status"],
+                    "hours": m.get("hours"),
+                    "steps": m.get("steps"),
+                    "progress": f"{last[0]['step']}/{m.get('steps')}" if last else "—",
+                    "ETA": f"{last[0]['eta_s'] / 60:.0f} min" if last and m["status"] == "running" else "—",
+                    "train time": f"{m['train_wall_s'] / 60:.0f} min" if m.get("train_wall_s") else "—",
+                    "peak VRAM GB (torch)": round(m["peak_gpu_gb"], 1) if m.get("peak_gpu_gb") else None,
+                }
+            )
+        st.dataframe(pd.DataFrame(info), hide_index=True, width="stretch")
+    st.caption("Press **Refresh** in the sidebar to update a running arm.")
+
+# ---------------------------------------------------------------- examples
+with tabs[5]:
+    st.header("Listen and compare")
+    slice_rows = load_jsonl(str(REPO / cfg["slice"]["out"]), _mtime(REPO / cfg["slice"]["out"]))
+    hyp_sources: dict[str, dict[str, str]] = {}
+    for t, arms in TRACK_ARMS.items():
+        for a in arms:
+            p = ROOT / t / a / "hyps.jsonl"
+            if p.exists() and arm_status(t, a)["status"] == "done":
+                hyp_sources[f"{t} · {ARM_LABEL.get(a, a)}"] = {r["id"]: r["hyp"] for r in load_jsonl(str(p), _mtime(p))}
+    for name, ref in (cfg["tracks"]["M"].get("reference_arms") or {}).items():
+        p = REPO / ref["hyps"]
+        if p.exists():
+            hyp_sources[f"M · {ARM_LABEL.get(name, name)}"] = {
+                r["id"]: r.get("hyp", "") for r in load_jsonl(str(p), _mtime(p))
+            }
+    f1, f2 = st.columns([1, 3])
+    with f1:
+        dsel = st.selectbox("Dialect", ["all", *sorted({r["dialect"] for r in slice_rows})])
+        rows = [r for r in slice_rows if dsel == "all" or r["dialect"] == dsel]
+        idx = st.number_input("Clip #", 0, max(len(rows) - 1, 0), 0)
+    if rows:
+        r = rows[int(idx)]
+        with f2:
+            st.markdown(
+                f"`{r['id']}` · {DIALECT_NAME.get(r['dialect'], r['dialect'])} · speaker {r['speaker']} · "
+                f"{r['duration']:.1f} s"
+            )
+            if Path(r["audio_filepath"]).exists():
+                st.audio(r["audio_filepath"])
+            st.markdown(f"**Reference:** {r['text']}")
+            cmp = []
+            for name, hyps in hyp_sources.items():
+                if r["id"] in hyps:
+                    cnt = word_counts(r["text"], hyps[r["id"]])
+                    cmp.append({"system": name, "hypothesis": hyps[r["id"]], "WER %": round(cnt.rate, 1)})
+            if cmp:
+                st.dataframe(pd.DataFrame(cmp), hide_index=True, width="stretch")
+
+    st.subheader("Transcribe your own audio")
+    models = {
+        f"V · {ARM_LABEL.get(a, a)}": ROOT / "V" / a / "model"
+        for a in TRACK_ARMS["V"]
+        if (ROOT / "V" / a / "model").exists()
+    }
+    if not models:
+        st.caption("Appears once a Track V model has been trained.")
+    else:
+        pick = st.selectbox("Model", list(models))
+        up = st.file_uploader("WAV / FLAC / MP3", type=["wav", "flac", "mp3", "ogg"])
+        if up is not None:
+            import io
+
+            import soundfile as sf
+
+            from telugu_asr.audio.io import resample, to_mono
+
+            wav, sr = sf.read(io.BytesIO(up.read()), dtype="float32")
+            wav = resample(to_mono(wav), sr, 16000)
+            st.audio(wav, sample_rate=16000)
+
+            @st.cache_resource(show_spinner="Loading model…")
+            def get_model(path: str) -> Any:
+                from telugu_asr.ablation.whisper import Transcriber
+
+                return Transcriber(path)
+
+            with st.spinner("Transcribing…"):
+                st.success(get_model(str(models[pick]))(wav))
+
+# ---------------------------------------------------------------- method
+with tabs[6]:
+    st.header("Method and caveats")
+    st.markdown(f"""
+**Eval slice.** {summary["slice"]["n_utts"]} clips: up to 3 per RESPIN test speaker (one speaker has only 1), drawn once with
+seed {cfg["slice"]["seed"]} and frozen. No arm is ever selected or tuned on it: every arm keeps its final weights.
+
+**Rungs.** Nested 4 / 16 / 64 h subsets plus the full pool, from `train_small` after `check-audio` removes silent or corrupt
+clips and clips Whisper cannot take (> 30 s or > 440 label tokens). The same rungs feed both tracks. Ordering is dialect-interleaved
+and speaker round-robin, so even the 4 h rung covers many speakers with a balanced dialect mix.
+
+**Compute matching.** Every data rung trains exactly S = {cfg["budget"]["steps"]} optimizer steps (effective batch 16,
+linear warm-up then decay, same seed and data stream). The single long arm trains {cfg["budget"]["long_multiplier"]}×S on the
+{cfg["budget"]["long_rung"]} h rung: if it beats the 64 h arm, the ladder is step-limited, not data-limited (rule M3).
+
+**Statistics.** Speakers are resampled with replacement within each dialect, the same draws for every arm
+({summary["bootstrap"]["n_resamples"]} draws), so the interval on a contrast excludes the shared speaker effect.
+
+**Tracks.** *M* is the target: the Telugu-only IndicConformer checkpoint (NeMo). *V* is Whisper-small, ungated, run on
+the same ladder to check that a 3-point ladder extrapolates correctly to the published RESPIN endpoint
+({cfg["tracks"]["V"]["published_endpoint"]["wer"]} WER at {cfg["tracks"]["V"]["published_endpoint"]["hours"]} h, ± {cfg["tracks"]["V"]["published_endpoint"]["band"]}).
+
+**Caveats.**
+- IndicConformer's training data is undisclosed and RESPIN is public, so zero-shot RESPIN numbers may be optimistic and
+  fine-tuning gains understated.
+- The plan's "full 98 h" does not match the clean pool ({summary.get("rungs", {}).get("pool_hours", float("nan")):.1f} h); the prior is evaluated at
+  {cfg["prior"]["full_hours"]} h as written, and the full arm uses the whole pool.
+- The refit prior gives b = {summary["prior"]["refit"]["law"]["b"]:.2f}, not the stated {summary["prior"]["stated"]["b"]}; rules M4–M5 are judged
+  against the stated numbers, with the refit prediction shown beside them.
+- The full-run gain (~0.7–0.9 points) is close to the slice's paired floor; confirm M5 on the full test set.
+""")
