@@ -22,6 +22,9 @@ All notable changes to this project are documented here. The format follows
   - Per-speaker slice seeding and sha256 slice hashes, checked by `slice`, `run-v` and `analyze`.
   - A dev slice (`slice --which dev`, `run-v --slice dev`).
   - Rules V4 (r64_long, data- or step-limited) and V5 (64 h → full on the dev slice).
+- Track V results for V4 and V5. V4: step-limited, because 64 h at 10,000 steps beats 2,500 steps by 2.49 WER
+  (test) and 1.79 (dev). V5: inconclusive, +0.16 (−0.45 … +0.72) on the dev slice. The ablation therefore
+  no longer supports "64 h is enough data".
 
 ### Corrected
 - The ablation's ρ ≈ 0.03 holds for the zero-shot model only. Fine-tuned Whisper arms measure ρ ≈ 0.15–0.20.

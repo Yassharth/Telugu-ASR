@@ -70,6 +70,6 @@ telugu-asr ablation analyze               # runs/ablation/summary.{json,md}
 streamlit run app/ablation_dashboard.py   # dashboard
 ```
 
-Track M needs (1) access granted on the gated `ai4bharat/indicconformer_stt_te_hybrid_ctc_rnnt_large` page for
-the Hugging Face account this machine logs in with, and (2) AI4Bharat's NeMo fork in a Linux environment
-(WSL2 or a rented GPU). `tools/nemo_finetune.py` has not been run yet.
+Track M's gated checkpoint (`ai4bharat/indicconformer_stt_te_hybrid_ctc_rnnt_large`) is accessible and
+downloaded to `models/`. It still needs AI4Bharat's NeMo fork in a Linux environment (WSL2 or a rented GPU).
+`tools/nemo_finetune.py` has not been run yet.

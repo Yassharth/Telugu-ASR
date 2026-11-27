@@ -9,15 +9,19 @@ Arms trained 2026-11-25 on one RTX 4070 (12 GB); estimators revised 2026-11-27. 
 
 | | |
 |---|---|
-| Track M (IndicConformer, the model we ship, rules M1–M6, M5b) | **Not started: P0.** Needs gated-checkpoint access for this machine's Hugging Face token and AI4Bharat's NeMo on Linux. Track V does not retire this; it only keeps the extrapolation method alive. |
+| Track M (IndicConformer, the model we ship, rules M1–M6, M5b) | **Not started: P0.** Checkpoint access granted 2026-11-27 and the checkpoint is local; still needs AI4Bharat's NeMo fork on Linux. Track V does not retire this. |
 | Track V rules V1–V3 | Pass |
-| V4: is 64 h data-limited or step-limited? | **Running** (64 h at 10,000 steps). Until it lands, "64 h is enough data" has a competing explanation: "2,500 steps is not enough training". |
-| V5: 64 h → full on the dev slice | Pending decode. On the test slice this contrast is **inconclusive**. |
+| V4: is 64 h data-limited or step-limited? | **Step-limited.** 64 h at 10,000 steps beats 64 h at 2,500 by 2.49 (test) and 1.79 (dev). |
+| V5: 64 h → full on the dev slice | **Inconclusive**, as allowed: +0.16 (−0.45 … +0.72). |
 
 **What can be said now.** On Whisper-small, more data helps strongly up to 64 h (46.6 → 35.9 → 30.1 WER), and
-the 4/16/64 h curve lands on the published RESPIN endpoint. Two things cannot be said yet:
-- *That 64 h is enough.* The full pool's −0.6 is inside the test slice's noise, and at a fixed 2,500 steps the
-  full pool is seen less than once. V4 separates the two explanations.
+the 4/16/64 h curve lands on the published RESPIN endpoint. Three things cannot be said:
+- *That 64 h is enough data.* At 2,500 steps the binding constraint is training, not data. Four times the steps
+  on the same 64 h buys 1.8–2.5 points, while 2.4× the data at the same steps buys nothing measurable (dev: any
+  gain is under 0.45). The flat 64 h → full step says the model never used the extra data, not that it was not
+  needed. The data-vs-steps question at 64 h → full is open until a full-pool arm trains at 10,000 steps.
+- *That the 4/16/64 h curve is a data-scaling law.* It is a fixed-compute curve. The 4 h rung sees its data
+  about 17 times, the 64 h rung about 0.6 times, so the curve mixes data and passes.
 - *That the prior predicted the full-run gain.* Re-derived at the real 155.89 h pool, the prior predicts 1.6–1.8
   points for 64 h → full, not the plan's 0.74 (which was for 98 h).
 
@@ -44,8 +48,8 @@ Each 2,500-step arm took 41 minutes and peaked at 6.3 GB of GPU memory (PyTorch 
 | V1 | More data helps, 4 h → 16 h | −10.70 WER | −12.28 … −9.11 | **PASS** |
 | V2 | More data helps, 16 h → 64 h | −5.79 WER | −7.12 … −4.47 | **PASS** |
 | V3 | 4/16/64 h curve predicts the published endpoint (27.82 at 155.89 h, ± 2.0) | 27.92 predicted | 25.2 … 30.6 | **PASS** |
-| V4 | Data- or step-limited at 64 h (64 h at 4× steps) | running | | |
-| V5 | Full pool beats 64 h, dev slice | pending | | |
+| V4 | Data- or step-limited at 64 h (64 h at 4× steps) | −2.49 WER | −3.99 … −0.98 | **STEP-LIMITED** |
+| V5 | Full pool beats 64 h, dev slice | +0.16 WER | −0.45 … +0.72 | **INCONCLUSIVE** |
 | *64 h → full, test slice (no rule)* | | *−0.60* | *−1.52 … +0.28* | *inconclusive* |
 
 V4 and V5 (and M5b) were added on 2026-11-27, before r64_long finished and before anything was decoded on
@@ -60,6 +64,7 @@ the dev slice. No earlier threshold was changed.
 | 16 h | 16.0 | 35.9 | 33.5–38.3 | 37.8 | 32.6 | 39.7 | 33.6 | 7.1 (3.3–14.4) |
 | 64 h | 64.0 | 30.1 | 27.9–32.5 | 29.6 | 27.7 | 34.0 | 29.4 | 6.3 (2.6–13.4) |
 | Full | 155.9 | 29.5 | 27.3–31.8 | 28.9 | 27.0 | 32.4 | 29.9 | 5.4 (2.0–11.8) |
+| 64 h, 10,000 steps | 64.0 | 27.6 | 25.5–29.9 | | | | | 3.9 |
 | *IndicConformer 600M, zero-shot RNNT (reference)* | – | *26.1* | *24.2–27.9* | | | | | *10.7* |
 
 Dialect gap = worst-dialect WER minus best-dialect WER. Zero-shot Whisper-small does not transcribe Telugu: it
@@ -73,6 +78,31 @@ loops, which is why its WER exceeds 100%.
 | 4 h → 16 h | −10.70 | −12.28 … −9.11 | 1.00 |
 | 16 h → 64 h | −5.79 | −7.12 … −4.47 | 1.00 |
 | 64 h → full | −0.60 | −1.52 … +0.28 | 0.89 |
+| 64 h → 64 h at 10,000 steps | −2.49 | −3.99 … −0.98 | 1.00 |
+
+## Dev slice (1,438 clips, 80 speakers)
+
+Nothing trains or selects on this slice. It was decoded once per arm after V4 and V5 were written.
+
+| Arm | WER | 95% CI | Dialect gap |
+|---|---|---|---|
+| Zero-shot | 204.0 | 184.1–224.4 | 53.8 |
+| 4 h | 39.9 | 38.1–41.8 | 8.8 |
+| 16 h | 30.6 | 29.1–32.1 | 6.0 |
+| 64 h | 26.6 | 25.3–27.9 | 6.4 |
+| Full | 26.8 | 25.5–28.1 | 5.4 |
+| 64 h, 10,000 steps | 24.8 | 23.7–25.9 | 5.4 |
+
+| A → B | Δ WER | 95% CI |
+|---|---|---|
+| 4 h → 16 h | −9.35 | −10.22 … −8.49 |
+| 16 h → 64 h | −3.98 | −4.66 … −3.29 |
+| 64 h → full (V5) | +0.16 | −0.45 … +0.72 |
+| 64 h → 64 h at 10,000 steps | −1.79 | −2.72 … −0.86 |
+
+The dev slice reproduces every test-slice ordering, with contrast half-widths of 0.6–0.9 against 1.3–1.6 on the
+test slice. Dev WERs are about 3–7 points lower than test: the dev speakers are easier, so levels are not
+comparable across slices, only contrasts.
 
 ## Speaker variance: τ with shrinkage
 
@@ -155,10 +185,10 @@ not compared with the Whisper numbers.
 
 ## Next
 
-1. **Track M (P0).** Get access to `ai4bharat/indicconformer_stt_te_hybrid_ctc_rnnt_large` for this machine's
-   Hugging Face token, and AI4Bharat's NeMo fork in WSL2 or on a rented Linux GPU. Then run
-   `tools/nemo_finetune.py` on r4 end to end.
-2. **V4.** r64_long, running now.
-3. **V5.** Decode r64 and full on the dev slice: `telugu-asr ablation run-v --arm all --slice dev`. With 1,438 clips
-   but only 80 speakers and ρ ≈ 0.18, it may not resolve a gain under 1 point. INCONCLUSIVE is an accepted
-   outcome. The sealed test clips are not used for this.
+1. **Track M (P0).** Checkpoint access is granted and the checkpoint is in `models/`. What remains is AI4Bharat's
+   NeMo fork in WSL2 or on a rented Linux GPU, then `tools/nemo_finetune.py` on zs, then r4 end to end.
+   The V4 result carries over as a warning: Track M's fixed 2,500 steps may also be step-limited, so its M3
+   length arm matters as much as its data rungs.
+2. **The open data-vs-steps question at 64 h → full** needs a full-pool arm at 10,000 steps (~2.7 h on this GPU).
+   It would be a new rule, read on the dev slice. It is not run yet.
+3. **The sealed test clips stay sealed.** V5 was read on the dev slice.
