@@ -9,8 +9,10 @@ Job files come from `telugu-asr ablation nemo-plan`. The output (hyps.jsonl + me
 job's out_dir) has the same layout as Track V, so `telugu-asr ablation analyze` and the dashboard read it unchanged.
 Same compute-matching rules: exactly `steps` optimizer steps at effective batch 16, no validation-based selection.
 
-NOT YET RUN: the checkpoint is gated and no NeMo environment exists on the Windows machine. Check the first job
-(r4) end to end before launching the rest.
+NOT YET RUN. The checkpoint (access granted 2026-11-27) is at models/indicconformer_stt_te_hybrid_rnnt_large.nemo
+(120M-parameter Conformer-L, hybrid CTC-RNNT, MIT). The fork is installed with
+`git clone https://github.com/AI4Bharat/NeMo && cd NeMo && git checkout nemo-v2 && bash reinstall.sh`.
+Check the zero-shot job (zs) first, then r4 end to end, before launching the rest.
 """
 
 from __future__ import annotations
@@ -124,14 +126,21 @@ def main() -> int:
         meta["hours"] = 0.0
 
     model.eval()
-    if hasattr(model, "change_decoding_strategy"):
+    decoder = job.get("decoder", "rnnt")
+    if hasattr(model, "cur_decoder"):  # AI4Bharat fork (model card): the hybrid model switches decoders this way
+        model.cur_decoder = decoder
+    elif hasattr(model, "change_decoding_strategy"):  # upstream NeMo
         try:
-            model.change_decoding_strategy(decoder_type=job.get("decoder", "rnnt"))
+            model.change_decoding_strategy(decoder_type=decoder)
         except TypeError:
             pass
     slice_rows = [json.loads(x) for x in open(_remap(job["eval_manifest"], mapping, tmp), encoding="utf-8")]
     t0 = time.time()
-    hyps = model.transcribe([r["audio_filepath"] for r in slice_rows], batch_size=16)
+    paths = [r["audio_filepath"] for r in slice_rows]
+    try:  # the fork's multilingual-aware transcribe takes the language id; upstream rejects the keyword
+        hyps = model.transcribe(paths, batch_size=16, language_id=job.get("language_id", "te"))
+    except TypeError:
+        hyps = model.transcribe(paths, batch_size=16)
     if isinstance(hyps, tuple):
         hyps = hyps[0]
     with (out / "hyps.jsonl").open("w", encoding="utf-8") as fh:
