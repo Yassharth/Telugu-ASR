@@ -11,6 +11,7 @@ covers many speakers and every rung has the same dialect mix.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import random
@@ -36,10 +37,29 @@ def read_ids(paths: Iterable[str | Path]) -> set[str]:
     return out
 
 
+SLICE_SCHEMES = ("global_rng", "per_speaker")
+
+
+def speaker_seed(seed: int, speaker: str) -> int:
+    """A seed for one speaker that depends only on (seed, speaker): sha256, so it is stable across processes."""
+    return int.from_bytes(hashlib.sha256(f"{seed}:{speaker}".encode()).digest()[:8], "big")
+
+
 def build_slice(
-    utts: Sequence[Utterance], per_speaker: int = 3, seed: int = 13, exclude: set[str] | None = None
+    utts: Sequence[Utterance],
+    per_speaker: int | None = 3,
+    seed: int = 13,
+    exclude: set[str] | None = None,
+    scheme: str = "per_speaker",
 ) -> list[Utterance]:
-    """Up to ``per_speaker`` clips per speaker, seeded; output sorted by id for stable files."""
+    """Up to ``per_speaker`` clips per speaker (``None``: all of them), seeded; output sorted by id.
+
+    ``per_speaker`` (default): each speaker's clips are shuffled by their own seed, so adding, dropping or
+    excluding clips of one speaker never changes what is drawn for another. ``global_rng``: one generator
+    walks the speakers in order (the original scheme; the frozen 478-clip test slice was drawn this way).
+    """
+    if scheme not in SLICE_SCHEMES:
+        raise ValueError(f"unknown slice scheme {scheme!r}; expected one of {SLICE_SCHEMES}")
     exclude = exclude or set()
     by_spk: dict[str, list[Utterance]] = defaultdict(list)
     for u in utts:
@@ -49,9 +69,14 @@ def build_slice(
     chosen: list[Utterance] = []
     for spk in sorted(by_spk):
         pool = sorted(by_spk[spk], key=lambda u: u.id)
-        rng.shuffle(pool)
-        chosen.extend(pool[:per_speaker])
+        (rng if scheme == "global_rng" else random.Random(speaker_seed(seed, spk))).shuffle(pool)
+        chosen.extend(pool if per_speaker is None else pool[:per_speaker])
     return sorted(chosen, key=lambda u: u.id)
+
+
+def slice_hash(ids: Iterable[str]) -> str:
+    """sha256 over the sorted clip ids, one per line: the identity of a slice, independent of file layout."""
+    return hashlib.sha256("\n".join(sorted(ids)).encode("utf-8")).hexdigest()
 
 
 def rung_order(utts: Sequence[Utterance], seed: int = 13) -> list[Utterance]:

@@ -23,6 +23,7 @@ class PowerLaw:
     b: float
     h0: float = 0.0
     sse: float = 0.0
+    pinned: bool = False  # True when the free least-squares floor went below floor_min and was pinned there
 
     def wer(self, hours: float | np.ndarray) -> np.ndarray:
         return np.asarray(self.a + self.c * (np.asarray(hours, dtype=float) + self.h0) ** -self.b)
@@ -33,7 +34,7 @@ class PowerLaw:
             return float("inf")
         return float(((wer - self.a) / self.c) ** (-1.0 / self.b) - self.h0)
 
-    def to_dict(self) -> dict[str, float]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -54,12 +55,13 @@ def fit_power_law(
         x = h**-bb
         coef, *_ = np.linalg.lstsq(np.c_[np.ones_like(x), x], y, rcond=None)
         a, c = float(coef[0]), float(coef[1])
-        if a < floor_min:  # refit c with the floor pinned
+        pinned = a < floor_min
+        if pinned:  # refit c with the floor pinned
             a = floor_min
             c = float(np.dot(x, y - a) / max(np.dot(x, x), 1e-12))
         sse = float(((a + c * x - y) ** 2).sum())
         if best is None or sse < best.sse:
-            best = PowerLaw(a, c, float(bb), h0, sse)
+            best = PowerLaw(a, c, float(bb), h0, sse, bool(pinned))
     assert best is not None
     return best
 
@@ -94,7 +96,31 @@ class Prior:
         }
 
 
-def prior_from_ladder(ladder_hours: Sequence[float], ladder_wer: Sequence[float], zero_shot_wer: float) -> Prior:
-    """Fit the published ladder, then place the zero-shot checkpoint on it as an h-equivalent."""
-    law = fit_power_law(ladder_hours, ladder_wer)
+def prior_from_ladder(
+    ladder_hours: Sequence[float], ladder_wer: Sequence[float], zero_shot_wer: float, b: float | None = None
+) -> Prior:
+    """Fit the published ladder (``b`` fixed if given), then place the zero-shot checkpoint on it as an h-equivalent."""
+    law = fit_power_law(ladder_hours, ladder_wer, b=b)
     return Prior(law, zero_shot_wer, law.h_equivalent(zero_shot_wer))
+
+
+def rederive_prior(
+    ladder_hours: Sequence[float],
+    ladder_wer: Sequence[float],
+    zero_shot_wer: float,
+    rung_hours: Sequence[float],
+    full_hours: float,
+    stated_b: float,
+) -> dict[str, Any]:
+    """The prior's predictions at the pool size actually used, under the stated exponent and the refit one.
+
+    The plan stated its full-run numbers at 98 h; the clean pool is larger, so the 64 h -> full prediction the
+    full arm is compared with has to be recomputed at the real size. Pre-registered stated values are untouched.
+    """
+    return {
+        "full_hours": float(full_hours),
+        "stated_b": prior_from_ladder(ladder_hours, ladder_wer, zero_shot_wer, b=stated_b).summary(
+            rung_hours, full_hours
+        ),
+        "refit": prior_from_ladder(ladder_hours, ladder_wer, zero_shot_wer).summary(rung_hours, full_hours),
+    }

@@ -364,6 +364,13 @@ with tabs[0]:
             "runs the same ladder now and checks that the extrapolation method can be trusted."
         )
 
+
+def _rho_txt(v: dict | None) -> str:
+    if not v or "rho" not in v:
+        return "—"
+    return f"{v['rho']:.3f} ({v['rho_ci'][0]:.3f}–{v['rho_ci'][1]:.3f})"
+
+
 # ---------------------------------------------------------------- design
 with tabs[1]:
     st.header("Why a 478-clip slice, and how precise it is")
@@ -445,10 +452,10 @@ with tabs[1]:
                     "full test (measured)": f"±{np.mean(list(fu['paired_dialect_half_width'].values())):.2f}",
                 },
                 {
-                    "quantity": "Intra-speaker correlation ρ",
+                    "quantity": "Intra-speaker correlation ρ (zero-shot model)",
                     "plan claim": "0.2–0.6",
-                    "slice (measured)": "—",
-                    "full test (measured)": f"{dc['icc_rho']:.3f}",
+                    "slice (measured)": _rho_txt(dc.get("speaker_variance_slice")),
+                    "full test (measured)": _rho_txt(dc.get("speaker_variance")),
                 },
             ]
         )
@@ -462,11 +469,37 @@ with tabs[1]:
             )
         with b:
             st.markdown(
-                f"**Correction to the plan.** Measured ρ is {dc['icc_rho']:.2f}, not 0.2–0.6, so clips from "
-                "one speaker are nearly independent for this model. Going to the full test set halves the "
-                f"per-dialect interval (±{sl['dialect_half_width_mean']:.1f} → ±{fu['dialect_half_width_mean']:.1f}) "
-                "rather than trimming 0.6 points. Small contrasts (the 64 h → full gain) should be confirmed "
-                "on the full test set."
+                "**ρ depends on the model.** For the zero-shot model, ρ is small, so its clips are nearly "
+                "independent. The fine-tuned arms (table below) sit at the low end of the plan's 0.2–0.6 range, "
+                "so their clips are not independent, and their contrasts are wider than the zero-shot pair's. "
+                "The rest of the test set is sealed: a contrast the slice cannot resolve is read on the dev slice, "
+                "or reported as inconclusive."
+            )
+        sv_rows = []
+        for t, ts in summary["tracks"].items():
+            for arm, v in (ts.get("speaker_variance") or {}).items():
+                if "tau_pts" not in v:
+                    continue
+                sv_rows.append(
+                    {
+                        "track": t,
+                        "arm": ARM_LABEL.get(arm, arm),
+                        "τ, WER pts (95% CI)": f"{v['tau_pts']:.2f} ({v['tau_pts_ci'][0]:.2f}–{v['tau_pts_ci'][1]:.2f})",
+                        "ρ (95% CI)": _rho_txt(v),
+                        "τ² truncated at 0": f"{v['truncation_rate']:.0%} of draws",
+                        "mean shrinkage": f"{v['mean_shrinkage']:.2f}",
+                        "design effect (measured)": f"{v['deff_empirical']:.2f}",
+                    }
+                )
+        if sv_rows:
+            st.markdown("**Speaker spread per arm, on the slice**")
+            st.dataframe(pd.DataFrame(sv_rows), hide_index=True, width="stretch")
+            st.caption(
+                "τ: between-speaker SD of WER, a positive-part moment estimator with the within-speaker noise "
+                "pooled over speakers (shrinkage). 'Truncated' is how often a bootstrap draw put τ² at 0: high "
+                "values mean the slice cannot tell speaker spread from noise. Mean shrinkage is how far each "
+                "speaker's WER is pulled towards the pooled WER (1 = no speaker signal). Design effect: speaker "
+                "bootstrap variance over clip bootstrap variance."
             )
         st.markdown("**Design-effect calculator**")
         rho = st.slider("Assumed intra-speaker correlation ρ", 0.0, 0.8, float(round(dc["icc_rho"], 2)), 0.01)
@@ -624,6 +657,31 @@ with tabs[3]:
         "(42.6 / 28.1 / 25.4 / 22.9 at 1 / 10 / 20 / 40 h); h₀ places the zero-shot checkpoint on that curve. "
         "Refit values are computed here; 'plan states' are the values written in the plan, tested as stated."
     )
+    rd = pr.get("rederived")
+    if rd:
+        st.markdown(f"**Prior re-derived at the real pool, {rd['full_hours']:.2f} h** (the plan's full run was 98 h)")
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "law": name,
+                        "b": round(p["law"]["b"], 3),
+                        "h-equivalent (h)": round(p["h_equiv"], 1),
+                        "gain by 64 h": round(p["gain_64h"], 2),
+                        "64 h → full": round(p["gain_full_over_64h"], 2),
+                        "share of available gain at 64 h": f"{p['share_captured_at_top_rung']:.0%}",
+                        "floor pinned": p["law"].get("pinned", False),
+                    }
+                    for name, p in (("stated b = 0.32", rd["stated_b"]), ("refit", rd["refit"]))
+                ]
+            ),
+            hide_index=True,
+            width="stretch",
+        )
+        st.caption(
+            "At 155.89 h the prior predicts 64 h → full buys about twice the 0.74 the plan states for 98 h. "
+            "M5 keeps the stated number as pre-registered; M5b tests the re-derived one."
+        )
 
     law = pr["refit"]["law"]
     heq = pr["refit"]["h_equiv"]
@@ -710,7 +768,9 @@ with tabs[3]:
             unsafe_allow_html=True,
         )
         st.caption(
-            f"Fitted exponent b = {v['law']['b']:.2f} (95% CI {v['b_ci'][0]:.2f}–{v['b_ci'][1]:.2f}). "
+            f"Fitted exponent b = {v['law']['b']:.2f} (95% CI {v['b_ci'][0]:.2f}–{v['b_ci'][1]:.2f}); "
+            f"{v.get('n_points', '?')} points for 3 parameters; floor pinned at 0 in "
+            f"{v.get('floor_pin_rate', float('nan')):.1%} of bootstrap draws. "
             "The published figure is on the full RESPIN test set with its own scorer; ours is the 478-clip slice "
             "with this repo's normaliser."
         )

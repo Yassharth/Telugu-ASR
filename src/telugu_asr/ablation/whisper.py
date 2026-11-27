@@ -238,8 +238,13 @@ def decode(
     out_dir: str | Path,
     tcfg: dict[str, Any],
     meta: dict[str, Any] | None = None,
+    slice_name: str = "test",
+    slice_sha256: str | None = None,
 ) -> Path:
-    """Greedy decoding of ``utts`` -> ``hyps.jsonl``; marks the arm done."""
+    """Greedy decoding of ``utts`` -> ``hyps.jsonl`` (test slice; marks the arm done) or ``hyps_<slice>.jsonl``.
+
+    The slice's hash is recorded under ``meta["slices"][slice_name]`` so analysis can check which clips were scored.
+    """
     import torch
     from transformers import WhisperForConditionalGeneration, WhisperProcessor
 
@@ -263,7 +268,8 @@ def decode(
         num_workers=min(4, int(tcfg.get("num_workers", 4))),
     )
     t0 = time.time()
-    tmp = out / "hyps.jsonl.part"
+    final = out / ("hyps.jsonl" if slice_name == "test" else f"hyps_{slice_name}.jsonl")
+    tmp = final.with_name(final.name + ".part")
     with tmp.open("w", encoding="utf-8") as fh, torch.inference_mode():
         for batch in loader:
             feats = batch["input_features"].to(device, dtype=model.dtype)
@@ -276,17 +282,26 @@ def decode(
             )
             for uid, text in zip(batch["ids"], proc.batch_decode(gen, skip_special_tokens=True), strict=True):
                 fh.write(json.dumps({"id": uid, "hyp": normalize_for_mt(text)}, ensure_ascii=False) + "\n")
-    tmp.replace(out / "hyps.jsonl")
-    meta.update(
-        {
-            "status": "done",
-            "decode_wall_s": time.time() - t0,
-            "decoded": len(utts),
-            "finished": time.strftime("%Y-%m-%d %H:%M:%S"),
-        }
-    )
+    tmp.replace(final)
+    record = {
+        "file": final.name,
+        "n": len(utts),
+        "sha256": slice_sha256,
+        "decode_wall_s": time.time() - t0,
+        "finished": time.strftime("%Y-%m-%d %H:%M:%S"),
+    }
+    meta.setdefault("slices", {})[slice_name] = record
+    if slice_name == "test":
+        meta.update(
+            {
+                "status": "done",
+                "decode_wall_s": record["decode_wall_s"],
+                "decoded": len(utts),
+                "finished": record["finished"],
+            }
+        )
     _write_meta(out, meta)
-    return out / "hyps.jsonl"
+    return final
 
 
 class Transcriber:

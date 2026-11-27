@@ -3,9 +3,16 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from telugu_asr.ablation.analysis import JointBootstrap, _verdict, fit_draws, stratified_weights
-from telugu_asr.ablation.design import build_slice, half_width_ratio, hours_of, rung_order, take_hours
-from telugu_asr.ablation.scaling import fit_power_law, prior_from_ladder
+from telugu_asr.ablation.analysis import (
+    JointBootstrap,
+    _verdict,
+    fit_draws,
+    fit_draws_pinned,
+    speaker_variance,
+    stratified_weights,
+)
+from telugu_asr.ablation.design import build_slice, half_width_ratio, hours_of, rung_order, slice_hash, take_hours
+from telugu_asr.ablation.scaling import fit_power_law, prior_from_ladder, rederive_prior
 from telugu_asr.data.manifest import Utterance
 
 
@@ -85,6 +92,63 @@ def test_joint_bootstrap_paired_interval_is_narrower_than_level() -> None:
     lv = jb.level("a")
     assert c["delta"] < 0 and c["ci"][1] < 0
     assert c["half_width"] < (lv["ci"][1] - lv["ci"][0]) / 2 / 3
+
+
+def test_per_speaker_slice_is_stable_under_other_speakers_changes() -> None:
+    utts = _utts(n_spk=10, per=8)
+    full = {u.id for u in build_slice(utts, 3, seed=5)}
+    without_s0 = {u.id for u in build_slice([u for u in utts if u.speaker != "s0"], 3, seed=5)}
+    assert without_s0 == {i for i in full if not i.startswith("u0_")}
+    old = {u.id for u in build_slice([u for u in utts if u.speaker != "s0"], 3, seed=5, scheme="global_rng")}
+    assert old != {
+        i for i in {u.id for u in build_slice(utts, 3, seed=5, scheme="global_rng")} if not i.startswith("u0_")
+    }
+    assert len(build_slice(utts, None, seed=5)) == len(utts)
+    with pytest.raises(ValueError):
+        build_slice(utts, 3, scheme="nope")
+
+
+def test_slice_hash_ignores_order_and_sees_membership() -> None:
+    assert slice_hash(["b", "a"]) == slice_hash(["a", "b"])
+    assert slice_hash(["a", "b"]) != slice_hash(["a", "c"])
+
+
+def _sim(tau: float, n_spk: int = 120, per: int = 15, words: int = 12, seed: int = 0) -> tuple[list[Utterance], dict]:
+    rng = np.random.default_rng(seed)
+    utts, hyps = [], {}
+    for s in range(n_spk):
+        p = float(np.clip(rng.normal(0.25, tau), 0.01, 0.99))
+        for k in range(per):
+            e = int(rng.binomial(words, p))
+            uid = f"u{s}_{k}"
+            utts.append(Utterance(uid, "/x.wav", " ".join(["a"] * words), 3.0, f"s{s}", f"D{s % 4 + 1}"))
+            hyps[uid] = " ".join(["x"] * e + ["a"] * (words - e))
+    return utts, hyps
+
+
+def test_speaker_variance_recovers_tau_and_flags_truncation() -> None:
+    utts, hyps = _sim(0.06)
+    v = speaker_variance(utts, hyps, n_boot=300)
+    assert 4.0 < v["tau_pts"] < 8.0 and v["tau_pts_ci"][0] < 6.0 < v["tau_pts_ci"][1]
+    assert v["truncation_rate"] == 0.0 and v["deff_empirical"] > 1.5
+    assert 0 < v["mean_shrinkage"] < 1
+    flat = speaker_variance(*_sim(0.0), n_boot=300)
+    assert flat["tau_pts"] < 2.0 and flat["truncation_rate"] > 0.2 and flat["mean_shrinkage"] > 0.8
+
+
+def test_floor_pinning_is_reported() -> None:
+    h = [4.0, 16.0, 64.0]
+    y = np.array([[40.0, 20.0, 5.0], [30.0, 26.0, 23.0]])  # first draw wants a negative floor
+    params, pinned = fit_draws_pinned(h, y)
+    assert pinned.tolist() == [True, False] and params[0, 0] == 0.0
+    assert fit_power_law(h, y[0]).pinned and not fit_power_law(h, y[1]).pinned
+
+
+def test_rederived_prior_uses_the_real_pool_and_the_stated_exponent() -> None:
+    rd = rederive_prior([1, 10, 20, 40], [42.6, 28.1, 25.4, 22.9], 26.9, [4, 16, 64], 155.89, 0.32)
+    assert rd["stated_b"]["law"]["b"] == pytest.approx(0.32)
+    at98 = prior_from_ladder([1, 10, 20, 40], [42.6, 28.1, 25.4, 22.9], 26.9, b=0.32).summary([4, 16, 64], 98)
+    assert rd["stated_b"]["gain_full_over_64h"] > at98["gain_full_over_64h"] > 0
 
 
 def test_verdicts() -> None:

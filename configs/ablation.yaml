@@ -8,6 +8,22 @@ slice:
   seed: 13
   out: data/ablation/slice_test.jsonl
   exclude: [runs/check_audio/train_noisy.bad.jsonl]   # any id listed here is never sampled
+  # FROZEN. Drawn with the original global-RNG scheme; every arm is scored on exactly these ids.
+  # The rest of the test set (1,748 clips) is SEALED: no fine-tuned arm is decoded on it until a final config is chosen.
+  # Re-drawing with per-speaker seeds would move 374 of the 478 clips across that seal, so this slice keeps its scheme.
+  scheme: global_rng
+  sha256: e4995793f73d174ad784359db7d4b2c545aab40ee6c90a7f6c98c8f180a02900
+
+# Second, independent read-out slice for contrasts below the test slice's resolution (64 h -> full).
+# RESPIN dev: 80 speakers, no speaker shared with train or test; nothing trains or selects on it.
+dev_slice:
+  source: data/manifests/respin_te_dev.jsonl
+  per_speaker: null           # all clips: 1,438 (about 18 per speaker)
+  seed: 13
+  scheme: per_speaker         # each speaker's draw depends only on (seed, speaker)
+  out: data/ablation/slice_dev.jsonl
+  exclude: [runs/check_audio/train_noisy.bad.jsonl]
+  sha256: e1ab68d02c9ef5d5d03fd3b7f97c21f61d1640fc571d90e4ff9c876b8a2c370e
 
 rungs:
   pool: data/manifests/respin_te_train_small.clean.jsonl   # check-audio clean train_small (155.9 h)
@@ -42,6 +58,7 @@ prior:
   ladder_wer: [42.6, 28.1, 25.4, 22.9]
   zero_shot_wer: 26.9         # the pilot's zero-shot WER that anchors the h-equivalent
   full_hours: 98              # as written in the plan; the clean train_small pool is 155.9 h
+  full_hours_actual: 155.89   # the pool the full arm actually trains on: the prior is re-derived here (rule M5b)
   # The claim as written in the plan, kept verbatim for the falsification test:
   stated: {b: 0.32, h_equiv: 14, gain_64h: 5.1, available: 5.8, gain_full_over_64h: 0.74}
 
@@ -119,3 +136,24 @@ rules:
     track: V
     title: Ladder extrapolates to the published RESPIN endpoint
     expect: endpoint          # PASS if the fitted WER at 155.89 h is within 27.82 +- 2.0
+
+  # Added 2026-11-27, after V1-V3 and the 64 h -> full result on the test slice, before the r64_long arm
+  # finished and before anything was decoded on the dev slice. Thresholds above are unchanged.
+  - id: M5b
+    track: M
+    title: Prior, re-derived at the real 155.89 h pool, predicts the 64 h -> full gain
+    contrast: [r64, full]
+    expect: prior_gain
+    prior_key: gain_full_over_64h
+    prior_source: rederived   # stated b = 0.32 law evaluated at full_hours_actual; the refit law is shown beside it
+  - id: V4
+    track: V
+    title: Data-limited or step-limited at 64 h (Whisper)
+    contrast: [r64, r64_long]
+    expect: classify          # CI upper < 0 -> step-limited: the 64 h headline then has a competing explanation
+  - id: V5
+    track: V
+    title: The full pool beats 64 h (Whisper), dev slice
+    contrast: [r64, full]
+    slice: dev
+    expect: negative          # INCONCLUSIVE is an accepted outcome: the slice may not resolve a < 1-point gain

@@ -13,5 +13,6 @@ GRID: dict[str, tuple[str | None, int]] = {
 }
 TRACK_ARMS: dict[str, list[str]] = {
     "M": ["zs", "r4", "r16", "r64", "r64_long", "full"],
-    "V": ["zs", "r4", "r16", "r64", "full"],  # full: held out of the fit, checks the V3 extrapolation directly
+    # full: held out of the fit, checks V3 directly. r64_long: 4x steps on 64 h, separates data- from step-limited (V4)
+    "V": ["zs", "r4", "r16", "r64", "r64_long", "full"],
 }

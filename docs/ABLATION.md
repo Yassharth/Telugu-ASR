@@ -12,7 +12,7 @@ Pre-registered rules and every setting are in `configs/ablation.yaml`; the super
 | Read-out | Paired contrasts (B − A) on identical clips, joint speaker bootstrap stratified by dialect | The speaker effect cancels, so contrasts are about 3× tighter than levels |
 | Data rungs | 4 / 16 / 64 h, nested, dialect-balanced, from the check-audio-clean `train_small` (155.9 h) | 4× spacing clears the paired noise floor |
 | Compute | Every rung trains exactly S = 2,500 steps at effective batch 16 | A 64 h rung costs what a 4 h rung costs |
-| Length arm | 64 h at 4×S | Tells data-limited from step-limited (rule M3) |
+| Length arm | 64 h at 4×S | Tells data-limited from step-limited (rules M3, V4) |
 | Confirmatory | Full pool at S | Tests the prior's "the full run buys little" claim (M5) |
 | Track M | Telugu-only IndicConformer (NeMo) | The model we will ship |
 | Track V | Whisper-small, the same ladder plus the full pool (held out of the fit) | Ungated; validates the extrapolation against the published RESPIN endpoint (27.82 WER at 155.89 h, ± 2.0) |
@@ -26,23 +26,41 @@ No arm is tuned or checkpoint-selected on the slice: each arm's final weights ar
 | Absolute WER half-width | ±2.3 | ±1.87 | ±0.93 |
 | Per-dialect half-width | ±4.3 → ±3.7 | ±3.71 | ±1.85 |
 | Paired contrast half-width | ±0.7–1.0 | ±0.61 | ±0.32 |
-| Intra-speaker ρ | 0.2–0.6 | — | 0.03 |
+| Intra-speaker ρ, zero-shot model | 0.2–0.6 | 0.085 (0–0.195) | 0.042 (0.021–0.063) |
+| Intra-speaker ρ, fine-tuned Whisper arms | 0.2–0.6 | 0.15–0.20 (0.05–0.28) | sealed |
 
-The contrast argument holds. The "precision is capped by speaker clusters" argument does not: with ρ ≈ 0.03,
-clips are nearly independent, and the full test set halves the per-dialect interval. Any contrast smaller than
-about 1 point (the 64 h → full gain is predicted at 0.7–0.9) should be confirmed on the full test set.
+The contrast argument holds. ρ depends on the model: the zero-shot model's clips are nearly independent, but
+the fine-tuned arms' are not, so their contrasts are wider (0.9–1.6). τ, ρ and the design effect come from
+`speaker_variance` in `ablation/analysis.py`. That is a positive-part moment estimator with pooled (shrunk)
+within-speaker noise; it reports bootstrap intervals and how often τ² is truncated at 0. Details are in
+[ABLATION_RESULTS.md](ABLATION_RESULTS.md#speaker-variance-τ-with-shrinkage). The test clips outside the slice
+are sealed. A contrast the slice cannot resolve is read on the dev slice (rule V5) or reported as inconclusive.
+
+## Slices
+
+| Slice | Clips | Scheme | Use |
+|---|---|---|---|
+| Test (frozen) | 478, ≤ 3 per test speaker | Original global RNG, kept so no clip crosses the seal | Every rule except V5 |
+| Sealed test | the other 1,748 | – | Nothing until a final configuration is chosen |
+| Dev | all 1,438 dev clips, 80 speakers | Per-speaker seeds (sha256 of seed and speaker) | V5: contrasts below the test slice's resolution |
+
+Both slices are pinned by a sha256 of their sorted ids in the config. `ablation slice` and `run-v` refuse a
+draw or a file that does not match, and analysis rejects an arm decoded on a different hash.
 
 ## Prior
 
 Fitting WER = a + c·h^−b to the published IndicWav2Vec Telugu ladder (42.6/28.1/25.4/22.9 at 1/10/20/40 h)
-gives b = 0.27 and places the 26.9 zero-shot at ~13 h-equivalent. It predicts a 5.8-point gain by 64 h and
-0.9 more from 64 h to 98 h. The plan states b ≈ 0.32, 5.1 and 0.74. Rules M4 and M5 test the stated numbers
-and show the refit beside them.
+gives b = 0.27 and places the 26.9 zero-shot at ~13 h-equivalent. The plan states b ≈ 0.32, 5.1 by 64 h, and
+0.74 for 64 h → 98 h. The full arm trains on 155.89 h, not 98 h. Re-derived there, the prior predicts 64 h → full
+buys 1.56 points (stated b) or 1.82 (refit). Rules M4 and M5 test the stated numbers as pre-registered; M5b tests
+the re-derived one. Each fit reports whether its floor was pinned at 0, and the bootstrap reports how often.
 
 ## Running
 
 ```powershell
-telugu-asr ablation slice                 # data/ablation/slice_test.jsonl
+telugu-asr ablation slice                 # data/ablation/slice_test.jsonl (checks the pinned hash)
+telugu-asr ablation slice --which dev     # data/ablation/slice_dev.jsonl
+telugu-asr ablation run-v --arm all --slice dev   # decode trained arms on the dev slice (no training)
 telugu-asr ablation rungs                 # data/ablation/rung_{4h,16h,64h,full}.jsonl + rungs.json
 telugu-asr ablation plan                  # grid, status, commands
 telugu-asr ablation run-v --arm all       # Track V on the local GPU (~40 min per trained arm on an RTX 4070)

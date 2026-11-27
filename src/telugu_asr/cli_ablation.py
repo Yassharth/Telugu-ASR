@@ -25,17 +25,45 @@ def _cfg(args: argparse.Namespace) -> dict[str, Any]:
     return load_yaml(args.config)
 
 
+SLICE_KEYS = {"test": "slice", "dev": "dev_slice"}
+
+
+def _slice_cfg(cfg: dict[str, Any], name: str) -> dict[str, Any]:
+    key = SLICE_KEYS.get(name)
+    if not key or key not in cfg:
+        raise SystemExit(f"no slice {name!r} in the config (expected one of {sorted(SLICE_KEYS)})")
+    return dict(cfg[key])
+
+
 def _cmd_slice(args: argparse.Namespace) -> int:
-    from telugu_asr.ablation.design import build_slice, read_ids
+    from telugu_asr.ablation.design import build_slice, read_ids, slice_hash
     from telugu_asr.data.manifest import read_manifest, write_manifest
 
-    s = _cfg(args)["slice"]
+    s = _slice_cfg(_cfg(args), args.which)
+    per = s.get("per_speaker")
     utts = build_slice(
-        read_manifest(s["source"]), int(s["per_speaker"]), int(s["seed"]), read_ids(s.get("exclude", []))
+        read_manifest(s["source"]),
+        None if per is None else int(per),
+        int(s["seed"]),
+        read_ids(s.get("exclude", [])),
+        str(s.get("scheme", "per_speaker")),
     )
+    digest = slice_hash(u.id for u in utts)
+    pinned = s.get("sha256")
+    if pinned and digest != pinned and not args.force:
+        print(
+            f"refusing to write {s['out']}: the draw hashes to {digest[:12]}, the config pins {pinned[:12]}. "
+            "Arms were scored on the pinned slice; a new draw would move clips across the sealed set. "
+            "Pass --force only for a deliberately new slice (and give it a new name).",
+            file=sys.stderr,
+        )
+        return 1
     write_manifest(utts, s["out"])
     spk = {u.speaker for u in utts}
-    print(f"slice: {len(utts)} clips from {len(spk)} speakers -> {s['out']}")
+    side = {"slice": args.which, "n": len(utts), "n_speakers": len(spk), "sha256": digest, "scheme": s.get("scheme")}
+    Path(str(s["out"]) + ".sha256.json").write_text(json.dumps(side, indent=2), encoding="utf-8")
+    state = "matches the pinned hash" if pinned == digest else "not pinned yet: copy it into the config"
+    print(f"{args.which} slice: {len(utts)} clips from {len(spk)} speakers -> {s['out']}  sha256 {digest} ({state})")
     return 0
 
 
@@ -118,15 +146,31 @@ def _cmd_plan(args: argparse.Namespace) -> int:
 def _cmd_run_v(args: argparse.Namespace) -> int:
     from telugu_asr.ablation import TRACK_ARMS
     from telugu_asr.ablation import whisper as wh
-    from telugu_asr.ablation.design import hours_of
+    from telugu_asr.ablation.design import hours_of, slice_hash
     from telugu_asr.data.manifest import read_manifest
 
     cfg = _cfg(args)
     tcfg = cfg["tracks"]["V"]
     arms = TRACK_ARMS["V"] if args.arm == "all" else [args.arm]
-    slice_utts = read_manifest(cfg["slice"]["out"])
+    scfg = _slice_cfg(cfg, args.slice)
+    slice_utts = read_manifest(scfg["out"])
+    digest = slice_hash(u.id for u in slice_utts)
+    if scfg.get("sha256") and digest != scfg["sha256"]:
+        raise SystemExit(f"{scfg['out']} hashes to {digest[:12]}, the config pins {scfg['sha256'][:12]}; not decoding")
     for arm in arms:
         out = Path(ROOT) / "V" / arm
+        if args.slice != "test":  # extra slice: decode an existing arm only, never train for it
+            if arm != "zs" and not (out / "model").exists():
+                print(f"V/{arm}: no trained model yet, skipping the {args.slice} slice")
+                continue
+            done = (out / f"hyps_{args.slice}.jsonl").exists()
+            if done and not args.force:
+                print(f"V/{arm}: {args.slice} slice already decoded, skipping (pass --force to redo)")
+                continue
+            model_path = tcfg["model_id"] if arm == "zs" else str(out / "model")
+            print(f"V/{arm}: decoding {len(slice_utts)} {args.slice}-slice clips with {model_path}")
+            wh.decode(slice_utts, model_path, out, tcfg, None, args.slice, digest)
+            continue
         if _status("V", arm) == "done" and not args.force:
             print(f"V/{arm}: done, skipping (pass --force to rerun)")
             continue
@@ -145,7 +189,7 @@ def _cmd_run_v(args: argparse.Namespace) -> int:
                 wh.train(utts, out, tcfg, steps, int(cfg["rungs"]["seed"]), meta)
             model_path = str(out / "model")
         print(f"V/{arm}: decoding {len(slice_utts)} slice clips with {model_path}")
-        wh.decode(slice_utts, model_path, out, tcfg, meta)
+        wh.decode(slice_utts, model_path, out, tcfg, meta, "test", digest)
     return 0
 
 
@@ -194,14 +238,20 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     ab = sub.add_parser("ablation", help="ASR fine-tuning ablation (slice, rungs, arms, contrasts)")
     ab.add_argument("--config", default="configs/ablation.yaml")
     s = ab.add_subparsers(dest="ablation_cmd", required=True)
-    s.add_parser("slice").set_defaults(fn=_cmd_slice)
+    sl = s.add_parser("slice")
+    sl.add_argument("--which", choices=sorted(SLICE_KEYS), default="test")
+    sl.add_argument("--force", action="store_true", help="write even if the draw differs from the pinned sha256")
+    sl.set_defaults(fn=_cmd_slice)
     r = s.add_parser("rungs")
     r.add_argument("--no-token-filter", action="store_true", help="skip the Whisper label-length filter")
     r.set_defaults(fn=_cmd_rungs)
     s.add_parser("plan").set_defaults(fn=_cmd_plan)
     v = s.add_parser("run-v")
-    v.add_argument("--arm", required=True, choices=["zs", "r4", "r16", "r64", "full", "all"])
+    v.add_argument("--arm", required=True, choices=["zs", "r4", "r16", "r64", "r64_long", "full", "all"])
     v.add_argument("--force", action="store_true")
+    v.add_argument(
+        "--slice", choices=sorted(SLICE_KEYS), default="test", help="dev: decode trained arms on the dev slice only"
+    )
     v.set_defaults(fn=_cmd_run_v)
     n = s.add_parser("nemo-plan")
     n.add_argument("--nemo-path", help="local .nemo file (default: the HF checkpoint id)")

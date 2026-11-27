@@ -14,6 +14,20 @@ All notable changes to this project are documented here. The format follows
 - Streamlit supervisor dashboard: `app/ablation_dashboard.py`, with live GPU memory and utilisation.
 - `docs/ABLATION_RESULTS.md`: Track V (Whisper-small) results. 4/16/64 h/full give 46.6/35.9/30.1/29.5 WER on the
   slice; V1–V3 pass. Track V now includes the full-pool arm (`run-v --arm full`), held out of the scaling fit.
+- Ablation estimators:
+  - `speaker_variance`: τ by a positive-part moment estimator with pooled (shrunk) within-speaker noise, reported
+    with bootstrap intervals, the τ² truncation rate, empirical-Bayes shrinkage and a measured design effect.
+  - The floor-pinning rate of the scaling fits.
+  - The prior re-derived at the real 155.89 h pool (rule M5b).
+  - Per-speaker slice seeding and sha256 slice hashes, checked by `slice`, `run-v` and `analyze`.
+  - A dev slice (`slice --which dev`, `run-v --slice dev`).
+  - Rules V4 (r64_long, data- or step-limited) and V5 (64 h → full on the dev slice).
+
+### Corrected
+- The ablation's ρ ≈ 0.03 holds for the zero-shot model only. Fine-tuned Whisper arms measure ρ ≈ 0.15–0.20.
+- The prior's 64 h → full prediction is 1.6–1.8 points at 155.89 h, not 0.74 (which was for 98 h).
+- `docs/ABLATION_RESULTS.md` no longer proposes decoding the sealed test clips; 64 h → full is inconclusive on
+  the test slice.
 - `docs/RESULTS.md`: zero-shot WER baseline on RESPIN and OpenSLR-66.
 - MIT licence (`LICENSE`, `license = "MIT"` in `pyproject.toml`, `CITATION.cff`).
 - `check-audio` command: decodes every file in a manifest and lists silent, unreadable, too-short
