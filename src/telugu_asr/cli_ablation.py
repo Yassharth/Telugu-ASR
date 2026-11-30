@@ -113,8 +113,9 @@ def _arm_spec(cfg: dict[str, Any], arm: str) -> tuple[str | None, int]:
 
     rung, mult = GRID[arm]
     steps = int(cfg["budget"]["steps"])
-    if arm == "r64_long":
+    if arm.endswith("_long"):
         mult = int(cfg["budget"]["long_multiplier"])
+    if arm == "r64_long":
         rung = f"{int(cfg['budget']['long_rung'])}h"
     return rung, steps * mult
 
@@ -235,6 +236,8 @@ def _cmd_analyze(args: argparse.Namespace) -> int:
 
 
 def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    from telugu_asr.ablation import TRACK_ARMS
+
     ab = sub.add_parser("ablation", help="ASR fine-tuning ablation (slice, rungs, arms, contrasts)")
     ab.add_argument("--config", default="configs/ablation.yaml")
     s = ab.add_subparsers(dest="ablation_cmd", required=True)
@@ -247,7 +250,7 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     r.set_defaults(fn=_cmd_rungs)
     s.add_parser("plan").set_defaults(fn=_cmd_plan)
     v = s.add_parser("run-v")
-    v.add_argument("--arm", required=True, choices=["zs", "r4", "r16", "r64", "r64_long", "full", "all"])
+    v.add_argument("--arm", required=True, choices=[*TRACK_ARMS["V"], "all"])
     v.add_argument("--force", action="store_true")
     v.add_argument(
         "--slice", choices=sorted(SLICE_KEYS), default="test", help="dev: decode trained arms on the dev slice only"

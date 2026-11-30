@@ -22,7 +22,7 @@ from telugu_asr.ablation.scaling import B_GRID, fit_power_law, prior_from_ladder
 from telugu_asr.data.manifest import Utterance, read_hypotheses, read_manifest
 from telugu_asr.eval.metrics import word_counts
 
-ARM_ORDER = ["zs", "r4", "r16", "r64", "r64_long", "full"]
+ARM_ORDER = ["zs", "r4", "r16", "r64", "r64_long", "full", "full_long"]
 
 
 @dataclass(slots=True)
