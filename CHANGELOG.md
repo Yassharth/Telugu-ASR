@@ -25,6 +25,9 @@ All notable changes to this project are documented here. The format follows
 - Track V results for V4 and V5. V4: step-limited, because 64 h at 10,000 steps beats 2,500 steps by 2.49 WER
   (test) and 1.79 (dev). V5: inconclusive, +0.16 (−0.45 … +0.72) on the dev slice. The ablation therefore
   no longer supports "64 h is enough data".
+- Track V `full_long` arm (full pool at 10,000 steps) and rule V6. V6 passes: at 10,000 steps the full pool beats
+  64 h by 2.54 WER on the dev slice (−3.17 … −1.89). Full-pool Whisper-small at 10,000 steps reaches 24.7 on the
+  test slice and 22.3 on dev.
 
 ### Corrected
 - The ablation's ρ ≈ 0.03 holds for the zero-shot model only. Fine-tuned Whisper arms measure ρ ≈ 0.15–0.20.

@@ -13,13 +13,15 @@ Arms trained 2026-11-25 on one RTX 4070 (12 GB); estimators revised 2026-11-27. 
 | Track V rules V1–V3 | Pass |
 | V4: is 64 h data-limited or step-limited? | **Step-limited.** 64 h at 10,000 steps beats 64 h at 2,500 by 2.49 (test) and 1.79 (dev). |
 | V5: 64 h → full on the dev slice | **Inconclusive**, as allowed: +0.16 (−0.45 … +0.72). |
+| V6: 64 h → full, both at 10,000 steps, dev slice | **Pass.** The full pool beats 64 h by 2.54 (−3.17 … −1.89) once steps are not binding. |
 
 **What can be said now.** On Whisper-small, more data helps strongly up to 64 h (46.6 → 35.9 → 30.1 WER), and
 the 4/16/64 h curve lands on the published RESPIN endpoint. Three things cannot be said:
-- *That 64 h is enough data.* At 2,500 steps the binding constraint is training, not data. Four times the steps
-  on the same 64 h buys 1.8–2.5 points, while 2.4× the data at the same steps buys nothing measurable (dev: any
-  gain is under 0.45). The flat 64 h → full step says the model never used the extra data, not that it was not
-  needed. The data-vs-steps question at 64 h → full is open until a full-pool arm trains at 10,000 steps.
+- *That 64 h is enough data.* V6 refutes it. At 2,500 steps the binding constraint is training: four times
+  the steps on the same 64 h buys 1.8–2.5 points, while 2.4× the data buys nothing measurable (V5). At 10,000
+  steps the full pool beats 64 h by 2.54 on the dev slice (V6), and by 3.0 on the test slice. The flat
+  64 h → full step at 2,500 steps meant the model never used the extra data, not that it was not needed.
+  Data and steps interact: 4× steps buys 1.8 points on 64 h but 4.5 on the full pool (dev).
 - *That the 4/16/64 h curve is a data-scaling law.* It is a fixed-compute curve. The 4 h rung sees its data
   about 17 times, the 64 h rung about 0.6 times, so the curve mixes data and passes.
 - *That the prior predicted the full-run gain.* Re-derived at the real 155.89 h pool, the prior predicts 1.6–1.8
@@ -50,6 +52,7 @@ Each 2,500-step arm took 41 minutes and peaked at 6.3 GB of GPU memory (PyTorch 
 | V3 | 4/16/64 h curve predicts the published endpoint (27.82 at 155.89 h, ± 2.0) | 27.92 predicted | 25.2 … 30.6 | **PASS** |
 | V4 | Data- or step-limited at 64 h (64 h at 4× steps) | −2.49 WER | −3.99 … −0.98 | **STEP-LIMITED** |
 | V5 | Full pool beats 64 h, dev slice | +0.16 WER | −0.45 … +0.72 | **INCONCLUSIVE** |
+| V6 | Full pool beats 64 h once both train 10,000 steps, dev slice | −2.54 WER | −3.17 … −1.89 | **PASS** |
 | *64 h → full, test slice (no rule)* | | *−0.60* | *−1.52 … +0.28* | *inconclusive* |
 
 V4 and V5 (and M5b) were added on 2026-11-27, before r64_long finished and before anything was decoded on
@@ -65,6 +68,7 @@ the dev slice. No earlier threshold was changed.
 | 64 h | 64.0 | 30.1 | 27.9–32.5 | 29.6 | 27.7 | 34.0 | 29.4 | 6.3 (2.6–13.4) |
 | Full | 155.9 | 29.5 | 27.3–31.8 | 28.9 | 27.0 | 32.4 | 29.9 | 5.4 (2.0–11.8) |
 | 64 h, 10,000 steps | 64.0 | 27.6 | 25.5–29.9 | | | | | 3.9 |
+| Full, 10,000 steps | 155.9 | 24.7 | 22.7–26.6 | | | | | 3.9 |
 | *IndicConformer 600M, zero-shot RNNT (reference)* | – | *26.1* | *24.2–27.9* | | | | | *10.7* |
 
 Dialect gap = worst-dialect WER minus best-dialect WER. Zero-shot Whisper-small does not transcribe Telugu: it
@@ -79,6 +83,9 @@ loops, which is why its WER exceeds 100%.
 | 16 h → 64 h | −5.79 | −7.12 … −4.47 | 1.00 |
 | 64 h → full | −0.60 | −1.52 … +0.28 | 0.89 |
 | 64 h → 64 h at 10,000 steps | −2.49 | −3.99 … −0.98 | 1.00 |
+| full → full at 10,000 steps | −4.88 | −6.14 … −3.55 | 1.00 |
+
+64 h at 10,000 steps → full at 10,000 steps is −3.0 on this slice. V6 reads the same contrast on the dev slice.
 
 ## Dev slice (1,438 clips, 80 speakers)
 
@@ -92,6 +99,7 @@ Nothing trains or selects on this slice. It was decoded once per arm after V4 an
 | 64 h | 26.6 | 25.3–27.9 | 6.4 |
 | Full | 26.8 | 25.5–28.1 | 5.4 |
 | 64 h, 10,000 steps | 24.8 | 23.7–25.9 | 5.4 |
+| Full, 10,000 steps | 22.3 | 21.3–23.3 | 7.2 |
 
 | A → B | Δ WER | 95% CI |
 |---|---|---|
@@ -99,6 +107,8 @@ Nothing trains or selects on this slice. It was decoded once per arm after V4 an
 | 16 h → 64 h | −3.98 | −4.66 … −3.29 |
 | 64 h → full (V5) | +0.16 | −0.45 … +0.72 |
 | 64 h → 64 h at 10,000 steps | −1.79 | −2.72 … −0.86 |
+| 64 h at 10,000 → full at 10,000 steps (V6) | −2.54 | −3.17 … −1.89 |
+| full → full at 10,000 steps | −4.50 | −5.30 … −3.70 |
 
 The dev slice reproduces every test-slice ordering, with contrast half-widths of 0.6–0.9 against 1.3–1.6 on the
 test slice. Dev WERs are about 3–7 points lower than test: the dev speakers are easier, so levels are not
@@ -189,6 +199,7 @@ not compared with the Whisper numbers.
    NeMo fork in WSL2 or on a rented Linux GPU, then `tools/nemo_finetune.py` on zs, then r4 end to end.
    The V4 result carries over as a warning: Track M's fixed 2,500 steps may also be step-limited, so its M3
    length arm matters as much as its data rungs.
-2. **The open data-vs-steps question at 64 h → full** needs a full-pool arm at 10,000 steps (~2.7 h on this GPU).
-   It would be a new rule, read on the dev slice. It is not run yet.
+2. **Settled on Whisper by V6.** The full pool helps once training is long enough. For Track M this means
+   2,500 steps likely understates every rung, so the step budget should be decided before its rungs run.
+   Whether the full pool at 10,000 steps is itself still step-limited is not tested.
 3. **The sealed test clips stay sealed.** V5 was read on the dev slice.
