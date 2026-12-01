@@ -16,6 +16,8 @@ manifest row, which this runner adds.
 
     --slice dev                decode an existing arm (or the zero-shot checkpoint) on the dev slice; never trains
     --steps N --out-dir DIR    smoke test: train N steps into DIR (keep it outside runs/ablation)
+    --model-dir DIR            keep the trained model.nemo (~0.5 GB per arm) under DIR, e.g. on a roomier drive, as
+                               DIR/<out_dir without its leading runs/>/model.nemo; the small outputs stay in out_dir
 """
 
 from __future__ import annotations
@@ -54,6 +56,14 @@ def _remap(manifest: str, mapping: list[tuple[str, str]], lang: str, tmp: Path) 
             row.setdefault("lang", lang)
             dst.write(json.dumps(row, ensure_ascii=False) + "\n")
     return str(out)
+
+
+def _model_path(out: Path, model_dir: str | None) -> Path:
+    """Where the trained model lives: out/model.nemo, or the same layout under --model-dir minus the runs/ prefix."""
+    if not model_dir:
+        return out / "model.nemo"
+    rel = out.relative_to("runs") if out.parts[:1] == ("runs",) else Path(out.name)
+    return Path(model_dir) / rel / "model.nemo"
 
 
 def _rows(path: str) -> list[dict[str, Any]]:
@@ -137,6 +147,7 @@ def main() -> int:
     ap.add_argument("--precision", default="bf16-mixed")
     ap.add_argument("--steps", type=int, help="smoke test: train this many steps instead (needs --out-dir)")
     ap.add_argument("--out-dir", help="smoke test: write here instead of the job's out_dir")
+    ap.add_argument("--model-dir", help="keep trained .nemo files under this directory instead of the out_dir")
     ap.add_argument("--force", action="store_true", help="rerun an arm whose meta says done")
     args = ap.parse_args()
     if (args.steps is None) != (args.out_dir is None):
@@ -156,7 +167,7 @@ def main() -> int:
     tmp = Path(tempfile.mkdtemp())
     meta_path = out / "meta.json"
     meta: dict[str, Any] = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
-    trained = out / "model.nemo"
+    trained = _model_path(out, args.model_dir)
     base = args.nemo or job["checkpoint"]
 
     def save_meta() -> None:
@@ -260,15 +271,19 @@ def main() -> int:
             meta["train_wall_s"] = time.time() - t0
             meta["peak_gpu_gb"] = torch.cuda.max_memory_allocated() / 1e9
             meta["final_loss_ema"] = log_cb.ema
+            trained.parent.mkdir(parents=True, exist_ok=True)
             model.save_to(str(trained))
+            meta["model_path"] = str(trained)
             meta["status"] = "trained"
             save_meta()
         else:
             meta["hours"] = 0.0
     else:
-        if job["train_manifest"] and not trained.exists():
+        # The model is wherever this arm's training put it: --model-dir now, or out_dir for arms trained before it.
+        found = next((p for p in (trained, out / "model.nemo") if p.exists()), None)
+        if job["train_manifest"] and found is None:
             raise SystemExit(f"{job['arm']}: no trained model at {trained}; run the test slice (which trains) first")
-        model = restore(str(trained) if job["train_manifest"] else base)
+        model = restore(str(found) if job["train_manifest"] else base)
 
     model.eval()
     if hasattr(model, "cur_decoder"):  # AI4Bharat fork: the hybrid model switches decoders this way

@@ -65,11 +65,39 @@ telugu-asr ablation rungs                 # data/ablation/rung_{4h,16h,64h,full}
 telugu-asr ablation plan                  # grid, status, commands
 telugu-asr ablation run-v --arm all       # Track V on the local GPU (~40 min per trained arm on an RTX 4070)
 telugu-asr ablation nemo-plan --nemo-path models/indicconformer_stt_te_hybrid_rnnt_large.nemo
-python tools/nemo_finetune.py runs/ablation/M/r4/job.json ...   # Track M, in the NeMo environment
+wsl -d Ubuntu-22.04 -- bash tools/run_nemo_queue.sh zs r4 r16 ...   # Track M (see below)
 telugu-asr ablation analyze               # runs/ablation/summary.{json,md}
 streamlit run app/ablation_dashboard.py   # dashboard
 ```
 
-Track M's gated checkpoint (`ai4bharat/indicconformer_stt_te_hybrid_ctc_rnnt_large`) is accessible and
-downloaded to `models/`. It still needs AI4Bharat's NeMo fork in a Linux environment (WSL2 or a rented GPU).
-`tools/nemo_finetune.py` has not been run yet.
+### Track M in WSL
+
+Track M uses the gated checkpoint `ai4bharat/indicconformer_stt_te_hybrid_ctc_rnnt_large`. It runs in AI4Bharat's
+NeMo fork (branch `nemo-v2`, NeMo 1.23), which needs Linux, so on this machine it runs in WSL2 (Ubuntu 22.04).
+
+1. **One-time setup.** First, as root, install the build tools: `wsl -u root -- apt-get install -y build-essential
+   python3-venv python3-dev git libsndfile1 ffmpeg sox`. Then run `bash tools/nemo_wsl_setup.sh` inside WSL. It:
+   - clones the fork at a pinned commit and builds `~/nemo-env`;
+   - builds `~/cuda-home`, which numba needs for the RNNT loss;
+   - checks a GPU forward and backward pass of the RNNT loss.
+
+   The script's header explains each version pin. Copy the `.nemo` checkpoint to
+   `~/models/indicconformer_stt_te_hybrid_rnnt_large.nemo`.
+2. **Optional local settings.** Put them in `tools/nemo_local.env`, which git ignores. For example,
+   `NEMO_MODEL_DIR="/mnt/d/asr-models"` keeps each arm's ~0.5 GB `model.nemo` off a small C: drive. The small
+   outputs (hyps, meta, logs) still go to `runs/ablation/M/<arm>/`.
+3. **Run.** From the repo directory in Windows: `wsl -d Ubuntu-22.04 -- bash tools/run_nemo_queue.sh <arms...>`.
+   - For each arm, the queue trains it (except zero-shot), decodes the test slice, then decodes the dev slice.
+   - It logs to `runs/ablation/run_m_<arm>.log`, `run_m_<arm>_dev.log` and `run_m_queue.log`.
+   - An arm that fails is logged and skipped, and its meta keeps `status: running`; the dashboard shows it as
+     *interrupted*.
+   - Rerun one arm with `bash tools/run_nemo_wsl.sh <arm>`. An arm whose meta says `done` is skipped unless you
+     pass `--force`.
+
+Speed on an RTX 4070 (12 GB) at effective batch 16 (micro-batch 8 × 2), with the RNNT loss in fp32 and the model
+in bf16:
+- The 4 h and 16 h rungs run at 0.35 s per step and peak at 9.6 GB.
+- The 64 h and full rungs peak at 13.3–13.5 GB, above the card's memory. The Windows driver spills into shared
+  system memory, and they ran at 0.46–1.47 s per step.
+- Micro-batch 4 × 4 keeps the effective batch and should stay inside 12 GB.
+- Decoding a slice takes 1.5–2 min.

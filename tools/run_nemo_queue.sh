@@ -14,9 +14,11 @@ for arm in "$@"; do
   if bash tools/run_nemo_wsl.sh "$arm" > "runs/ablation/run_m_${arm}.log" 2>&1; then
     echo "[$(date '+%F %T')] $arm: dev slice" | tee -a "$Q"
     bash tools/run_nemo_wsl.sh "$arm" --slice dev > "runs/ablation/run_m_${arm}_dev.log" 2>&1
-    echo "[$(date '+%F %T')] $arm: dev exit $?" | tee -a "$Q"
+    rc=$?   # capture first: the $(date) below would otherwise overwrite $? before it is printed
+    echo "[$(date '+%F %T')] $arm: dev exit $rc" | tee -a "$Q"
   else
-    echo "[$(date '+%F %T')] $arm: FAILED (exit $?), see runs/ablation/run_m_${arm}.log" | tee -a "$Q"
+    rc=$?
+    echo "[$(date '+%F %T')] $arm: FAILED (exit $rc), see runs/ablation/run_m_${arm}.log" | tee -a "$Q"
   fi
 done
 echo "[$(date '+%F %T')] queue finished" | tee -a "$Q"

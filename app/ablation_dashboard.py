@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -104,11 +105,22 @@ def run_analysis() -> None:
         os.chdir(cwd)
 
 
+STALE_S = 20 * 60  # a live arm rewrites train_log.jsonl every 25 steps; 20 silent minutes means its process died
+
+
 def arm_status(track: str, arm: str) -> dict[str, Any]:
-    meta = ROOT / track / arm / "meta.json"
+    d = ROOT / track / arm
+    meta = d / "meta.json"
     if not meta.exists():
         return {"status": "pending"}
-    return dict(json.loads(meta.read_text(encoding="utf-8")))
+    try:
+        m = dict(json.loads(meta.read_text(encoding="utf-8")))
+    except json.JSONDecodeError:  # caught mid-write by the runner; the next refresh reads it whole
+        return {"status": "updating"}
+    if m.get("status") in ("running", "trained"):
+        if time.time() - max(_mtime(meta), _mtime(d / "train_log.jsonl")) > STALE_S:
+            m["status"] = "interrupted"
+    return m
 
 
 def _smi(query: str, kind: str = "gpu") -> list[list[str]]:
@@ -283,6 +295,7 @@ def gpu_panel() -> None:
 
 # ---------------------------------------------------------------- sidebar
 cfg = load_cfg(_mtime(CFG_PATH))
+st.session_state["_last_full_run"] = time.time()
 with st.sidebar:
     st.header("Telugu ASR · ablation")
     st.caption("Fine-tuning data ladder, read through paired contrasts on one fixed test slice.")
@@ -292,6 +305,15 @@ with st.sidebar:
         st.cache_data.clear()
     if st.button("Refresh", width="stretch"):
         st.cache_data.clear()
+    if st.toggle("Auto-refresh every minute", value=True, help="Re-reads arm progress and the latest analysis."):
+
+        @st.fragment(run_every=60)
+        def _auto_refresh() -> None:
+            # The fragment also runs inside every full run; only its timed reruns trigger a whole-page refresh.
+            if time.time() - st.session_state.get("_last_full_run", 0.0) > 55:
+                st.rerun()
+
+        _auto_refresh()
     summary = load_summary(_mtime(ROOT / "summary.json"))
     if summary:
         st.caption(f"Analysis generated {summary['generated']}")
@@ -369,6 +391,10 @@ with tabs[0]:
     if m_done < len(m_arms):
         running = [a for a, s in m_status.items() if s in ("running", "trained")]
         now = f" Now training **{ARM_LABEL.get(running[0], running[0])}**." if running else ""
+        stopped = [a for a, s in m_status.items() if s == "interrupted"]
+        if stopped:
+            names = ", ".join(f"**{ARM_LABEL.get(a, a)}**" for a in stopped)
+            now += f" Interrupted, awaiting a rerun: {names} (logs: `runs/ablation/run_m_<arm>.log`)."
         st.info(
             f"**Track M** (Telugu-only IndicConformer, AI4Bharat's NeMo fork in WSL): {m_done}/{len(m_arms)} arms "
             f"done.{now} Rules M7–M9 and the 4× S ladder (4 h, 16 h and full pool at "
@@ -880,7 +906,7 @@ with tabs[4]:
                 }
             )
         st.dataframe(pd.DataFrame(info), hide_index=True, width="stretch")
-    st.caption("Press **Refresh** in the sidebar to update a running arm.")
+    st.caption("Updates every minute while **Auto-refresh** is on (sidebar); otherwise press **Refresh**.")
 
 # ---------------------------------------------------------------- examples
 with tabs[5]:

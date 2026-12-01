@@ -40,3 +40,4 @@ mlruns/
 .idea/
 .DS_Store
 .env
+tools/nemo_local.env
