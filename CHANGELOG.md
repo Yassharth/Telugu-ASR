@@ -28,8 +28,20 @@ All notable changes to this project are documented here. The format follows
 - Track V `full_long` arm (full pool at 10,000 steps) and rule V6. V6 passes: at 10,000 steps the full pool beats
   64 h by 2.54 WER on the dev slice (−3.17 … −1.89). Full-pool Whisper-small at 10,000 steps reaches 24.7 on the
   test slice and 22.3 on dev.
+- Track M results: all nine IndicConformer-te arms, the 2,500-step grid plus the 10,000-step ladder, on the test
+  and dev slices. The arms ran in WSL2 through `tools/run_nemo_queue.sh`.
+  - The full pool at 2,500 steps is best: 24.1 WER on test and 23.0 on dev, against zero-shot 27.3 and 26.3.
+  - M1, M2, M5, M5b and M7–M9 pass.
+  - M3 reads DATA-LIMITED: four times the steps never help, and they hurt at 4 h and 16 h.
+  - M4 fails: the prior predicted 5.1–5.8 points of gain by 64 h, and 2.2 were measured.
+  - M6 is inconclusive.
+- `tools/nemo_finetune.py --model-dir` and `NEMO_MODEL_DIR`, set in an untracked `tools/nemo_local.env`, keep
+  trained `.nemo` files off the repo drive.
+- Dashboard: auto-refresh every minute. An arm whose process died now shows as *interrupted* instead of
+  *running*.
 
 ### Corrected
+- `docs/ABLATION_RESULTS.md`: at 2,500 steps the 64 h rung sees its clips about once, not 0.6 times.
 - The ablation's ρ ≈ 0.03 holds for the zero-shot model only. Fine-tuned Whisper arms measure ρ ≈ 0.15–0.20.
 - The prior's 64 h → full prediction is 1.6–1.8 points at 155.89 h, not 0.74 (which was for 98 h).
 - `docs/ABLATION_RESULTS.md` no longer proposes decoding the sealed test clips; 64 h → full is inconclusive on
@@ -54,6 +66,8 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 - `mt-bench` on Windows reports the process's peak working set; it previously reported the
   current RSS, which underestimates the peak.
+- `tools/run_nemo_queue.sh` logged every failure as "exit 0", because `$(date)` overwrote `$?` before it was
+  printed.
 
 ## [0.1.0]
 

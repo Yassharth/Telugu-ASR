@@ -1,49 +1,235 @@
-# Fine-tuning ablation: results (Track V, Whisper-small)
+# Fine-tuning ablation: results
 
-Arms trained 2026-11-25 on one RTX 4070 (12 GB); estimators revised 2026-11-27. Design, rules and commands:
-[ABLATION.md](ABLATION.md); every setting: `configs/ablation.yaml`. Regenerate everything below with
-`telugu-asr ablation analyze` (→ `runs/ablation/summary.{json,md}`, not committed); browse it with
-`streamlit run app/ablation_dashboard.py`.
+Two tracks ran on one RTX 4070 (12 GB):
+- **Track V (Whisper-small):** trained 2026-11-25 to 2026-11-30.
+- **Track M (Telugu IndicConformer):** trained 2026-12-01 and 2026-12-02.
+
+Estimators were revised on 2026-11-27. Design, rules and commands are in [ABLATION.md](ABLATION.md), and every
+setting is in `configs/ablation.yaml`. Regenerate everything below with `telugu-asr ablation analyze` (writes
+`runs/ablation/summary.{json,md}`, not committed). Browse it with `streamlit run app/ablation_dashboard.py`.
 
 ## Status
 
-| | |
+**Track M (IndicConformer, the model we ship)**
+
+| Rule | Verdict |
 |---|---|
-| Track M (IndicConformer, the model we ship, rules M1–M6, M5b) | **Not started: P0.** Checkpoint access granted 2026-11-27 and the checkpoint is local; still needs AI4Bharat's NeMo fork on Linux. Track V does not retire this. |
-| Track V rules V1–V3 | Pass |
+| M1, M2: more data helps at 2,500 steps | **Pass.** 4 h → 16 h −2.80, 16 h → 64 h −0.99. |
+| M3: is 64 h data-limited or step-limited? | **Data-limited.** 64 h at 10,000 steps equals 64 h at 2,500: +0.13 (−0.69 … +0.94). |
+| M4: the prior predicts the zero-shot → 64 h gain | **Fail.** Measured −2.23 (−3.47 … −0.98); the prior said −5.1 (stated) or −5.8 (refit). |
+| M5, M5b: 64 h → full | **Pass.** −0.99 (−1.79 … −0.13). This fits the stated 0.74 and the re-derived 1.56. |
+| M6: fine-tuning does not widen the dialect gap | **Inconclusive.** The gap narrows by 3.07 at 64 h, but the CI reaches +1.51, past the 1.0 margin. |
+| M7–M9: more data helps at 10,000 steps | **Pass.** 4 h → 16 h −2.18; 16 h → 64 h −2.99; 64 h → full −1.29 (dev). |
+
+**Track V (Whisper-small)**
+
+| Rule | Verdict |
+|---|---|
+| V1–V3 | **Pass** |
 | V4: is 64 h data-limited or step-limited? | **Step-limited.** 64 h at 10,000 steps beats 64 h at 2,500 by 2.49 (test) and 1.79 (dev). |
 | V5: 64 h → full on the dev slice | **Inconclusive**, as allowed: +0.16 (−0.45 … +0.72). |
 | V6: 64 h → full, both at 10,000 steps, dev slice | **Pass.** The full pool beats 64 h by 2.54 (−3.17 … −1.89) once steps are not binding. |
 
-**What can be said now.** On Whisper-small, more data helps strongly up to 64 h (46.6 → 35.9 → 30.1 WER), and
-the 4/16/64 h curve lands on the published RESPIN endpoint. Three things cannot be said:
-- *That 64 h is enough data.* V6 refutes it. At 2,500 steps the binding constraint is training: four times
-  the steps on the same 64 h buys 1.8–2.5 points, while 2.4× the data buys nothing measurable (V5). At 10,000
-  steps the full pool beats 64 h by 2.54 on the dev slice (V6), and by 3.0 on the test slice. The flat
-  64 h → full step at 2,500 steps meant the model never used the extra data, not that it was not needed.
-  Data and steps interact: 4× steps buys 1.8 points on 64 h but 4.5 on the full pool (dev).
-- *That the 4/16/64 h curve is a data-scaling law.* It is a fixed-compute curve. The 4 h rung sees its data
-  about 17 times, the 64 h rung about 0.6 times, so the curve mixes data and passes.
-- *That the prior predicted the full-run gain.* Re-derived at the real 155.89 h pool, the prior predicts 1.6–1.8
-  points for 64 h → full, not the plan's 0.74 (which was for 98 h).
+## What can be said now
 
-## Setup
+### Track M (IndicConformer-te)
+
+- **The best arm is the full pool at 2,500 steps.**
+  - It scores 24.1 WER on the test slice (22.2–26.0) and 23.0 on dev.
+  - The zero-shot checkpoint scores 27.3 (test) and 26.3 (dev). Fine-tuning on all of RESPIN therefore buys
+    about 3.2 points on both slices.
+  - It also beats the 600M multilingual zero-shot reference (26.1 on the test slice).
+- **More steps never help. Unlike Whisper, IndicConformer is data-limited.**
+  - At 64 h and on the full pool, four times the steps change nothing measurable: +0.13 at 64 h (M3), +0.44 on
+    the full pool (test) and +0.46 (dev).
+  - On the small rungs, extra steps make things worse: +1.51 at 4 h and +2.13 at 16 h on test (+1.70 and +1.41
+    on dev). Repeated passes over a small set overfit.
+  - Whisper behaves the opposite way (V4).
+- **More data helps at every rung and at both step budgets** (M1, M2, M5, M7–M9).
+  - At 2,500 steps, 64 h → full is −0.99 (test) and −1.62 (dev).
+  - At 10,000 steps it is −0.67 (test, inconclusive) and −1.29 (dev, M7).
+  - The full pool at 2,500 steps sees under half its clips once (0.42 passes), yet it beats the full pool at
+    10,000 steps (1.7 passes) on the point estimate. Unseen clips are what help.
+- **A little data hurts.**
+  - At 2,500 steps the 4 h arm is worse than zero-shot by 1.56 (+0.23 … +2.95) on test and 1.65 on dev.
+  - The break-even point lies between 4 h and 16 h.
+  - At 16 h (26.1), the Telugu model only matches the 600M multilingual zero-shot (26.1).
+- **The prior overestimates the early gain but gets the late one right.** It predicted 5.1–5.8 points for
+  zero-shot → 64 h, and only 2.2 were measured (M4 fails). Its 64 h → full step is consistent with the
+  measurement (M5, M5b).
+- **The scaling fits describe no law here.**
+  - Because 4 h is worse than zero-shot, both curves are nearly flat (b ≈ 0.07).
+  - The 10,000-step fit pins its floor at 0 in 94% of bootstrap draws.
+  - The held-out full-pool points land inside their intervals (24.1 measured vs 23.8 predicted; 24.6 vs 24.5).
+    With intervals about 4 points wide, that shows little.
+- **The best runs of the two tracks are level.** This comparison is descriptive: no paired rule was registered
+  between tracks.
+  - Best Whisper (full pool, 10,000 steps): 24.7 on test, 22.3 on dev.
+  - Best IndicConformer (full pool, 2,500 steps): 24.1 on test, 23.0 on dev.
+  - They are within a point of each other, and the lead flips between slices. IndicConformer gets there with
+    19 minutes of training; Whisper needs 162.
+
+### Track V (Whisper-small)
+
+On Whisper-small, more data helps strongly up to 64 h (46.6 → 35.9 → 30.1 WER), and the 4/16/64 h curve lands
+on the published RESPIN endpoint. Three things cannot be said:
+- *That 64 h is enough data.* V6 refutes it.
+  - At 2,500 steps the binding constraint is training. Four times the steps on the same 64 h buys 1.8–2.5
+    points, while 2.4× the data buys nothing measurable (V5).
+  - At 10,000 steps the full pool beats 64 h by 2.54 on the dev slice (V6) and by 3.0 on the test slice. The
+    flat 64 h → full step at 2,500 steps meant the model never used the extra data, not that it was not needed.
+  - Data and steps interact: 4× the steps buys 1.8 points on 64 h but 4.5 on the full pool (dev).
+- *That the 4/16/64 h curve is a data-scaling law.* It is a fixed-compute curve. The 4 h rung sees its data
+  about 17 times and the 64 h rung about once, so the curve mixes data and passes.
+- *That the prior predicted the full-run gain.* Re-derived at the real 155.89 h pool, the prior predicts 1.6–1.8
+  points for 64 h → full, not the plan's 0.74 (which was for 98 h). This prior describes IndicConformer; Track M
+  tests it (M5, M5b).
+
+## Common setup
+
+| | |
+|---|---|
+| Test slice (frozen) | 478 RESPIN test clips, at most 3 per speaker, all 160 speakers, sha256 `e4995793f73d…` |
+| Sealed | The other 1,748 test clips. No fine-tuned arm is decoded on them until a final config is chosen. |
+| Dev slice | All 1,438 RESPIN dev clips, 80 speakers, sha256 `e1ab68d02c9e…`. No speaker is shared with train or test. |
+| Training pool | RESPIN `train_small` after `check-audio`: 155.89 h, 95,280 clips, 1,848 speakers |
+| Rungs | Nested and dialect-balanced: 4 h (2,314 clips), 16 h (9,371), 64 h (38,527), full (95,280) |
+| Compute | Every data arm trains exactly 2,500 optimizer steps at effective batch 16. `_long` arms train 10,000. |
+| Selection | None. Each arm's final weights are the arm, and nothing is tuned on either slice. |
+| Statistics | 2,000-draw speaker bootstrap, stratified by dialect, with the same draws for every arm (paired contrasts) |
+
+At 2,500 steps × 16 clips, the 4 h rung sees its clips about 17 times and 64 h about once. The full pool sees
+0.42 of its clips. At 10,000 steps these become about 69, 4 and 1.7 passes.
+
+## Track M: IndicConformer-te
+
+### Setup
+
+| | |
+|---|---|
+| Model | `ai4bharat/indicconformer_stt_te_hybrid_ctc_rnnt_large`, the Telugu-only hybrid RNNT-CTC model. Decoded with the RNNT head, language id `te`. |
+| Software | AI4Bharat's NeMo fork (`nemo-v2`, NeMo 1.23) in WSL2 Ubuntu 22.04. Setup: `tools/nemo_wsl_setup.sh`. |
+| Optimisation | lr 1e-4; cosine schedule with 250 warm-up steps, decaying to 1e-6; micro-batch 8 × 2 accumulation; gradient clip 1.0 |
+| Precision | bf16, with the RNNT loss in fp32 (numba, which compiles NeMo's RNNT kernels, has no bf16) |
+
+The 4 h and 16 h arms trained at 0.35 s per step, 14–15 minutes per 2,500 steps, and peaked at 8.6–9.6 GB.
+The 64 h and full arms peaked at 13.3–13.5 GB, which is more than the card's 12 GB. The Windows driver then
+spills into shared system memory, and those arms ran at 0.46–1.47 s per step. The spill is the likely cause of
+the slowdown; it was not measured directly. It changes speed, not results.
+
+### Rules
+
+| Rule | Claim | Measured | 95% CI | Verdict |
+|---|---|---|---|---|
+| M1 | More data helps, 4 h → 16 h | −2.80 | −3.78 … −1.86 | **PASS** |
+| M2 | More data helps, 16 h → 64 h | −0.99 | −1.84 … −0.18 | **PASS** |
+| M3 | Data- or step-limited at 64 h (64 h at 4× steps) | +0.13 | −0.69 … +0.94 | **DATA-LIMITED** |
+| M4 | Prior predicts the zero-shot → 64 h gain (−5.1 stated, −5.8 refit) | −2.23 | −3.47 … −0.98 | **FAIL** |
+| M5 | Prior predicts 64 h → full buys little (−0.74) | −0.99 | −1.79 … −0.13 | **PASS** |
+| M5b | Prior at the real 155.89 h pool predicts 64 h → full (−1.56 stated, −1.82 refit) | −0.99 | −1.79 … −0.13 | **PASS** |
+| M6 | Fine-tuning does not widen the dialect gap (zero-shot → 64 h, margin 1.0) | −3.07 | −6.20 … +1.51 | **INCONCLUSIVE** |
+| M7 | Full pool beats 64 h, both at 10,000 steps, dev slice | −1.29 | −1.74 … −0.83 | **PASS** |
+| M8 | More data helps at 10,000 steps, 4 h → 16 h | −2.18 | −3.38 … −0.99 | **PASS** |
+| M9 | More data helps at 10,000 steps, 16 h → 64 h | −2.99 | −4.07 … −1.96 | **PASS** |
+
+- M1–M6 were written in the original plan.
+- M5b was added on 2026-11-27.
+- M7–M9 and the 10,000-step ladder were added on 2026-12-01. At that point only the zero-shot arm had been
+  decoded, and a 50-step smoke test had been scored informally.
+- No threshold was changed.
+
+M5b passes on the stated slope (1.56 lies inside the interval); the refit slope's 1.82 lies just outside it.
+
+### WER by arm (test slice)
+
+| Arm | Hours | Steps | WER | 95% CI | D1 | D2 | D3 | D4 | Dialect gap (95% CI) |
+|---|---|---|---|---|---|---|---|---|---|
+| Zero-shot | 0 | 0 | 27.3 | 25.3–29.3 | 23.2 | 30.0 | 29.5 | 27.0 | 6.8 (3.7–12.4) |
+| 4 h | 4.0 | 2,500 | 28.9 | 26.8–30.9 | 24.2 | 31.1 | 30.8 | 29.9 | 6.9 (3.7–12.6) |
+| 16 h | 16.0 | 2,500 | 26.1 | 24.2–27.9 | 23.4 | 26.3 | 28.8 | 26.1 | 5.4 (2.2–10.7) |
+| 64 h | 64.0 | 2,500 | 25.1 | 23.2–27.0 | 22.6 | 26.0 | 25.6 | 26.4 | 3.8 (1.6–9.5) |
+| **Full** | 155.9 | 2,500 | **24.1** | 22.2–26.0 | 21.5 | 24.6 | 25.8 | 24.7 | 4.3 (2.0–9.9) |
+| 4 h | 4.0 | 10,000 | 30.4 | 28.2–32.5 | 26.8 | 32.1 | 31.8 | 31.2 | 5.2 (2.5–11.7) |
+| 16 h | 16.0 | 10,000 | 28.2 | 26.3–30.2 | 24.3 | 29.2 | 30.6 | 29.2 | 6.3 (2.6–12.1) |
+| 64 h | 64.0 | 10,000 | 25.2 | 23.3–27.2 | 22.6 | 25.2 | 25.7 | 27.5 | 4.9 (2.1–10.4) |
+| Full | 155.9 | 10,000 | 24.6 | 22.7–26.5 | 22.0 | 24.5 | 24.9 | 27.0 | 5.0 (2.2–9.9) |
+| *IndicConformer 600M, zero-shot (reference)* | – | – | *26.1* | *24.2–27.9* | *19.9* | *30.6* | *27.6* | *26.8* | *10.7 (6.6–16.4)* |
+
+### Paired contrasts (B − A, same clips, same bootstrap draws)
+
+| A → B | Δ test | 95% CI | Δ dev | 95% CI |
+|---|---|---|---|---|
+| zero-shot → 4 h | +1.56 | +0.23 … +2.95 | +1.65 | +0.92 … +2.42 |
+| 4 h → 16 h (M1) | −2.80 | −3.78 … −1.86 | −2.75 | −3.38 … −2.14 |
+| 16 h → 64 h (M2) | −0.99 | −1.84 … −0.18 | −0.52 | −0.92 … −0.10 |
+| 64 h → full (M5) | −0.99 | −1.79 … −0.13 | −1.62 | −2.05 … −1.20 |
+| 4 h → 4 h at 10,000 steps | +1.51 | +0.34 … +2.67 | +1.70 | +1.07 … +2.37 |
+| 16 h → 16 h at 10,000 steps | +2.13 | +1.11 … +3.15 | +1.41 | +0.88 … +1.91 |
+| 64 h → 64 h at 10,000 steps (M3) | +0.13 | −0.69 … +0.94 | +0.12 | −0.37 … +0.63 |
+| full → full at 10,000 steps | +0.44 | −0.53 … +1.36 | +0.46 | −0.10 … +0.97 |
+| 4 h → 16 h, at 10,000 steps (M8) | −2.18 | −3.38 … −0.99 | −3.05 | −3.86 … −2.28 |
+| 16 h → 64 h, at 10,000 steps (M9) | −2.99 | −4.07 … −1.96 | −1.80 | −2.29 … −1.25 |
+| 64 h → full, at 10,000 steps (M7 on dev) | −0.67 | −1.50 … +0.11 | −1.29 | −1.74 … −0.83 |
+
+Every ordering agrees in sign between the two slices.
+
+### Dev slice
+
+| Arm | 2,500 steps: WER (95% CI) | Gap | 10,000 steps: WER (95% CI) | Gap |
+|---|---|---|---|---|
+| Zero-shot | 26.3 (25.2–27.3) | 8.3 | | |
+| 4 h | 27.9 (26.8–29.1) | 6.8 | 29.6 (28.5–30.8) | 9.4 |
+| 16 h | 25.2 (24.1–26.3) | 7.2 | 26.6 (25.5–27.7) | 8.5 |
+| 64 h | 24.7 (23.5–25.9) | 8.1 | 24.8 (23.8–25.9) | 8.4 |
+| Full | **23.0** (21.9–24.2) | 7.8 | 23.5 (22.4–24.7) | 9.7 |
+
+On the test slice the dialect gap narrows from 6.8 at zero-shot to 3.8–4.3 at 64 h and full. On dev it barely
+moves (8.3 → 7.8–8.1). M6 is inconclusive on the test slice, and the dev slice gives no reason to think
+fine-tuning narrows the gap.
+
+### Scaling fits
+
+Each fit is WER = a + c·(h + h₀)^−b. It anchors zero-shot at the prior's h-equivalent, h₀ = 13.4 h, and fits
+the three rungs at one step count, holding out the full pool.
+
+| Steps | b (95% CI) | Floor a | Floor pinned at 0 | Full pool: measured | Full pool: predicted |
+|---|---|---|---|---|---|
+| 2,500 | 0.07 (0.05–0.83) | 0.1 | 28% of draws | 24.1 | 23.8 (21.9–26.1) |
+| 10,000 | 0.07 (0.05–0.09) | 0.0 | 94% of draws; also in the point fit | 24.6 | 24.5 (22.3–26.7) |
+
+Four points for three parameters, and the 4 h point sits above zero-shot. A power law cannot bend that way, so
+the fit flattens to b ≈ 0.07 with the floor near 0. The held-out points land, but with ~4-point intervals the
+check is weak. The prior's b = 0.32 is not recovered.
+
+### Caveats (Track M)
+
+1. **One seed per arm.** Seed-to-seed variance is not in the intervals, and the contrasts of about 0.5 points
+   (16 h → 64 h on dev, full → full at 10,000 steps) are the most exposed.
+2. **One step budget and one learning rate per arm.** "More steps hurt the small rungs" holds at lr 1e-4 with a
+   cosine schedule. A lower learning rate or fewer steps might rescue 4 h; neither was tested.
+3. **The 64 h and full arms each ran twice.** Their first attempts failed on 2026-12-01 when the C: drive
+   filled:
+   - 64 h finished training but failed to save its model.
+   - Full died at start-up.
+
+   Neither attempt produced a transcript. Both were rerun from scratch with the same seed, and every number
+   here comes from the reruns.
+4. **The loss is fp32 while the model is bf16.** This is NeMo's own upcast path, forced on because numba has
+   no bf16.
+
+## Track V: Whisper-small
+
+### Setup
 
 | | |
 |---|---|
 | Model | `openai/whisper-small` (244M), language forced to Telugu |
-| Test slice (frozen) | 478 RESPIN test clips, ≤ 3 per speaker, all 160 speakers, sha256 `e4995793f73d…` |
-| Sealed | The other 1,748 test clips: no fine-tuned arm is decoded on them until a final config is chosen |
-| Dev slice | All 1,438 RESPIN dev clips, 80 speakers, sha256 `e1ab68d02c9e…`; no speaker shared with train or test |
-| Training pool | RESPIN `train_small`, check-audio clean: 155.89 h, 95,280 clips, 1,848 speakers |
-| Rungs | Nested, dialect-balanced: 4 h (2,314 clips), 16 h (9,371), 64 h (38,527), full (95,280) |
-| Compute | Every data arm exactly 2,500 optimizer steps at effective batch 16, lr 1e-5, 250 warm-up steps then linear decay, bf16; r64_long 10,000 steps |
-| Selection | None: each arm's final weights are the arm; nothing is tuned on either slice |
-| Statistics | 2,000-draw speaker bootstrap stratified by dialect, same draws for every arm (paired contrasts) |
+| Optimisation | lr 1e-5, 250 warm-up steps then linear decay, bf16 |
 
-Each 2,500-step arm took 41 minutes and peaked at 6.3 GB of GPU memory (PyTorch allocation).
+Each 2,500-step arm took 41 minutes and peaked at 6.3 GB of GPU memory (PyTorch allocation). The 10,000-step
+arms took 162–163 minutes.
 
-## Rules
+### Rules
 
 | Rule | Claim | Measured | 95% CI | Verdict |
 |---|---|---|---|---|
@@ -55,10 +241,10 @@ Each 2,500-step arm took 41 minutes and peaked at 6.3 GB of GPU memory (PyTorch 
 | V6 | Full pool beats 64 h once both train 10,000 steps, dev slice | −2.54 WER | −3.17 … −1.89 | **PASS** |
 | *64 h → full, test slice (no rule)* | | *−0.60* | *−1.52 … +0.28* | *inconclusive* |
 
-V4 and V5 (and M5b) were added on 2026-11-27, before r64_long finished and before anything was decoded on
-the dev slice. No earlier threshold was changed.
+V4, V5 and M5b were added on 2026-11-27, before r64_long finished and before anything was decoded on the dev
+slice. No earlier threshold was changed.
 
-## WER by arm (test slice)
+### WER by arm (test slice)
 
 | Arm | Hours | WER | 95% CI | D1 | D2 | D3 | D4 | Dialect gap (95% CI) |
 |---|---|---|---|---|---|---|---|---|
@@ -69,12 +255,11 @@ the dev slice. No earlier threshold was changed.
 | Full | 155.9 | 29.5 | 27.3–31.8 | 28.9 | 27.0 | 32.4 | 29.9 | 5.4 (2.0–11.8) |
 | 64 h, 10,000 steps | 64.0 | 27.6 | 25.5–29.9 | | | | | 3.9 |
 | Full, 10,000 steps | 155.9 | 24.7 | 22.7–26.6 | | | | | 3.9 |
-| *IndicConformer 600M, zero-shot RNNT (reference)* | – | *26.1* | *24.2–27.9* | | | | | *10.7* |
 
-Dialect gap = worst-dialect WER minus best-dialect WER. Zero-shot Whisper-small does not transcribe Telugu: it
-loops, which is why its WER exceeds 100%.
+The dialect gap is worst-dialect WER minus best-dialect WER. Zero-shot Whisper-small does not transcribe Telugu:
+it loops, which is why its WER exceeds 100%.
 
-## Paired contrasts (B − A, same clips, same bootstrap draws)
+### Paired contrasts (B − A, same clips, same bootstrap draws)
 
 | A → B | Δ WER | 95% CI | P(B better) |
 |---|---|---|---|
@@ -85,11 +270,11 @@ loops, which is why its WER exceeds 100%.
 | 64 h → 64 h at 10,000 steps | −2.49 | −3.99 … −0.98 | 1.00 |
 | full → full at 10,000 steps | −4.88 | −6.14 … −3.55 | 1.00 |
 
-64 h at 10,000 steps → full at 10,000 steps is −3.0 on this slice. V6 reads the same contrast on the dev slice.
+On this slice, 64 h at 10,000 steps → full at 10,000 steps is −3.0. V6 reads the same contrast on the dev slice.
 
-## Dev slice (1,438 clips, 80 speakers)
+### Dev slice
 
-Nothing trains or selects on this slice. It was decoded once per arm after V4 and V5 were written.
+Nothing trains or selects on this slice. Each arm was decoded on it once, after V4 and V5 were written.
 
 | Arm | WER | 95% CI | Dialect gap |
 |---|---|---|---|
@@ -111,8 +296,21 @@ Nothing trains or selects on this slice. It was decoded once per arm after V4 an
 | full → full at 10,000 steps | −4.50 | −5.30 … −3.70 |
 
 The dev slice reproduces every test-slice ordering, with contrast half-widths of 0.6–0.9 against 1.3–1.6 on the
-test slice. Dev WERs are about 3–7 points lower than test: the dev speakers are easier, so levels are not
-comparable across slices, only contrasts.
+test slice. Dev WERs are about 3–7 points lower than test because the dev speakers are easier. So levels cannot
+be compared across slices, only contrasts.
+
+### Scaling law and floor pinning
+
+Fitting WER = a + c·h^−b on the 4/16/64 h arms gives a = 23.3, c = 43.1 and b = 0.44 (bootstrap 95% CI
+0.23–0.68), with the floor a between 11.0 and 28.2. It predicts 27.9 (25.2–30.6) at 155.89 h, against the
+published 27.82.
+
+- **Floor pinning is not driving it.** The point fit's floor is free, and the floor is pinned at 0 in 0.1% of
+  bootstrap draws.
+- **The fit has three points for three parameters.** The curve passes through them exactly, so V3 is a weak test.
+  The wide b and floor intervals are the honest uncertainty.
+- **The full arm is a held-out check.** At 2,500 steps it measured 29.5 (27.3–31.8), 1.6 above the curve and
+  inside both intervals.
 
 ## Speaker variance: τ with shrinkage
 
@@ -134,28 +332,20 @@ clip length, and was measured on one model, the zero-shot 600M. The revised esti
 | Whisper 16 h, test slice | 9.87 (6.77–12.08) | 0.196 (0.099–0.279) | 0% | 0.58 | 1.45 |
 | Whisper 64 h, test slice | 9.35 (6.47–11.44) | 0.189 (0.095–0.280) | 0% | 0.59 | 1.43 |
 | Whisper full, test slice | 8.81 (6.14–10.71) | 0.177 (0.089–0.252) | 0% | 0.61 | 1.44 |
+| IndicConformer-te zero-shot, test slice | 4.33 (0.00–7.66) | 0.045 (0.000–0.137) | 20% | | |
+| IndicConformer-te 64 h, test slice | 6.51 (3.00–8.79) | 0.120 (0.026–0.222) | 0% | | |
+| IndicConformer-te full, test slice | 6.50 (2.45–8.86) | 0.119 (0.018–0.213) | 1% | | |
 
 Zero-shot Whisper is left out: it loops on Telugu, and τ² is truncated in 90% of its draws.
 
-**This reverses part of the earlier correction.** ρ ≈ 0.04 holds for the zero-shot 600M, but the fine-tuned arms
-sit at ρ ≈ 0.15–0.20, the low end of the plan's 0.2–0.6. Speakers differ 1.5–2× as much after fine-tuning
-(τ ≈ 9 points, against 4–6 for the zero-shot model). So the "clips are nearly independent" reading does not carry over to the arms being
-compared. That is why the Track V contrasts (half-widths 0.9–1.6) are wider than the zero-shot pair's ±0.61.
-On the same slice the intervals overlap (zero-shot 0.000–0.195 against fine-tuned 0.05–0.28). So the
-difference is in the point estimates, and the fine-tuned interval excludes ρ ≈ 0.04 for every arm except 4 h.
-
-## Scaling law and floor pinning
-
-Fit of WER = a + c·h^−b on the 4/16/64 h arms gives a = 23.3, c = 43.1 and b = 0.44 (bootstrap 95% CI
-0.23–0.68), with the floor a between 11.0 and 28.2. It predicts 27.9 (25.2–30.6) at 155.89 h, against the
-published 27.82.
-
-- **Floor pinning is not driving it.** The point fit's floor is free, and the floor is pinned at 0 in 0.1% of
-  bootstrap draws.
-- **The fit has three points for three parameters.** The curve passes through them exactly, so V3 is a weak test.
-  The wide b and floor intervals are the honest uncertainty.
-- **The full arm is a held-out check.** At 2,500 steps it measured 29.5 (27.3–31.8), 1.6 above the curve and
-  inside both intervals. At 2,500 × 16 samples it sees under half the pool once.
+**This reverses part of the earlier correction.**
+- ρ ≈ 0.04 holds for zero-shot models.
+- Fine-tuned arms sit higher: ρ ≈ 0.15–0.20 for Whisper, the low end of the plan's 0.2–0.6, and about 0.09–0.14
+  for IndicConformer.
+- Speakers differ more after fine-tuning, so the "clips are nearly independent" reading does not carry over to
+  the arms being compared. That is why the contrasts here (half-widths 0.8–1.6 on the test slice) are wider than
+  the zero-shot pair's ±0.61.
+- On the same slice the intervals overlap, so the difference is in the point estimates.
 
 ## Prior re-derived at 155.89 h
 
@@ -167,39 +357,46 @@ The plan stated its full-run numbers at 98 h, but the full arm trains on 155.89 
 | Stated b = 0.32, at 155.89 h | 0.32 | 12.9 h | 5.41 | **1.56** | 78% |
 | Refit b, at 155.89 h | 0.272 | 13.4 h | 5.82 | **1.82** | 76% |
 
-The ladder fit's floor is not pinned under either law. M5 keeps the stated 0.74 as pre-registered; M5b tests
-the re-derived value when Track M runs. This prior describes IndicConformer from its zero-shot point, so it is
-not compared with the Whisper numbers.
+Track M measured 2.23 for the gain by 64 h (M4 fails) and 0.99 for 64 h → full (M5 and M5b pass). The prior
+gets the size of the late step about right. It overstates how much of the gain arrives early, because a few
+hours of fine-tuning cost IndicConformer accuracy instead of adding it.
 
 ## Slices and the seal
 
-- **Per-speaker seeding.** Each speaker's draw now depends only on (seed, speaker), via sha256, so excluding or
-  adding one speaker's clips cannot change another's. The dev slice uses it.
-- **The test slice stays frozen on its original global-RNG draw.** Re-drawing it with per-speaker seeds would move
-  374 of its 478 clips across the seal.
-- **Hashes are pinned.** Every slice is pinned by a sha256 of its sorted ids in the config. `ablation slice`
-  refuses to overwrite a pinned slice with a different draw. `run-v` refuses to decode on a slice whose hash
-  does not match. Each arm records the hash it was decoded on, and analysis rejects an arm whose recorded hash
-  differs.
+- **Per-speaker seeding.** Each speaker's draw depends only on (seed, speaker), via sha256. Excluding or adding
+  one speaker's clips cannot change another's. The dev slice uses this scheme.
+- **The test slice stays frozen on its original global-RNG draw.** Re-drawing it with per-speaker seeds would
+  move 374 of its 478 clips across the seal.
+- **Hashes are pinned.** Every slice is pinned in the config by a sha256 of its sorted ids:
+  - `ablation slice` refuses to overwrite a pinned slice with a different draw.
+  - `run-v` refuses to decode on a slice whose hash does not match.
+  - Each arm of both tracks records the hash it was decoded on, and analysis rejects an arm whose recorded hash
+    differs.
+- **The sealed 1,748 test clips are still untouched by every fine-tuned arm of both tracks.**
 
-## Caveats
+## Caveats (both tracks)
 
-1. **Whisper is the validation track, not the product.** Even the full-pool Whisper-small (29.5) is worse than the
-   zero-shot IndicConformer 600M (26.1) on the same slice. The decisions (M1–M6) rest on Track M.
-2. **The 4 h arm memorises.** 2,500 steps at batch 16 is about 17 passes over 4 h, and its training loss reached
-   about 0. That is the cost of compute matching.
-3. **One seed per arm.** Seed-to-seed variance is not in the intervals.
-4. **The gap trend is descriptive.** The dialect gap narrows at every rung (9.1 → 5.4), but the intervals overlap.
-5. **The RESPIN licence is unconfirmed.** No fine-tuned weights, audio or transcripts are published, only
+1. **One seed per arm.** Seed-to-seed variance is not in the intervals.
+2. **Small rungs memorise.** 2,500 steps at batch 16 is about 17 passes over 4 h, and 10,000 steps about 69.
+   That is the cost of compute matching. Whisper's training loss on the 4 h rung reached about 0, and
+   IndicConformer's 4 h arms end worse than zero-shot.
+3. **The gap trend is descriptive.** On Whisper the dialect gap narrows at every rung (9.1 → 5.4), but the
+   intervals overlap. On IndicConformer it narrows on test and not on dev.
+4. **The RESPIN licence is unconfirmed.** No fine-tuned weights, audio or transcripts are published, only
    aggregate numbers.
 
 ## Next
 
-1. **Track M (P0).** Checkpoint access is granted and the checkpoint is in `models/`. What remains is AI4Bharat's
-   NeMo fork in WSL2 or on a rented Linux GPU, then `tools/nemo_finetune.py` on zs, then r4 end to end.
-   The V4 result carries over as a warning: Track M's fixed 2,500 steps may also be step-limited, so its M3
-   length arm matters as much as its data rungs.
-2. **Settled on Whisper by V6.** The full pool helps once training is long enough. For Track M this means
-   2,500 steps likely understates every rung, so the step budget should be decided before its rungs run.
-   Whether the full pool at 10,000 steps is itself still step-limited is not tested.
-3. **The sealed test clips stay sealed.** V5 was read on the dev slice.
+1. **Choose the config to ship, and only then open the seal.** Two candidates are level:
+   - IndicConformer-te on the full pool at 2,500 steps: 24.1 test, 23.0 dev, 19 minutes of training.
+   - Whisper-small on the full pool at 10,000 steps: 24.7 test, 22.3 dev, 162 minutes.
+
+   Any head-to-head between them should be pre-registered as a dated rule, then read on the dev slice. The
+   chosen config is decoded once on the sealed 1,748 clips.
+2. **For IndicConformer, data is the lever and steps are not.** Every data step helped, and extra steps never
+   did. More Telugu audio is the next gain. The schedule for small data (lower learning rate, fewer steps) is
+   untested.
+3. **Seed variance.** A second seed on the full and 64 h arms would size what one seed hides, and it matters
+   most for the half-point contrasts.
+4. **Memory.** Running Track M at micro-batch 4 × 4 keeps effective batch 16 and would likely keep the 64 h and
+   full arms within 12 GB. The current runs exceeded it and spilled.
