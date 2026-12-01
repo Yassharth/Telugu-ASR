@@ -214,6 +214,17 @@ def main() -> int:
                 callbacks=[log_cb],
             )
             model.set_trainer(trainer)
+            if args.precision.startswith("bf16"):
+                # numba has no bfloat16, and NeMo hands the bf16 joint straight to its numba RNNT kernels unless the
+                # loss forces float32. Force it: the loss runs in fp32 via NeMo's own upcast path, the model in bf16.
+                from nemo.collections.asr.losses.rnnt import RNNTLoss
+
+                forced = 0
+                for mod in model.modules():
+                    if isinstance(mod, RNNTLoss):
+                        mod._force_float32 = True
+                        forced += 1
+                meta["rnnt_loss_fp32"] = forced
             # The fork's per-language ("multisoftmax") decoders unpack a language id from every training batch.
             multisoftmax = "multisoftmax" in (model.cfg.get("decoder") or {})
             meta["multisoftmax"] = multisoftmax
@@ -226,6 +237,7 @@ def main() -> int:
                     "shuffle": True,
                     "is_tarred": False,
                     "tarred_audio_filepaths": None,
+                    "is_concat": False,  # the checkpoint was trained on temperature-sampled concatenated manifests
                     "max_duration": 30.0,
                     "min_duration": 0.1,
                     "num_workers": args.num_workers,
