@@ -206,8 +206,11 @@ def _cmd_nemo_plan(args: argparse.Namespace) -> int:
             "arm": arm,
             "checkpoint": args.nemo_path or tcfg["checkpoint"],
             "steps": steps,
-            "train_manifest": str(Path(cfg["rungs"]["out_dir"]) / f"rung_{rung}.jsonl") if rung else None,
+            # posix paths: the job is read by the NeMo runner on Linux
+            "train_manifest": (Path(cfg["rungs"]["out_dir"]) / f"rung_{rung}.jsonl").as_posix() if rung else None,
             "eval_manifest": cfg["slice"]["out"],
+            "dev_manifest": cfg["dev_slice"]["out"],
+            "language_id": "te",
             "out_dir": f"{ROOT}/M/{arm}",
             "seed": int(cfg["rungs"]["seed"]),
             "effective_batch": 16,
