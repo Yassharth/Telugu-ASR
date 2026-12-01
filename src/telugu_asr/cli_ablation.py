@@ -138,7 +138,7 @@ def _cmd_plan(args: argparse.Namespace) -> int:
             cmd = (
                 f"telugu-asr ablation run-v --arm {arm}"
                 if track == "V"
-                else f"python tools/nemo_finetune.py {ROOT}/M/{arm}/job.json"
+                else f"bash tools/run_nemo_wsl.sh {arm}   (WSL; job {ROOT}/M/{arm}/job.json)"
             )
             print(f"  {arm:9s} rung={rung or '-':5s} steps={steps:6d}  [{_status(track, arm):8s}]  {cmd}")
     return 0

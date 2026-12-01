@@ -36,8 +36,8 @@ rungs:
 
 budget:
   steps: 2500                 # S: every data rung trains exactly S optimizer steps (compute-matched)
-  long_multiplier: 4          # the single training-length arm trains long_multiplier x S steps
-  long_rung: 64               # ... on this rung
+  long_multiplier: 4          # every *_long arm trains long_multiplier x S steps
+  long_rung: 64               # the pre-registered length arm (r64_long) is on this rung; Track M adds a full 4x S ladder
 
 # Checks the slice's precision claims on two systems that already exist (zero-shot CTC vs RNNT,
 # decoded on the full test set): slice vs full half-widths, the paired floor, and the speaker ICC.
@@ -165,3 +165,23 @@ rules:
     contrast: [r64_long, full_long]
     slice: dev
     expect: negative          # PASS: the extra data helps once steps are not binding; FAIL: 64 h is enough at 10,000 steps
+
+  # Added 2026-12-01, before any Track M arm trained. Only the zero-shot M arm existed (27.34 on the test slice), plus a
+  # 50-step r4 smoke test written outside runs/ablation (scored informally at 26.17; no rule reads it). V4 and V6 found
+  # Whisper step-limited at S, so Track M adds a 4x S ladder: r4_long, r16_long, full_long beside r64_long.
+  - id: M7
+    track: M
+    title: The full pool beats 64 h once both train 4x S steps, dev slice
+    contrast: [r64_long, full_long]
+    slice: dev
+    expect: negative
+  - id: M8
+    track: M
+    title: More data helps at 4x S steps, 4 h -> 16 h
+    contrast: [r4_long, r16_long]
+    expect: negative
+  - id: M9
+    track: M
+    title: More data helps at 4x S steps, 16 h -> 64 h
+    contrast: [r16_long, r64_long]
+    expect: negative

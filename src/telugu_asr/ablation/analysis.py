@@ -7,7 +7,6 @@ speaker effect, which dominates the interval of any single WER level, cancels.
 
 from __future__ import annotations
 
-import itertools
 import json
 import time
 from collections.abc import Sequence
@@ -22,7 +21,27 @@ from telugu_asr.ablation.scaling import B_GRID, fit_power_law, prior_from_ladder
 from telugu_asr.data.manifest import Utterance, read_hypotheses, read_manifest
 from telugu_asr.eval.metrics import word_counts
 
-ARM_ORDER = ["zs", "r4", "r16", "r64", "r64_long", "full", "full_long"]
+ARM_ORDER = ["zs", "r4", "r16", "r64", "full", "r4_long", "r16_long", "r64_long", "full_long"]
+
+# The descriptive contrast table (B - A), each pair reported when both arms exist: the data ladder at S, the
+# 4x-steps arm against its S arm, and the data ladder at 4x S. Rules name their own contrasts.
+CONTRAST_PAIRS = [
+    ("zs", "r4"),
+    ("r4", "r16"),
+    ("r16", "r64"),
+    ("r64", "full"),
+    ("r4", "r4_long"),
+    ("r16", "r16_long"),
+    ("r64", "r64_long"),
+    ("full", "full_long"),
+    ("r4_long", "r16_long"),
+    ("r16_long", "r64_long"),
+    ("r64_long", "full_long"),
+]
+
+
+def _pairs(names: Sequence[str]) -> list[tuple[str, str]]:
+    return [(a, b) for a, b in CONTRAST_PAIRS if a in names and b in names]
 
 
 @dataclass(slots=True)
@@ -448,10 +467,11 @@ def analyze(cfg: dict[str, Any], root: str | Path = "runs/ablation") -> dict[str
             jbs[track] = jb
             tsum["levels"] = {n: jb.level(n) for n in names}
             tsum["coverage"] = cov
-            present = [n for n in ARM_ORDER if n in names]
-            for x, y in itertools.pairwise(present):
-                tsum["contrasts"].append(jb.contrast(x, y))
-            tsum["fit"] = _track_fit(cfg, track, jb, arms, prior.h_equiv)
+            tsum["contrasts"] = [jb.contrast(x, y) for x, y in _pairs(names)]
+            steps = int(cfg["budget"]["steps"])
+            tsum["fit"] = _track_fit(cfg, track, jb, arms, prior.h_equiv, steps, "full")
+            long_steps = steps * int(cfg["budget"].get("long_multiplier", 4))
+            tsum["fit_long"] = _track_fit(cfg, track, jb, arms, prior.h_equiv, long_steps, "full_long")
             tsum["speaker_variance"] = {
                 n: speaker_variance(slice_utts, h, boot["n_resamples"], boot["ci"], boot["seed"])
                 for n, h in hyps.items()
@@ -472,8 +492,7 @@ def analyze(cfg: dict[str, Any], root: str | Path = "runs/ablation") -> dict[str
                 jbs_dev[track] = jb
                 dsum["levels"] = {n: jb.level(n) for n in names}
                 dsum["coverage"] = cov
-                present = [n for n in ARM_ORDER if n in names]
-                dsum["contrasts"] = [jb.contrast(x, y) for x, y in itertools.pairwise(present)]
+                dsum["contrasts"] = [jb.contrast(x, y) for x, y in _pairs(names)]
             summary["dev"]["tracks"][track] = dsum
     for rule in cfg.get("rules") or []:
         on_dev = rule.get("slice") == "dev"
@@ -546,12 +565,23 @@ def _arm_hyps(
 
 
 def _track_fit(
-    cfg: dict[str, Any], track: str, jb: JointBootstrap, arms: list[Arm], prior_heq: float
+    cfg: dict[str, Any],
+    track: str,
+    jb: JointBootstrap,
+    arms: list[Arm],
+    prior_heq: float,
+    steps: int,
+    holdout: str,
 ) -> dict[str, Any] | None:
-    budget = int(cfg["budget"]["steps"])
+    """Power law over the arms trained exactly ``steps`` steps; ``holdout`` (the full pool) is predicted, not fitted."""
     rung_pts = []
+    held: Arm | None = None
     for a in arms:
-        if a.track == track and a.name in jb.names and a.hours and a.steps == budget and a.name != "full":
+        if a.track != track or a.name not in jb.names or not a.hours or a.steps != steps:
+            continue
+        if a.name == holdout:
+            held = a
+        else:
             rung_pts.append((float(a.hours), a.name))
     rung_pts.sort()
     if len(rung_pts) < 2:
@@ -571,6 +601,7 @@ def _track_fit(
     curve_draws = params[:, [0]] + params[:, [1]] * (grid[None, :] + h0) ** -params[:, [2]]
     alpha = (1 - float(cfg["bootstrap"].get("ci", 0.95))) / 2
     out: dict[str, Any] = {
+        "steps": steps,
         "points": [{"arm": n, "hours": h, "wer": float(w)} for n, h, w in zip(names, hours, y, strict=True)],
         "law": law.to_dict(),
         "h0": h0,
@@ -597,6 +628,16 @@ def _track_fit(
             "band": float(ep["band"]),
             "predicted": float(law.wer(h_ep)),
             "predicted_ci": [float(x) for x in np.quantile(pd, [alpha, 1 - alpha])],
+        }
+    if held is not None and held.hours:
+        h_h = float(held.hours)
+        ph = params[:, 0] + params[:, 1] * (h_h + h0) ** -params[:, 2]
+        out["holdout"] = {
+            "arm": held.name,
+            "hours": h_h,
+            "measured": float(jb.level(held.name)["wer"]),
+            "predicted": float(law.wer(h_h)),
+            "predicted_ci": [float(x) for x in np.quantile(ph, [alpha, 1 - alpha])],
         }
     return out
 
@@ -653,13 +694,21 @@ def to_markdown(s: dict[str, Any]) -> str:
                 trunc = f"{v['truncation_rate']:.0%} of draws"
             ci = f"{lv['ci'][0]:.2f}–{lv['ci'][1]:.2f}"
             lines.append(f"| {n} | {lv['wer']:.2f} | {ci} | {lv['gap']['value']:.2f} | {tau} | {rho} | {trunc} |")
-        fit = ts.get("fit")
-        if fit:
+        for fit in (ts.get("fit"), ts.get("fit_long")):
+            if not fit:
+                continue
             lines.append(
-                f"\nFit: b = {fit['law']['b']:.2f} ({fit['b_ci'][0]:.2f}–{fit['b_ci'][1]:.2f}), floor a = "
+                f"\nFit at {fit.get('steps', '?')} steps: b = {fit['law']['b']:.2f} "
+                f"({fit['b_ci'][0]:.2f}–{fit['b_ci'][1]:.2f}), floor a = "
                 f"{fit['law']['a']:.2f}; {fit['n_points']} points for {fit['n_params']} parameters; floor pinned "
                 f"at 0 in the point fit: {fit['floor_pinned']}, in {fit['floor_pin_rate']:.1%} of bootstrap draws."
             )
+            ho = fit.get("holdout")
+            if ho:
+                lines.append(
+                    f"Held out: {ho['arm']} ({ho['hours']:.1f} h) measured {ho['measured']:.2f}, predicted "
+                    f"{ho['predicted']:.2f} ({ho['predicted_ci'][0]:.2f}–{ho['predicted_ci'][1]:.2f})."
+                )
     rd = s["prior"].get("rederived")
     if rd:
         lines += [
