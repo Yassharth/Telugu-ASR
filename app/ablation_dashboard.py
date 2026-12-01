@@ -33,6 +33,9 @@ ARM_LABEL = {
     "r64": "64 h",
     "r64_long": "64 h × 4 steps",
     "full": "full pool",
+    "full_long": "full pool × 4 steps",
+    "r4_long": "4 h × 4 steps",
+    "r16_long": "16 h × 4 steps",
     "zs_600m": "600M multilingual (ref)",
 }
 VERDICT_COLOR = {
@@ -311,9 +314,10 @@ tabs = st.tabs(["Overview", "Design & power", "Results", "Scaling law", "Trainin
 with tabs[0]:
     st.title("Does more Telugu fine-tuning data help, and where does it stop paying?")
     st.markdown(
-        "Three compute-matched data rungs (**4 / 16 / 64 h**), one arm that spends the same compute on "
-        "**training length** instead of data, and a confirmatory full-pool run. Every decision is a "
-        "**paired contrast** on the same test clips, so the speaker effect cancels."
+        "Compute-matched data rungs (**4 / 16 / 64 h** and the full pool) at S = "
+        f"{cfg['budget']['steps']:,} steps, and arms that spend {cfg['budget']['long_multiplier']}× the steps "
+        "to tell data-limited from step-limited (Track V: 64 h and full; Track M: the whole ladder). Every "
+        "decision is a **paired contrast** on the same clips, so the speaker effect cancels."
     )
     rules = summary["rules"]
     counts = pd.Series([r["verdict"] for r in rules]).value_counts()
@@ -330,7 +334,11 @@ with tabs[0]:
     c[4].metric("Awaiting runs", int(counts.get("MISSING", 0)))
 
     st.subheader("Pre-registered decision rules")
-    st.caption("Written before any fine-tuned result existed. Δ = WER(B) − WER(A), points; negative means B is better.")
+    st.caption(
+        "Each rule was written before the results it judges; later rules carry their date in "
+        "`configs/ablation.yaml` and no earlier threshold was changed. Δ = WER(B) − WER(A), points; negative means "
+        "B is better. Test = the frozen 478-clip slice; dev = all 1,438 RESPIN dev clips."
+    )
     rows = []
     for r in rules:
         cc = r.get("contrast")
@@ -347,21 +355,26 @@ with tabs[0]:
         if "predicted_delta_stated" in r:
             extra = f"prior predicts {r['predicted_delta_stated']:+.2f} (stated) / {r['predicted_delta_refit']:+.2f} (refit)"
         rows.append(
-            f"<tr><td><b>{r['id']}</b></td><td>{r['title']}</td><td>{est}</td><td>{ci}</td>"
-            f"<td>{badge(r['verdict'])}</td><td class='muted'>{extra or r.get('note', '')}</td></tr>"
+            f"<tr><td><b>{r['id']}</b></td><td>{r['title']}</td><td>{r.get('slice', 'test')}</td><td>{est}</td>"
+            f"<td>{ci}</td><td>{badge(r['verdict'])}</td><td class='muted'>{extra or r.get('note', '')}</td></tr>"
         )
     st.markdown(
-        "<table style='width:100%'><tr><th>Rule</th><th>Question</th><th>Estimate</th><th>95% CI</th>"
+        "<table style='width:100%'><tr><th>Rule</th><th>Question</th><th>Slice</th><th>Estimate</th><th>95% CI</th>"
         "<th>Verdict</th><th>Notes</th></tr>" + "".join(rows) + "</table>",
         unsafe_allow_html=True,
     )
-    m_done = arm_status("M", "r4")["status"] == "done"
-    if not m_done:
+    m_arms = TRACK_ARMS["M"]
+    m_status = {a: arm_status("M", a)["status"] for a in m_arms}
+    m_done = sum(s == "done" for s in m_status.values())
+    if m_done < len(m_arms):
+        running = [a for a, s in m_status.items() if s in ("running", "trained")]
+        now = f" Now training **{ARM_LABEL.get(running[0], running[0])}**." if running else ""
         st.info(
-            "**Track M is blocked**: the Telugu-only IndicConformer checkpoint "
-            f"(`{cfg['tracks']['M']['checkpoint']}`) is gated and this machine's Hugging Face token is not yet "
-            "authorised, and its NeMo fork needs a Linux/WSL environment. Track V (Whisper-small, ungated) "
-            "runs the same ladder now and checks that the extrapolation method can be trusted."
+            f"**Track M** (Telugu-only IndicConformer, AI4Bharat's NeMo fork in WSL): {m_done}/{len(m_arms)} arms "
+            f"done.{now} Rules M7–M9 and the 4× S ladder (4 h, 16 h and full pool at "
+            f"{int(cfg['budget']['steps']) * int(cfg['budget']['long_multiplier']):,} steps) were added on "
+            "2026-12-01, before any M arm trained, after Track V found S steps too few (V4, V6). "
+            "Rules read MISSING until their arms finish."
         )
 
 
@@ -384,7 +397,7 @@ with tabs[1]:
             for a in arms:
                 rung, mult = GRID[a]
                 steps = int(cfg["budget"]["steps"]) * (
-                    int(cfg["budget"]["long_multiplier"]) if a == "r64_long" else mult
+                    int(cfg["budget"]["long_multiplier"]) if a.endswith("_long") else mult
                 )
                 stt = arm_status(t, a)
                 grid_rows.append(
@@ -602,7 +615,11 @@ with tabs[2]:
         )
         st.dataframe(gap, hide_index=True, width="stretch")
 
-        st.subheader("Paired contrasts between neighbouring arms")
+        st.subheader("Paired contrasts")
+        st.caption(
+            "The data ladder at S steps, each 4× S arm against its S arm, and the data ladder at 4× S, where both "
+            "arms exist. Green: the later arm is better (CI below 0); red: worse; amber: the slice cannot tell."
+        )
         cons = ts["contrasts"]
         if cons:
             labels = [f"{ARM_LABEL.get(c['a'], c['a'])} → {ARM_LABEL.get(c['b'], c['b'])}" for c in cons]
@@ -740,6 +757,39 @@ with tabs[3]:
                 name=f"Track {t} observed",
             )
         )
+        fl = ts.get("fit_long")
+        if fl:
+            cl = fl["curve"]
+            fig.add_trace(
+                go.Scatter(
+                    x=cl["hours"],
+                    y=cl["wer"],
+                    line=dict(color=TRACK_COLOR[t], dash="dot"),
+                    name=f"Track {t} fit at {fl.get('steps', 0):,} steps",
+                )
+            )
+            lp = [p for p in fl["points"] if p["hours"] > 0]
+            fig.add_trace(
+                go.Scatter(
+                    x=[p["hours"] for p in lp],
+                    y=[p["wer"] for p in lp],
+                    mode="markers",
+                    marker=dict(size=11, color=TRACK_COLOR[t], symbol="diamond-open", line=dict(width=2)),
+                    name=f"Track {t} observed, {fl.get('steps', 0):,} steps",
+                )
+            )
+        for f_, sym in ((fit, "x"), (fl, "x-open")):
+            ho = (f_ or {}).get("holdout")
+            if ho:
+                fig.add_trace(
+                    go.Scatter(
+                        x=[ho["hours"]],
+                        y=[ho["measured"]],
+                        mode="markers",
+                        marker=dict(size=13, color=TRACK_COLOR[t], symbol=sym),
+                        name=f"Track {t} {ARM_LABEL.get(ho['arm'], ho['arm'])} (held out of the fit)",
+                    )
+                )
         if fit.get("endpoint"):
             ep = fit["endpoint"]
             fig.add_trace(
@@ -776,6 +826,16 @@ with tabs[3]:
         )
     else:
         st.info("Track V's fit appears once at least two Whisper rungs have finished.")
+    for t, ts in summary["tracks"].items():
+        for key in ("fit", "fit_long"):
+            f_ = ts.get(key) or {}
+            ho = f_.get("holdout")
+            if ho:
+                st.markdown(
+                    f"**Track {t}, {f_.get('steps', 0):,} steps:** the fit on {f_.get('n_points', '?')} points predicts "
+                    f"**{ho['predicted']:.2f}** ({ho['predicted_ci'][0]:.1f}–{ho['predicted_ci'][1]:.1f}) for the held-out "
+                    f"{ARM_LABEL.get(ho['arm'], ho['arm'])} at {ho['hours']:.1f} h; measured **{ho['measured']:.2f}**."
+                )
 
 # ---------------------------------------------------------------- training
 with tabs[4]:
@@ -904,8 +964,14 @@ clips and clips Whisper cannot take (> 30 s or > 440 label tokens). The same run
 and speaker round-robin, so even the 4 h rung covers many speakers with a balanced dialect mix.
 
 **Compute matching.** Every data rung trains exactly S = {cfg["budget"]["steps"]} optimizer steps (effective batch 16,
-linear warm-up then decay, same seed and data stream). The single long arm trains {cfg["budget"]["long_multiplier"]}×S on the
-{cfg["budget"]["long_rung"]} h rung: if it beats the 64 h arm, the ladder is step-limited, not data-limited (rule M3).
+warm-up then decay, same seed and data stream). Each `_long` arm trains {cfg["budget"]["long_multiplier"]}×S on its rung: if
+64 h × {cfg["budget"]["long_multiplier"]} beats 64 h, the ladder is step-limited, not data-limited (rules M3, V4). Track V found
+Whisper step-limited at S, so Track M also runs the whole ladder at {cfg["budget"]["long_multiplier"]}×S (rules M7–M9, added
+2026-12-01 before any M arm trained).
+
+**Slices.** Every rule reads the frozen test slice except those marked *dev* (V5, V6, M7), which read all 1,438 RESPIN
+dev clips for contrasts below the test slice's resolution. The other 1,748 test clips are sealed until a final
+configuration is chosen.
 
 **Statistics.** Speakers are resampled with replacement within each dialect, the same draws for every arm
 ({summary["bootstrap"]["n_resamples"]} draws), so the interval on a contrast excludes the shared speaker effect.
@@ -920,6 +986,9 @@ the same ladder to check that a 3-point ladder extrapolates correctly to the pub
 - The plan's "full 98 h" does not match the clean pool ({summary.get("rungs", {}).get("pool_hours", float("nan")):.1f} h); the prior is evaluated at
   {cfg["prior"]["full_hours"]} h as written, and the full arm uses the whole pool.
 - The refit prior gives b = {summary["prior"]["refit"]["law"]["b"]:.2f}, not the stated {summary["prior"]["stated"]["b"]}; rules M4–M5 are judged
-  against the stated numbers, with the refit prediction shown beside them.
-- The full-run gain (~0.7–0.9 points) is close to the slice's paired floor; confirm M5 on the full test set.
+  against the stated numbers, with the refit prediction shown beside them. Re-derived at the real
+  {cfg["prior"].get("full_hours_actual", cfg["prior"]["full_hours"])} h pool, the prior predicts 1.6–1.8 points for 64 h → full (rule M5b), not 0.74.
+- A 64 h → full gain of 1–2 points is near the test slice's paired floor; it is read on the dev slice (M7) or reported
+  as inconclusive, never on the sealed test clips.
+- Track M's RNNT loss runs in fp32 (the rest of the model in bf16): numba, which compiles NeMo's RNNT kernels, has no bf16.
 """)
