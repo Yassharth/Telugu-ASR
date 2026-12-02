@@ -113,7 +113,7 @@ def _arm_spec(cfg: dict[str, Any], arm: str) -> tuple[str | None, int]:
 
     rung, mult = GRID[arm]
     steps = int(cfg["budget"]["steps"])
-    if arm.endswith("_long"):
+    if mult > 1:  # every long arm (r64_long, r4_long_lr3e-5, ...) trains long_multiplier x S
         mult = int(cfg["budget"]["long_multiplier"])
     if arm == "r64_long":
         rung = f"{int(cfg['budget']['long_rung'])}h"
@@ -195,12 +195,13 @@ def _cmd_run_v(args: argparse.Namespace) -> int:
 
 
 def _cmd_nemo_plan(args: argparse.Namespace) -> int:
-    from telugu_asr.ablation import TRACK_ARMS
+    from telugu_asr.ablation import ARM_HPARAMS, TRACK_ARMS
 
     cfg = _cfg(args)
     tcfg = cfg["tracks"]["M"]
     for arm in TRACK_ARMS["M"]:
         rung, steps = _arm_spec(cfg, arm)
+        hp = ARM_HPARAMS.get(arm, {})
         job = {
             "track": "M",
             "arm": arm,
@@ -212,9 +213,9 @@ def _cmd_nemo_plan(args: argparse.Namespace) -> int:
             "dev_manifest": cfg["dev_slice"]["out"],
             "language_id": "te",
             "out_dir": f"{ROOT}/M/{arm}",
-            "seed": int(cfg["rungs"]["seed"]),
+            "seed": int(hp.get("seed", cfg["rungs"]["seed"])),
             "effective_batch": 16,
-            "lr": args.lr,
+            "lr": float(hp.get("lr", args.lr)),
             "decoder": "rnnt",
         }
         p = Path(ROOT) / "M" / arm / "job.json"

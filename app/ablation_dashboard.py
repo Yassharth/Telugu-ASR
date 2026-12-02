@@ -38,6 +38,18 @@ ARM_LABEL = {
     "r4_long": "4 h × 4 steps",
     "r16_long": "16 h × 4 steps",
     "zs_600m": "600M multilingual (ref)",
+    "r4_lr3e-5": "4 h, lr 3e-5",
+    "r16_lr3e-5": "16 h, lr 3e-5",
+    "r4_lr1e-5": "4 h, lr 1e-5",
+    "r16_lr1e-5": "16 h, lr 1e-5",
+    "r4_long_lr3e-5": "4 h × 4 steps, lr 3e-5",
+    "r16_long_lr3e-5": "16 h × 4 steps, lr 3e-5",
+    "r4_long_lr1e-5": "4 h × 4 steps, lr 1e-5",
+    "r16_long_lr1e-5": "16 h × 4 steps, lr 1e-5",
+    "r64_s2": "64 h, seed 14",
+    "full_s2": "full pool, seed 14",
+    "r64_s3": "64 h, seed 15",
+    "full_s3": "full pool, seed 15",
 }
 VERDICT_COLOR = {
     "PASS": "#1a7f37",
@@ -397,10 +409,10 @@ with tabs[0]:
             now += f" Interrupted, awaiting a rerun: {names} (logs: `runs/ablation/run_m_<arm>.log`)."
         st.info(
             f"**Track M** (Telugu-only IndicConformer, AI4Bharat's NeMo fork in WSL): {m_done}/{len(m_arms)} arms "
-            f"done.{now} Rules M7–M9 and the 4× S ladder (4 h, 16 h and full pool at "
-            f"{int(cfg['budget']['steps']) * int(cfg['budget']['long_multiplier']):,} steps) were added on "
-            "2026-12-01, before any M arm trained, after Track V found S steps too few (V4, V6). "
-            "Rules read MISSING until their arms finish."
+            f"done.{now} The grid and its 4× S ladder are complete. Rules M10–M17 were added on 2026-12-02, after "
+            "the grid's results and before these arms trained: a learning-rate sweep at 4 h and 16 h (3e-5 and "
+            "1e-5, each at S and 4× S) and two more seeds of 64 h and full. Rules read MISSING until their arms "
+            "finish."
         )
 
 
@@ -422,9 +434,7 @@ with tabs[1]:
         for t, arms in TRACK_ARMS.items():
             for a in arms:
                 rung, mult = GRID[a]
-                steps = int(cfg["budget"]["steps"]) * (
-                    int(cfg["budget"]["long_multiplier"]) if a.endswith("_long") else mult
-                )
+                steps = int(cfg["budget"]["steps"]) * (int(cfg["budget"]["long_multiplier"]) if mult > 1 else mult)
                 stt = arm_status(t, a)
                 grid_rows.append(
                     {

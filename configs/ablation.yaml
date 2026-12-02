@@ -185,3 +185,65 @@ rules:
     title: More data helps at 4x S steps, 16 h -> 64 h
     contrast: [r16_long, r64_long]
     expect: negative
+
+  # Added 2026-12-02, AFTER every Track M grid result was known (docs/ABLATION_RESULTS.md), before any arm below trained.
+  # Two checks on the Track M findings, read on the dev slice. M1-M9 are unchanged.
+  #
+  # (a) Learning-rate sweep at 4 h and 16 h. At the grid's lr 1e-4, 4x the steps made 4 h and 16 h worse, and 4 h was
+  #     worse than zero-shot. Both could be an artifact of a learning rate too high for small data. The sweep repeats
+  #     those arms at 3e-5 and 1e-5, each at S and 4x S (arms *_lr3e-5, *_lr1e-5, *_long_lr*).
+  #     Stated reading, before the runs:
+  #     - "Extra steps never help IndicConformer" survives the sweep only if M10-M13 all read DATA-LIMITED.
+  #     - "A little data hurts" survives only if neither M14 nor M15 passes.
+  # (b) Seeds. Every arm so far has one seed. 64 h and full are retrained with seeds 14 and 15 (the grid used 13).
+  #     Stated reading, before the runs:
+  #     - The 64 h -> full gain is seed-robust if M16 and M17 both pass.
+  #     - The spread of the three seeds' WERs is reported beside them.
+  - id: M10
+    track: M
+    title: Data-limited or step-limited at 4 h, lr 3e-5, dev slice
+    contrast: [r4_lr3e-5, r4_long_lr3e-5]
+    slice: dev
+    expect: classify
+  - id: M11
+    track: M
+    title: Data-limited or step-limited at 16 h, lr 3e-5, dev slice
+    contrast: [r16_lr3e-5, r16_long_lr3e-5]
+    slice: dev
+    expect: classify
+  - id: M12
+    track: M
+    title: Data-limited or step-limited at 4 h, lr 1e-5, dev slice
+    contrast: [r4_lr1e-5, r4_long_lr1e-5]
+    slice: dev
+    expect: classify
+  - id: M13
+    track: M
+    title: Data-limited or step-limited at 16 h, lr 1e-5, dev slice
+    contrast: [r16_lr1e-5, r16_long_lr1e-5]
+    slice: dev
+    expect: classify
+  - id: M14
+    track: M
+    title: 4 h fine-tuning beats zero-shot at lr 3e-5, dev slice
+    contrast: [zs, r4_lr3e-5]
+    slice: dev
+    expect: negative
+  - id: M15
+    track: M
+    title: 4 h fine-tuning beats zero-shot at lr 1e-5, dev slice
+    contrast: [zs, r4_lr1e-5]
+    slice: dev
+    expect: negative
+  - id: M16
+    track: M
+    title: The full pool beats 64 h, seed 14, dev slice
+    contrast: [r64_s2, full_s2]
+    slice: dev
+    expect: negative
+  - id: M17
+    track: M
+    title: The full pool beats 64 h, seed 15, dev slice
+    contrast: [r64_s3, full_s3]
+    slice: dev
+    expect: negative

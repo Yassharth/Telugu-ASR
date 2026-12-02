@@ -37,6 +37,23 @@ CONTRAST_PAIRS = [
     ("r4_long", "r16_long"),
     ("r16_long", "r64_long"),
     ("r64_long", "full_long"),
+    # Track M learning-rate sweep (added 2026-12-02): each lr against the grid's 1e-4, zero-shot -> 4 h, the 4 h -> 16 h
+    # ladder and 4x steps, at each swept lr
+    ("r4", "r4_lr3e-5"),
+    ("r4", "r4_lr1e-5"),
+    ("r16", "r16_lr3e-5"),
+    ("r16", "r16_lr1e-5"),
+    ("zs", "r4_lr3e-5"),
+    ("zs", "r4_lr1e-5"),
+    ("r4_lr3e-5", "r16_lr3e-5"),
+    ("r4_lr1e-5", "r16_lr1e-5"),
+    ("r4_lr3e-5", "r4_long_lr3e-5"),
+    ("r16_lr3e-5", "r16_long_lr3e-5"),
+    ("r4_lr1e-5", "r4_long_lr1e-5"),
+    ("r16_lr1e-5", "r16_long_lr1e-5"),
+    # Track M extra seeds (added 2026-12-02): 64 h -> full within each seed
+    ("r64_s2", "full_s2"),
+    ("r64_s3", "full_s3"),
 ]
 
 
@@ -336,7 +353,7 @@ def _verdict(
     if kind == "classify":
         return {
             "verdict": "STEP-LIMITED" if hi < 0 else "DATA-LIMITED",
-            "note": "training 4x longer at 64 h lowers WER" if hi < 0 else "4x more steps at 64 h does not help",
+            "note": "training 4x longer lowers WER" if hi < 0 else "4x more steps does not help",
         }
     if kind == "prior_gain":
         key = rule["prior_key"]
@@ -573,11 +590,16 @@ def _track_fit(
     steps: int,
     holdout: str,
 ) -> dict[str, Any] | None:
-    """Power law over the arms trained exactly ``steps`` steps; ``holdout`` (the full pool) is predicted, not fitted."""
+    """Power law over the ladder arms trained exactly ``steps`` steps; ``holdout`` (the full pool) is predicted, not
+    fitted. Sweep and extra-seed arms share rungs and step counts with the ladder but never enter the fit."""
+    from telugu_asr.ablation import LADDER_ARMS
+
     rung_pts = []
     held: Arm | None = None
     for a in arms:
         if a.track != track or a.name not in jb.names or not a.hours or a.steps != steps:
+            continue
+        if a.name not in LADDER_ARMS:
             continue
         if a.name == holdout:
             held = a
