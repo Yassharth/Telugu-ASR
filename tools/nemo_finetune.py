@@ -169,6 +169,11 @@ def main() -> int:
     meta: dict[str, Any] = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
     trained = _model_path(out, args.model_dir)
     base = args.nemo or job["checkpoint"]
+    # A monolingual checkpoint names its language (..._stt_te_..., ..._stt_hi_...): refuse to run one language's arm on
+    # another language's checkpoint.
+    named = [code for code in base.replace("/", "_").split("_") if code in {"te", "hi", "mr", "bn", "kn", "ta", "ml"}]
+    if named and lang not in named:
+        raise SystemExit(f"{job['arm']}: job language {lang!r} but checkpoint {base} is for {named[0]!r}")
 
     def save_meta() -> None:
         meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")

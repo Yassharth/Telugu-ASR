@@ -33,6 +33,8 @@ ZERO_WIDTH = {ZWJ, ZWNJ, "​", "﻿", "⁠"}
 
 # Telugu digits U+0C66..U+0C6F -> ASCII 0..9
 _TELUGU_DIGITS = {chr(0x0C66 + i): str(i) for i in range(10)}
+# Devanagari digits U+0966..U+096F -> ASCII 0..9, for the Hindi replication of the ablation
+_DIGITS = {**_TELUGU_DIGITS, **{chr(0x0966 + i): str(i) for i in range(10)}}
 
 # Danda / double danda appear in some Telugu text; map to sentence-final period for MT. The
 # trailing space matters: IndicProcessor's URL pattern treats "word.word" as a URL and leaves it
@@ -84,7 +86,7 @@ def normalize_for_mt(text: str, strip_zero_width: bool = False) -> str:
         return ""
     # NFC composes e.g. U+0C46 + U+0C56 -> U+0C48 (ai), so visually identical inputs compare equal.
     out = unicodedata.normalize("NFC", text)
-    out = "".join(_TELUGU_DIGITS.get(c, _DANDA.get(c, c)) for c in out)
+    out = "".join(_DIGITS.get(c, _DANDA.get(c, c)) for c in out)
     # BOM / zero-width space are never meaningful; ZWJ/ZWNJ only stripped on request.
     out = out.replace("﻿", "").replace("​", "").replace("⁠", "")
     if strip_zero_width:

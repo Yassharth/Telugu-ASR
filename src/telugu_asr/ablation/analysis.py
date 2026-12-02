@@ -438,22 +438,29 @@ def analyze(cfg: dict[str, Any], root: str | Path = "runs/ablation") -> dict[str
     }
     slice_utts = read_manifest(cfg["slice"]["out"])
     slice_ids = {u.id for u in slice_utts}
-    pr = cfg["prior"]
+    # The prior is optional: the Hindi replication has no published ladder to test, so it has no prior rules.
+    pr = cfg.get("prior") or {}
     rung_hours = [float(h) for h in cfg["rungs"]["hours"]]
-    prior = prior_from_ladder(pr["ladder_hours"], pr["ladder_wer"], float(pr["zero_shot_wer"]))
-    prior_refit = prior.summary(rung_hours, float(pr["full_hours"]))
-    rederived = rederive_prior(
-        pr["ladder_hours"],
-        pr["ladder_wer"],
-        float(pr["zero_shot_wer"]),
-        rung_hours,
-        float(pr.get("full_hours_actual", pr["full_hours"])),
-        float(pr["stated"]["b"]),
+    prior = prior_from_ladder(pr["ladder_hours"], pr["ladder_wer"], float(pr["zero_shot_wer"])) if pr else None
+    prior_refit = prior.summary(rung_hours, float(pr["full_hours"])) if prior else {}
+    rederived = (
+        rederive_prior(
+            pr["ladder_hours"],
+            pr["ladder_wer"],
+            float(pr["zero_shot_wer"]),
+            rung_hours,
+            float(pr.get("full_hours_actual", pr["full_hours"])),
+            float(pr["stated"]["b"]),
+        )
+        if pr
+        else None
     )
+    h_equiv = prior.h_equiv if prior else None
     summary: dict[str, Any] = {
         "generated": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "language": cfg.get("language", "te"),
         "slice": _slice_info(cfg["slice"], slice_utts),
-        "prior": {"stated": pr["stated"], "refit": prior_refit, "rederived": rederived},
+        "prior": {"stated": pr["stated"], "refit": prior_refit, "rederived": rederived} if pr else {},
         "tracks": {},
         "rules": [],
         "bootstrap": boot,
@@ -486,9 +493,9 @@ def analyze(cfg: dict[str, Any], root: str | Path = "runs/ablation") -> dict[str
             tsum["coverage"] = cov
             tsum["contrasts"] = [jb.contrast(x, y) for x, y in _pairs(names)]
             steps = int(cfg["budget"]["steps"])
-            tsum["fit"] = _track_fit(cfg, track, jb, arms, prior.h_equiv, steps, "full")
+            tsum["fit"] = _track_fit(cfg, track, jb, arms, h_equiv, steps, "full")
             long_steps = steps * int(cfg["budget"].get("long_multiplier", 4))
-            tsum["fit_long"] = _track_fit(cfg, track, jb, arms, prior.h_equiv, long_steps, "full_long")
+            tsum["fit_long"] = _track_fit(cfg, track, jb, arms, h_equiv, long_steps, "full_long")
             tsum["speaker_variance"] = {
                 n: speaker_variance(slice_utts, h, boot["n_resamples"], boot["ci"], boot["seed"])
                 for n, h in hyps.items()
@@ -524,11 +531,18 @@ def analyze(cfg: dict[str, Any], root: str | Path = "runs/ablation") -> dict[str
             a, b = rule["contrast"]
             c = jb_opt.contrast(a, b, rule.get("metric", "wer")) if jb_opt and {a, b} <= set(jb_opt.names) else None
             entry["contrast"] = c
-            if rule.get("prior_source") == "rederived":
+            if rule.get("expect") == "prior_gain" and not pr:
+                entry.update({"verdict": "MISSING", "note": "no prior in this config"})
+            elif rule.get("prior_source") == "rederived" and rederived:
                 entry.update(_verdict(rule, c, rederived["stated_b"], rederived["refit"]))
                 entry["prior_hours"] = rederived["full_hours"]
             else:
-                entry.update(_verdict(rule, c, pr["stated"], prior_refit))
+                entry.update(_verdict(rule, c, pr.get("stated", {}), prior_refit))
+        if "predict" in rule:  # a replication rule states the verdict the original result predicts
+            entry["predict"] = rule["predict"]
+            entry["replicates"] = None if entry["verdict"] == "MISSING" else entry["verdict"] == rule["predict"]
+            if rule.get("replicates_rule"):
+                entry["replicates_rule"] = rule["replicates_rule"]
         summary["rules"].append(entry)
     summary["design_check"] = design_check(cfg, slice_utts, boot)
     return summary
@@ -586,7 +600,7 @@ def _track_fit(
     track: str,
     jb: JointBootstrap,
     arms: list[Arm],
-    prior_heq: float,
+    prior_heq: float | None,
     steps: int,
     holdout: str,
 ) -> dict[str, Any] | None:
@@ -611,8 +625,9 @@ def _track_fit(
     hours = [h for h, _ in rung_pts]
     names = [n for _, n in rung_pts]
     tcfg = cfg["tracks"][track]
-    include_zs = track == "M" and "zs" in jb.names
-    h0 = prior_heq if include_zs else 0.0
+    # zero-shot enters the fit only through the prior's h-equivalent; without a prior the fit is over the rungs alone
+    include_zs = track == "M" and "zs" in jb.names and prior_heq is not None
+    h0 = float(prior_heq) if include_zs and prior_heq is not None else 0.0
     if include_zs:
         hours, names = [0.0, *hours], ["zs", *names]
     y = np.array([jb.level(n)["wer"] for n in names])
@@ -698,7 +713,10 @@ def to_markdown(s: dict[str, Any]) -> str:
                 f"{ep['predicted']:.2f} vs {ep['published']:.2f}",
                 f"{ep['predicted_ci'][0]:.1f} … {ep['predicted_ci'][1]:.1f}",
             )
-        lines.append(f"| {r['id']} | {r.get('slice', 'test')} | {r['title']} | {d} | {ci} | **{r['verdict']}** |")
+        verdict = f"**{r['verdict']}**"
+        if r.get("replicates") is not None:
+            verdict += f" ({'replicates' if r['replicates'] else 'does not replicate'} {r.get('replicates_rule', '')})"
+        lines.append(f"| {r['id']} | {r.get('slice', 'test')} | {r['title']} | {d} | {ci} | {verdict} |")
     blocks = [(f"Track {t}", ts) for t, ts in s["tracks"].items()]
     blocks += [(f"Track {t}, dev slice", ts) for t, ts in (s.get("dev") or {}).get("tracks", {}).items()]
     for title, ts in blocks:
@@ -731,7 +749,7 @@ def to_markdown(s: dict[str, Any]) -> str:
                     f"Held out: {ho['arm']} ({ho['hours']:.1f} h) measured {ho['measured']:.2f}, predicted "
                     f"{ho['predicted']:.2f} ({ho['predicted_ci'][0]:.2f}–{ho['predicted_ci'][1]:.2f})."
                 )
-    rd = s["prior"].get("rederived")
+    rd = (s.get("prior") or {}).get("rederived")
     if rd:
         lines += [
             "",

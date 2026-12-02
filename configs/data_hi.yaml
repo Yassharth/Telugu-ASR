@@ -1,0 +1,12 @@
+# Data preparation for the Hindi replication of the ablation (RESPIN-S1.0, Hindi). Same loader and layout as
+# configs/data.yaml; only the language differs. Pass the download folder with --root (or set respin.root).
+respin:
+  root: ~/Desktop/RESPIN
+  language: hi
+  format: auto                 # auto | meta_json | kaldi
+  check_audio_exists: true
+  wav_prefix_map: {}
+  out_dir: data/manifests
+
+# RESPIN's native dialect codes (D1, D2, ...) are kept as they are; Hindi has no 3-way regional grouping.
+dialect3_map: {}

@@ -62,7 +62,17 @@ VERDICT_COLOR = {
 DIALECT_NAME = {"D1": "D1 (Uttarandhra)", "D2": "D2 (Rayalaseema)", "D3": "D3 (Telangana)", "D4": "D4 (Coastal)"}
 TRACK_COLOR = {"M": "#0969da", "V": "#bf3989"}
 
-st.set_page_config(page_title="Telugu ASR ablation", page_icon="📈", layout="wide")
+st.set_page_config(page_title="ASR ablation", page_icon="📈", layout="wide")
+# Telugu is the main study; Hindi replicates it with its own config and output root.
+LANGS = {"Telugu": ("ablation", "ablation.yaml"), "Hindi (replication)": ("ablation_hi", "ablation_hi.yaml")}
+with st.sidebar:
+    LANG = st.radio("Language", list(LANGS), horizontal=True, help="Telugu is the main study; Hindi replicates it.")
+ROOT = REPO / "runs" / LANGS[LANG][0]
+CFG_PATH = REPO / "configs" / LANGS[LANG][1]
+HINDI = LANG.startswith("Hindi")
+LANG_NAME = "Hindi" if HINDI else "Telugu"
+if HINDI:
+    DIALECT_NAME = {}  # RESPIN Hindi's D1-D5 have no names here
 st.markdown(
     """<style>
     .block-container {padding-top: 1.6rem; max-width: 1400px;}
@@ -83,14 +93,14 @@ def _mtime(p: Path) -> float:
 
 
 @st.cache_data(show_spinner=False)
-def load_summary(_mtime: float) -> dict[str, Any] | None:
-    p = ROOT / "summary.json"
+def load_summary(path: str, _mtime: float) -> dict[str, Any] | None:
+    p = Path(path)
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
 
 
 @st.cache_data(show_spinner=False)
-def load_cfg(_mtime: float) -> dict[str, Any]:
-    return load_yaml(CFG_PATH)
+def load_cfg(path: str, _mtime: float) -> dict[str, Any]:
+    return load_yaml(path)
 
 
 @st.cache_data(show_spinner=False)
@@ -109,7 +119,7 @@ def run_analysis() -> None:
     cwd = os.getcwd()
     os.chdir(REPO)
     try:
-        s = analyze(load_yaml(CFG_PATH), "runs/ablation")
+        s = analyze(load_yaml(CFG_PATH), ROOT.relative_to(REPO).as_posix())
         ROOT.mkdir(parents=True, exist_ok=True)
         (ROOT / "summary.json").write_text(json.dumps(s, ensure_ascii=False, indent=2), encoding="utf-8")
         (ROOT / "summary.md").write_text(to_markdown(s), encoding="utf-8")
@@ -306,10 +316,12 @@ def gpu_panel() -> None:
 
 
 # ---------------------------------------------------------------- sidebar
-cfg = load_cfg(_mtime(CFG_PATH))
+cfg = load_cfg(str(CFG_PATH), _mtime(CFG_PATH))
+# The arms each track runs in this language's config (Hindi runs the grid; Telugu adds its sweep and seeds).
+ARMS = {t: list(cfg["tracks"][t].get("arms") or TRACK_ARMS[t]) for t in TRACK_ARMS if t in cfg["tracks"]}
 st.session_state["_last_full_run"] = time.time()
 with st.sidebar:
-    st.header("Telugu ASR · ablation")
+    st.header(f"{LANG_NAME} ASR · ablation")
     st.caption("Fine-tuning data ladder, read through paired contrasts on one fixed test slice.")
     if st.button("Re-run analysis", type="primary", width="stretch"):
         with st.spinner("Scoring arms and bootstrapping…"):
@@ -326,12 +338,12 @@ with st.sidebar:
                 st.rerun()
 
         _auto_refresh()
-    summary = load_summary(_mtime(ROOT / "summary.json"))
+    summary = load_summary(str(ROOT / "summary.json"), _mtime(ROOT / "summary.json"))
     if summary:
         st.caption(f"Analysis generated {summary['generated']}")
     st.divider()
     st.markdown("**Tracks**")
-    for t, arms in TRACK_ARMS.items():
+    for t, arms in ARMS.items():
         done = sum(arm_status(t, a)["status"] == "done" for a in arms)
         st.markdown(f"**{t}** · {cfg['tracks'][t]['title']}  \n{done}/{len(arms)} arms done")
         st.progress(done / len(arms))
@@ -339,14 +351,110 @@ with st.sidebar:
     gpu_sidebar()
 
 if summary is None:
-    st.warning("No analysis yet. Build the slice (`telugu-asr ablation slice`) and press **Re-run analysis**.")
+    st.warning(
+        f"No analysis yet. Build the slice (`telugu-asr ablation --config {CFG_PATH.relative_to(REPO).as_posix()} "
+        "slice`) and press **Re-run analysis**."
+    )
     st.stop()
+N_TEST = summary["slice"]["n_utts"]
+N_DEV = (summary.get("dev") or {}).get("slice", {}).get("n_utts")
+
+
+def _prior_panel(pr: dict[str, Any]) -> None:
+    """The scaling prior's headline numbers and its re-derivation at the real pool (Telugu only)."""
+    stated, refit = pr["stated"], pr["refit"]
+    c = st.columns(4)
+    c[0].metric("Exponent b", f"{refit['law']['b']:.2f}", f"plan states {stated['b']}", delta_color="off")
+    c[1].metric(
+        "Zero-shot ≈ h-equivalent", f"{refit['h_equiv']:.1f} h", f"plan states {stated['h_equiv']} h", delta_color="off"
+    )
+    c[2].metric(
+        "Predicted gain by 64 h", f"{refit['gain_64h']:.2f} pts", f"plan states {stated['gain_64h']}", delta_color="off"
+    )
+    c[3].metric(
+        "Full run over 64 h",
+        f"{refit['gain_full_over_64h']:.2f} pts",
+        f"plan states {stated['gain_full_over_64h']}",
+        delta_color="off",
+    )
+    st.caption(
+        "Prior: WER(h) = a + c·(h + h₀)^−b fitted to the published IndicWav2Vec Telugu ladder "
+        "(42.6 / 28.1 / 25.4 / 22.9 at 1 / 10 / 20 / 40 h); h₀ places the zero-shot checkpoint on that curve. "
+        "Refit values are computed here; 'plan states' are the values written in the plan, tested as stated."
+    )
+    rd = pr.get("rederived")
+    if rd:
+        st.markdown(f"**Prior re-derived at the real pool, {rd['full_hours']:.2f} h** (the plan's full run was 98 h)")
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "law": name,
+                        "b": round(p["law"]["b"], 3),
+                        "h-equivalent (h)": round(p["h_equiv"], 1),
+                        "gain by 64 h": round(p["gain_64h"], 2),
+                        "64 h → full": round(p["gain_full_over_64h"], 2),
+                        "share of available gain at 64 h": f"{p['share_captured_at_top_rung']:.0%}",
+                        "floor pinned": p["law"].get("pinned", False),
+                    }
+                    for name, p in (("stated b = 0.32", rd["stated_b"]), ("refit", rd["refit"]))
+                ]
+            ),
+            hide_index=True,
+            width="stretch",
+        )
+        st.caption(
+            "At 155.89 h the prior predicts 64 h → full buys about twice the 0.74 the plan states for 98 h. "
+            "M5 keeps the stated number as pre-registered; M5b tests the re-derived one."
+        )
+
+
+def _prior_traces(fig: Any, pr: dict[str, Any]) -> None:
+    """The prior's curves (from scratch, and shifted to the zero-shot checkpoint) and its published points."""
+    law = pr["refit"]["law"]
+    heq = pr["refit"]["h_equiv"]
+    hh = np.geomspace(0.5, 400, 200)
+    fig.add_trace(
+        go.Scatter(
+            x=hh,
+            y=law["a"] + law["c"] * hh ** -law["b"],
+            name="prior: IndicWav2Vec fit (from scratch)",
+            line=dict(color="#6e7781", dash="dot"),
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=cfg["prior"]["ladder_hours"],
+            y=cfg["prior"]["ladder_wer"],
+            mode="markers",
+            name="IndicWav2Vec published",
+            marker=dict(color="#6e7781", size=9, symbol="square"),
+        )
+    )
+    added = np.geomspace(1, 400, 200)
+    fig.add_trace(
+        go.Scatter(
+            x=added,
+            y=law["a"] + law["c"] * (added + heq) ** -law["b"],
+            name=f"prior for our checkpoint (h₀ = {heq:.1f} h)",
+            line=dict(color=TRACK_COLOR["M"], dash="dash"),
+        )
+    )
+
 
 tabs = st.tabs(["Overview", "Design & power", "Results", "Scaling law", "Training", "Examples", "Method"])
 
 # ---------------------------------------------------------------- overview
 with tabs[0]:
-    st.title("Does more Telugu fine-tuning data help, and where does it stop paying?")
+    st.title(f"Does more {LANG_NAME} fine-tuning data help, and where does it stop paying?")
+    if HINDI:
+        st.info(
+            "**Hindi replication of the Telugu study.** Same ladder, compute budget, statistics and runners, on "
+            "RESPIN Hindi. Every rule was written on 2026-12-02 before any Hindi arm ran, and each states the verdict "
+            "the Telugu result predicts. The Telugu split replicates if HV4 and HV7 read STEP-LIMITED (Whisper) and "
+            "HM3 and HM10 read DATA-LIMITED (IndicConformer). Whisper-small already knows Hindi but not Telugu. So "
+            "if Whisper turns data-limited here, the split points to Whisper's missing Telugu, not to architecture."
+        )
     st.markdown(
         "Compute-matched data rungs (**4 / 16 / 64 h** and the full pool) at S = "
         f"{cfg['budget']['steps']:,} steps, and arms that spend {cfg['budget']['long_multiplier']}× the steps "
@@ -370,8 +478,9 @@ with tabs[0]:
     st.subheader("Pre-registered decision rules")
     st.caption(
         "Each rule was written before the results it judges; later rules carry their date in "
-        "`configs/ablation.yaml` and no earlier threshold was changed. Δ = WER(B) − WER(A), points; negative means "
-        "B is better. Test = the frozen 478-clip slice; dev = all 1,438 RESPIN dev clips."
+        f"`{CFG_PATH.relative_to(REPO).as_posix()}` and no earlier threshold was changed. Δ = WER(B) − WER(A), "
+        f"points; negative means B is better. Test = the frozen {N_TEST}-clip slice; dev = all {N_DEV or '–'} "
+        "RESPIN dev clips."
     )
     rows = []
     for r in rules:
@@ -388,6 +497,13 @@ with tabs[0]:
         extra = ""
         if "predicted_delta_stated" in r:
             extra = f"prior predicts {r['predicted_delta_stated']:+.2f} (stated) / {r['predicted_delta_refit']:+.2f} (refit)"
+        if r.get("replicates_rule"):
+            pred = f"Telugu {r['replicates_rule']}"
+            if r.get("predict"):
+                pred += f" predicts {r['predict']}"
+                if r.get("replicates") is not None:
+                    pred += ": replicates" if r["replicates"] else ": does NOT replicate"
+            extra = pred
         rows.append(
             f"<tr><td><b>{r['id']}</b></td><td>{r['title']}</td><td>{r.get('slice', 'test')}</td><td>{est}</td>"
             f"<td>{ci}</td><td>{badge(r['verdict'])}</td><td class='muted'>{extra or r.get('note', '')}</td></tr>"
@@ -397,10 +513,17 @@ with tabs[0]:
         "<th>Verdict</th><th>Notes</th></tr>" + "".join(rows) + "</table>",
         unsafe_allow_html=True,
     )
-    m_arms = TRACK_ARMS["M"]
+    m_arms = ARMS["M"]
     m_status = {a: arm_status("M", a)["status"] for a in m_arms}
     m_done = sum(s == "done" for s in m_status.values())
-    if m_done < len(m_arms):
+    if HINDI:
+        v_done = sum(arm_status("V", a)["status"] == "done" for a in ARMS["V"])
+        st.info(
+            f"**Progress:** Track M (IndicConformer-hi) {m_done}/{len(m_arms)} arms, Track V (Whisper-small) "
+            f"{v_done}/{len(ARMS['V'])} arms. Both tracks are queued behind the Telugu learning-rate sweep and "
+            "seeds, which hold the GPU until about 19:00 on 2026-12-02."
+        )
+    elif m_done < len(m_arms):
         running = [a for a, s in m_status.items() if s in ("running", "trained")]
         now = f" Now training **{ARM_LABEL.get(running[0], running[0])}**." if running else ""
         stopped = [a for a, s in m_status.items() if s == "interrupted"]
@@ -424,14 +547,14 @@ def _rho_txt(v: dict | None) -> str:
 
 # ---------------------------------------------------------------- design
 with tabs[1]:
-    st.header("Why a 478-clip slice, and how precise it is")
+    st.header(f"Why a {N_TEST}-clip slice, and how precise it is")
     dc = summary.get("design_check")
     left, right = st.columns([3, 2])
     with left:
         st.subheader("The grid")
         grid_rows = []
         rung_hours = {r["name"]: r["hours"] for r in summary.get("rungs", {}).get("rungs", [])}
-        for t, arms in TRACK_ARMS.items():
+        for t, arms in ARMS.items():
             for a in arms:
                 rung, mult = GRID[a]
                 steps = int(cfg["budget"]["steps"]) * (int(cfg["budget"]["long_multiplier"]) if mult > 1 else mult)
@@ -514,7 +637,7 @@ with tabs[1]:
             st.markdown(
                 "**Contrasts, not levels.** The paired interval is about a third of the absolute one: "
                 f"±{sl['paired_half_width']:.2f} vs ±{sl['abs_half_width']:.2f} on the slice. That is what lets "
-                "a 478-clip slice separate arms whose levels overlap."
+                f"a {N_TEST}-clip slice separate arms whose levels overlap."
             )
         with b:
             st.markdown(
@@ -594,7 +717,7 @@ with tabs[2]:
     if not ts["levels"]:
         st.info("No finished arms on this track yet.")
     else:
-        order = [a for a in ["zs_600m", *TRACK_ARMS[track]] if a in ts["levels"]]
+        order = [a for a in ["zs_600m", *ARMS.get(track, [])] if a in ts["levels"]]
         lv = ts["levels"]
         fig = go.Figure()
         fig.add_trace(
@@ -689,83 +812,16 @@ with tabs[2]:
 # ---------------------------------------------------------------- scaling
 with tabs[3]:
     st.header("Scaling law: prior, observation, validation")
-    pr = summary["prior"]
-    stated, refit = pr["stated"], pr["refit"]
-    c = st.columns(4)
-    c[0].metric("Exponent b", f"{refit['law']['b']:.2f}", f"plan states {stated['b']}", delta_color="off")
-    c[1].metric(
-        "Zero-shot ≈ h-equivalent", f"{refit['h_equiv']:.1f} h", f"plan states {stated['h_equiv']} h", delta_color="off"
-    )
-    c[2].metric(
-        "Predicted gain by 64 h", f"{refit['gain_64h']:.2f} pts", f"plan states {stated['gain_64h']}", delta_color="off"
-    )
-    c[3].metric(
-        "Full run over 64 h",
-        f"{refit['gain_full_over_64h']:.2f} pts",
-        f"plan states {stated['gain_full_over_64h']}",
-        delta_color="off",
-    )
-    st.caption(
-        "Prior: WER(h) = a + c·(h + h₀)^−b fitted to the published IndicWav2Vec Telugu ladder "
-        "(42.6 / 28.1 / 25.4 / 22.9 at 1 / 10 / 20 / 40 h); h₀ places the zero-shot checkpoint on that curve. "
-        "Refit values are computed here; 'plan states' are the values written in the plan, tested as stated."
-    )
-    rd = pr.get("rederived")
-    if rd:
-        st.markdown(f"**Prior re-derived at the real pool, {rd['full_hours']:.2f} h** (the plan's full run was 98 h)")
-        st.dataframe(
-            pd.DataFrame(
-                [
-                    {
-                        "law": name,
-                        "b": round(p["law"]["b"], 3),
-                        "h-equivalent (h)": round(p["h_equiv"], 1),
-                        "gain by 64 h": round(p["gain_64h"], 2),
-                        "64 h → full": round(p["gain_full_over_64h"], 2),
-                        "share of available gain at 64 h": f"{p['share_captured_at_top_rung']:.0%}",
-                        "floor pinned": p["law"].get("pinned", False),
-                    }
-                    for name, p in (("stated b = 0.32", rd["stated_b"]), ("refit", rd["refit"]))
-                ]
-            ),
-            hide_index=True,
-            width="stretch",
-        )
-        st.caption(
-            "At 155.89 h the prior predicts 64 h → full buys about twice the 0.74 the plan states for 98 h. "
-            "M5 keeps the stated number as pre-registered; M5b tests the re-derived one."
-        )
-
-    law = pr["refit"]["law"]
-    heq = pr["refit"]["h_equiv"]
-    hh = np.geomspace(0.5, 400, 200)
+    pr = summary.get("prior") or {}
     fig = go.Figure()
-    fig.add_trace(
-        go.Scatter(
-            x=hh,
-            y=law["a"] + law["c"] * hh ** -law["b"],
-            name="prior: IndicWav2Vec fit (from scratch)",
-            line=dict(color="#6e7781", dash="dot"),
+    if pr:
+        _prior_panel(pr)
+        _prior_traces(fig, pr)
+    else:
+        st.caption(
+            f"No prior for {LANG_NAME}: there is no published ladder to test, so the fits below use the rungs alone "
+            "and the zero-shot arm is not placed on the curve."
         )
-    )
-    fig.add_trace(
-        go.Scatter(
-            x=cfg["prior"]["ladder_hours"],
-            y=cfg["prior"]["ladder_wer"],
-            mode="markers",
-            name="IndicWav2Vec published",
-            marker=dict(color="#6e7781", size=9, symbol="square"),
-        )
-    )
-    added = np.geomspace(1, 400, 200)
-    fig.add_trace(
-        go.Scatter(
-            x=added,
-            y=law["a"] + law["c"] * (added + heq) ** -law["b"],
-            name=f"prior for our checkpoint (h₀ = {heq:.1f} h)",
-            line=dict(color=TRACK_COLOR["M"], dash="dash"),
-        )
-    )
     for t, ts in summary["tracks"].items():
         fit = ts.get("fit")
         if not fit:
@@ -857,7 +913,7 @@ with tabs[3]:
             f"Fitted exponent b = {v['law']['b']:.2f} (95% CI {v['b_ci'][0]:.2f}–{v['b_ci'][1]:.2f}); "
             f"{v.get('n_points', '?')} points for 3 parameters; floor pinned at 0 in "
             f"{v.get('floor_pin_rate', float('nan')):.1%} of bootstrap draws. "
-            "The published figure is on the full RESPIN test set with its own scorer; ours is the 478-clip slice "
+            f"The published figure is on the full RESPIN test set with its own scorer; ours is the {N_TEST}-clip slice "
             "with this repo's normaliser."
         )
     else:
@@ -878,8 +934,8 @@ with tabs[4]:
     st.header("Training runs")
     st.subheader("GPU, live")
     gpu_panel()
-    for t in TRACK_ARMS:
-        arms = [a for a in TRACK_ARMS[t] if (ROOT / t / a / "train_log.jsonl").exists()]
+    for t in ARMS:
+        arms = [a for a in ARMS[t] if (ROOT / t / a / "train_log.jsonl").exists()]
         if not arms:
             continue
         st.subheader(f"Track {t}")
@@ -899,7 +955,7 @@ with tabs[4]:
         )
         st.plotly_chart(fig, width="stretch")
         info = []
-        for a in TRACK_ARMS[t]:
+        for a in ARMS[t]:
             m = arm_status(t, a)
             logp = ROOT / t / a / "train_log.jsonl"
             last = load_jsonl(str(logp), _mtime(logp))[-1:] if logp.exists() else []
@@ -923,7 +979,7 @@ with tabs[5]:
     st.header("Listen and compare")
     slice_rows = load_jsonl(str(REPO / cfg["slice"]["out"]), _mtime(REPO / cfg["slice"]["out"]))
     hyp_sources: dict[str, dict[str, str]] = {}
-    for t, arms in TRACK_ARMS.items():
+    for t, arms in ARMS.items():
         for a in arms:
             p = ROOT / t / a / "hyps.jsonl"
             if p.exists() and arm_status(t, a)["status"] == "done":
@@ -960,7 +1016,7 @@ with tabs[5]:
     st.subheader("Transcribe your own audio")
     models = {
         f"V · {ARM_LABEL.get(a, a)}": ROOT / "V" / a / "model"
-        for a in TRACK_ARMS["V"]
+        for a in ARMS.get("V", [])
         if (ROOT / "V" / a / "model").exists()
     }
     if not models:
@@ -983,7 +1039,7 @@ with tabs[5]:
             def get_model(path: str) -> Any:
                 from telugu_asr.ablation.whisper import Transcriber
 
-                return Transcriber(path)
+                return Transcriber(path, str(cfg["tracks"]["V"].get("language", "telugu")))
 
             with st.spinner("Transcribing…"):
                 st.success(get_model(str(models[pick]))(wav))
@@ -991,6 +1047,31 @@ with tabs[5]:
 # ---------------------------------------------------------------- method
 with tabs[6]:
     st.header("Method and caveats")
+    if HINDI:
+        st.markdown(f"""
+**What is replicated.** The Telugu study's ladder, compute budget and statistics, on RESPIN Hindi: nested 4 / 16 / 64 h
+rungs and the full `train_small` pool, every rung at S = {cfg["budget"]["steps"]:,} steps and again at
+{cfg["budget"]["long_multiplier"]}×S, for Whisper-small (Track V) and the Hindi-only IndicConformer (Track M). Same
+learning rates, effective batch, precision and runners as Telugu.
+
+**Pre-registration.** Every rule in `configs/ablation_hi.yaml` was written on 2026-12-02, before any Hindi arm trained or
+was decoded, with all Telugu results known. Each rule names the Telugu rule it replicates and the verdict that result
+predicts; the Overview shows whether each prediction held.
+
+**Slices.** Test: {N_TEST} clips, up to 3 per Hindi test speaker, drawn with per-speaker seeding and pinned by sha256.
+Dev: all {N_DEV or "–"} RESPIN Hindi dev clips. The rest of the Hindi test set is sealed, as in Telugu.
+
+**Statistics.** The same speaker bootstrap, stratified by RESPIN Hindi's five dialects (D1–D5),
+{summary["bootstrap"]["n_resamples"]} draws shared by all arms.
+
+**Differences from Telugu.**
+- No prior: there is no published Hindi ladder, so the prior rules (M4, M5, M5b) have no counterpart and the scaling fits
+  use the rungs alone.
+- No published Whisper endpoint, so V3 has no counterpart.
+- Whisper-small knows Hindi from pre-training but not Telugu. If Whisper turns data-limited on Hindi, the Telugu split
+  points to Whisper's missing Telugu rather than to architecture.
+""")
+        st.stop()
     st.markdown(f"""
 **Eval slice.** {summary["slice"]["n_utts"]} clips: up to 3 per RESPIN test speaker (one speaker has only 1), drawn once with
 seed {cfg["slice"]["seed"]} and frozen. No arm is ever selected or tuned on it: every arm keeps its final weights.

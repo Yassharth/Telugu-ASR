@@ -1,0 +1,223 @@
+# Hindi replication of the ASR fine-tuning ablation: the same ladder, compute budget, statistics and runners as
+# configs/ablation.yaml (Telugu), on RESPIN Hindi. Results go to runs/ablation_hi.
+#
+# PRE-REGISTRATION. Written 2026-12-02, before any Hindi arm trained or was decoded. Every Telugu result was known
+# by then (docs/ABLATION_RESULTS.md), and those results are the predictions tested here. Do not edit a threshold
+# or a prediction after Hindi results exist; add a new rule with a new id instead.
+#
+# The finding under test is the Telugu split. Whisper-small was step-limited: 4x the steps helped at 64 h (V4) and
+# on the full pool. IndicConformer was data-limited: 4x the steps never helped (M3), and more data always did.
+#
+# Stated reading, before the runs:
+# - The split replicates in Hindi if HV4 and HV7 read STEP-LIMITED and HM3 and HM10 read DATA-LIMITED.
+# - Whisper-small transcribes Hindi zero-shot but loops on Telugu (201% WER). Suppose Whisper turns data-limited on
+#   Hindi while IndicConformer stays data-limited. Then the Telugu split is better explained by Whisper's missing
+#   Telugu than by architecture, and the paper says so.
+
+language: hi
+root: runs/ablation_hi
+
+slice:
+  source: data/manifests/respin_hi_test.jsonl
+  per_speaker: 3              # <= 3 clips per test speaker (201 speakers)
+  seed: 13
+  scheme: per_speaker         # each speaker's draw depends only on (seed, speaker)
+  out: data/ablation_hi/slice_test.jsonl
+  exclude: [runs/check_audio/hi_test.bad.jsonl]
+  # 601 clips. The rest of the Hindi test set (1,687 clips) is SEALED, as in Telugu: no fine-tuned arm is decoded on it.
+  sha256: 44b16f45fb5152a27f8351ed377cf4da3dae211d575bdcfe626b4030a9623842   # pinned 2026-12-02, before any decode
+
+dev_slice:
+  source: data/manifests/respin_hi_dev.jsonl
+  per_speaker: null           # all dev clips (1,539 from 100 speakers)
+  seed: 13
+  scheme: per_speaker
+  out: data/ablation_hi/slice_dev.jsonl
+  exclude: [runs/check_audio/hi_dev.bad.jsonl]
+  sha256: 3987b9be1642dd97f853c14be533685de9216f9fd27c81cc229226c86a3eefa7   # pinned 2026-12-02, before any decode
+
+rungs:
+  pool: data/manifests/respin_hi_train_small.clean.jsonl   # check-audio clean train_small
+  fallback_pool: data/manifests/respin_hi_train_small.jsonl
+  hours: [4, 16, 64]
+  include_full: true
+  max_duration_s: 30.0
+  seed: 13
+  out_dir: data/ablation_hi
+
+budget:
+  steps: 2500
+  long_multiplier: 4
+  long_rung: 64
+
+bootstrap:
+  n_resamples: 2000
+  ci: 0.95
+  seed: 13
+  stratify: dialect           # RESPIN Hindi has five dialects, D1-D5
+
+# No prior: there is no published Hindi ladder to test, so the Telugu prior rules (M4, M5, M5b) have no counterpart.
+
+tracks:
+  M:
+    title: IndicConformer (Hindi-only NeMo checkpoint)
+    backend: nemo
+    checkpoint: ai4bharat/indicconformer_stt_hi_hybrid_ctc_rnnt_large   # gated; access requested 2026-12-02
+    language_id: hi
+    arms: [zs, r4, r16, r64, r64_long, full, full_long, r16_long, r4_long]   # the Telugu grid and 4x S ladder
+  V:
+    title: Whisper-small (Hindi)
+    backend: whisper
+    model_id: openai/whisper-small
+    language: hindi
+    lr: 1.0e-5
+    warmup_steps: 250
+    micro_batch: 8
+    grad_accum: 2             # effective batch 16
+    weight_decay: 0.0
+    precision: bf16
+    num_workers: 4
+    decode_batch: 16
+    max_new_tokens: 440
+
+# Each rule names the Telugu rule or contrast it replicates (`replicates_rule`) and the verdict that result predicts
+# (`predict`). The analysis reports whether each prediction holds. Slices match the Telugu originals; contrasts
+# the Telugu run read only descriptively are read on dev, as Telugu's later rules were.
+rules:
+  # Track V: Whisper-small, Hindi
+  - id: HV1
+    track: V
+    title: More data helps (Whisper, Hindi), 4 h -> 16 h
+    contrast: [r4, r16]
+    expect: negative
+    predict: PASS
+    replicates_rule: V1
+  - id: HV2
+    track: V
+    title: More data helps (Whisper, Hindi), 16 h -> 64 h
+    contrast: [r16, r64]
+    expect: negative
+    predict: PASS
+    replicates_rule: V2
+  - id: HV4
+    track: V
+    title: Data-limited or step-limited at 64 h (Whisper, Hindi)
+    contrast: [r64, r64_long]
+    expect: classify
+    predict: STEP-LIMITED
+    replicates_rule: V4
+  - id: HV5
+    track: V
+    title: The full pool beats 64 h (Whisper, Hindi), dev slice
+    contrast: [r64, full]
+    slice: dev
+    expect: negative          # V5 was INCONCLUSIVE; no prediction is registered for this one
+    replicates_rule: V5
+  - id: HV6
+    track: V
+    title: The full pool beats 64 h once both train 4x S steps (Whisper, Hindi), dev slice
+    contrast: [r64_long, full_long]
+    slice: dev
+    expect: negative
+    predict: PASS
+    replicates_rule: V6
+  - id: HV7
+    track: V
+    title: Data-limited or step-limited on the full pool (Whisper, Hindi), dev slice
+    contrast: [full, full_long]
+    slice: dev
+    expect: classify
+    predict: STEP-LIMITED     # Telugu dev: full -> full at 4x S was -4.50 (-5.30 ... -3.70)
+    replicates_rule: "V full->full_long"
+  # Track M: IndicConformer-hi
+  - id: HM1
+    track: M
+    title: More data helps (IndicConformer, Hindi), 4 h -> 16 h
+    contrast: [r4, r16]
+    expect: negative
+    predict: PASS
+    replicates_rule: M1
+  - id: HM2
+    track: M
+    title: More data helps (IndicConformer, Hindi), 16 h -> 64 h
+    contrast: [r16, r64]
+    expect: negative
+    predict: PASS
+    replicates_rule: M2
+  - id: HM3
+    track: M
+    title: Data-limited or step-limited at 64 h (IndicConformer, Hindi)
+    contrast: [r64, r64_long]
+    expect: classify
+    predict: DATA-LIMITED
+    replicates_rule: M3
+  - id: HM5
+    track: M
+    title: The full pool beats 64 h (IndicConformer, Hindi), dev slice
+    contrast: [r64, full]
+    slice: dev
+    expect: negative
+    predict: PASS             # Telugu dev: -1.62 (-2.05 ... -1.20)
+    replicates_rule: "M 64h->full"
+  - id: HM6
+    track: M
+    title: Fine-tuning does not widen the dialect gap (IndicConformer, Hindi)
+    contrast: [zs, r64]
+    metric: dialect_gap
+    expect: not_widened
+    margin: 1.0               # M6 was INCONCLUSIVE; no prediction is registered for this one
+    replicates_rule: M6
+  - id: HM7
+    track: M
+    title: The full pool beats 64 h once both train 4x S steps (IndicConformer, Hindi), dev slice
+    contrast: [r64_long, full_long]
+    slice: dev
+    expect: negative
+    predict: PASS
+    replicates_rule: M7
+  - id: HM8
+    track: M
+    title: More data helps at 4x S steps (IndicConformer, Hindi), 4 h -> 16 h
+    contrast: [r4_long, r16_long]
+    expect: negative
+    predict: PASS
+    replicates_rule: M8
+  - id: HM9
+    track: M
+    title: More data helps at 4x S steps (IndicConformer, Hindi), 16 h -> 64 h
+    contrast: [r16_long, r64_long]
+    expect: negative
+    predict: PASS
+    replicates_rule: M9
+  - id: HM10
+    track: M
+    title: Data-limited or step-limited on the full pool (IndicConformer, Hindi), dev slice
+    contrast: [full, full_long]
+    slice: dev
+    expect: classify
+    predict: DATA-LIMITED     # Telugu dev: +0.46 (-0.10 ... +0.97)
+    replicates_rule: "M full->full_long"
+  - id: HM11
+    track: M
+    title: Data-limited or step-limited at 4 h (IndicConformer, Hindi), dev slice
+    contrast: [r4, r4_long]
+    slice: dev
+    expect: classify
+    predict: DATA-LIMITED     # Telugu dev: +1.70 (+1.07 ... +2.37), 4x the steps hurt
+    replicates_rule: "M 4h->4h_long"
+  - id: HM12
+    track: M
+    title: Data-limited or step-limited at 16 h (IndicConformer, Hindi), dev slice
+    contrast: [r16, r16_long]
+    slice: dev
+    expect: classify
+    predict: DATA-LIMITED     # Telugu dev: +1.41 (+0.88 ... +1.91)
+    replicates_rule: "M 16h->16h_long"
+  - id: HM13
+    track: M
+    title: 4 h fine-tuning beats zero-shot (IndicConformer, Hindi), dev slice
+    contrast: [zs, r4]
+    slice: dev
+    expect: negative
+    predict: FAIL             # Telugu dev: +1.65 (+0.92 ... +2.42), a little data hurt
+    replicates_rule: "M zs->4h"
