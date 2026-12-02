@@ -99,5 +99,42 @@ in bf16:
 - The 4 h and 16 h rungs run at 0.35 s per step and peak at 9.6 GB.
 - The 64 h and full rungs peak at 13.3–13.5 GB, above the card's memory. The Windows driver spills into shared
   system memory, and they ran at 0.46–1.47 s per step.
-- Micro-batch 4 × 4 keeps the effective batch and should stay inside 12 GB.
+- Do not split the micro-batch to save memory. The encoder's convolution modules use BatchNorm
+  (`conv_norm_type: batch_norm` in both the Telugu and Hindi checkpoints), so micro-batch 4 × 4 normalises over
+  4 clips instead of 8. It is not equivalent to 8 × 2, and arms that are compared must share it. Every Track M arm,
+  in both languages, uses 8 × 2.
 - Decoding a slice takes 1.5–2 min.
+
+## Follow-ups (added 2026-12-02)
+
+Both were pre-registered before any of their arms ran.
+
+**Telugu: learning-rate sweep and seeds (rules M10–M17 in `configs/ablation.yaml`).**
+- *Learning-rate sweep.* At lr 1e-4, four times the steps made 4 h and 16 h worse, and 4 h was worse than
+  zero-shot. The sweep repeats those arms at lr 3e-5 and 1e-5, each at S and 4×S. "Extra steps never help" survives
+  only if M10–M13 all read DATA-LIMITED. "A little data hurts" survives only if neither M14 nor M15 passes.
+- *Seeds.* 64 h and full are retrained with seeds 14 and 15 (M16, M17).
+- Sweep and seed arms never enter the scaling fits.
+
+**Hindi replication (`configs/ablation_hi.yaml`, results in `runs/ablation_hi`).**
+- *Data.* The same ladder, budget and statistics on RESPIN Hindi:
+  - test slice: 601 clips from 201 speakers;
+  - dev slice: 1,539 clips from 100 speakers;
+  - rungs: 4 / 16 / 64 h and a full pool of 128.5 h.
+- *Models.* Track M is `ai4bharat/indicconformer_stt_hi_hybrid_ctc_rnnt_large`; Track V is Whisper-small with the
+  language set to Hindi.
+- *Rules.* Each rule names the Telugu result it replicates and the verdict that result predicts. The analysis
+  reports whether the prediction held.
+- *Commands:*
+
+```powershell
+telugu-asr prepare-respin --config configs/data_hi.yaml --root "<RESPIN folder>"
+telugu-asr check-audio --manifest data/manifests/respin_hi_train_small.jsonl --out runs/check_audio/hi_train_small.bad.jsonl `
+    --write-clean data/manifests/respin_hi_train_small.clean.jsonl            # and the same for test and dev
+telugu-asr ablation --config configs/ablation_hi.yaml slice                 # and: slice --which dev
+telugu-asr ablation --config configs/ablation_hi.yaml rungs
+telugu-asr ablation --config configs/ablation_hi.yaml nemo-plan
+wsl -d Ubuntu-22.04 -- env NEMO_ROOT=runs/ablation_hi bash tools/run_nemo_queue.sh zs r4 r16 ...
+telugu-asr ablation --config configs/ablation_hi.yaml run-v --arm all      # then: run-v --arm all --slice dev
+telugu-asr ablation --config configs/ablation_hi.yaml analyze
+```

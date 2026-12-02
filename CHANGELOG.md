@@ -39,9 +39,25 @@ All notable changes to this project are documented here. The format follows
   trained `.nemo` files off the repo drive.
 - Dashboard: auto-refresh every minute. An arm whose process died now shows as *interrupted* instead of
   *running*.
+- Track M follow-ups, pre-registered 2026-12-02 as rules M10–M17:
+  - a learning-rate sweep at 4 h and 16 h (lr 3e-5 and 1e-5, each at S and 4×S);
+  - seeds 14 and 15 of 64 h and full.
+
+  Per-arm lr and seed overrides come from `ARM_HPARAMS`. Sweep and seed arms stay out of the scaling fits.
+- Hindi replication, pre-registered 2026-12-02 before any Hindi arm ran:
+  - `configs/ablation_hi.yaml` holds rules HV1–HV7 and HM1–HM13. Each names the Telugu result it replicates and
+    the verdict that result predicts, and the analysis reports whether each prediction held.
+  - `configs/data_hi.yaml` holds the Hindi data preparation.
+  - The ablation config now sets the output `root` and `language`, and the prior is optional.
+  - The WSL wrapper picks the checkpoint from the job's language, and `NEMO_ROOT` selects the ablation.
+  - The runner refuses a checkpoint whose language differs from the job's.
+  - The dashboard has a Telugu/Hindi switch.
+  - Scoring folds Devanagari digits to ASCII.
 
 ### Corrected
 - `docs/ABLATION_RESULTS.md`: at 2,500 steps the 64 h rung sees its clips about once, not 0.6 times.
+- `docs/ABLATION.md` and `docs/ABLATION_RESULTS.md` no longer suggest micro-batch 4 × 4 to save memory. The encoder
+  uses BatchNorm, so 4 × 4 is not equivalent to 8 × 2.
 - The ablation's ρ ≈ 0.03 holds for the zero-shot model only. Fine-tuned Whisper arms measure ρ ≈ 0.15–0.20.
 - The prior's 64 h → full prediction is 1.6–1.8 points at 155.89 h, not 0.74 (which was for 98 h).
 - `docs/ABLATION_RESULTS.md` no longer proposes decoding the sealed test clips; 64 h → full is inconclusive on

@@ -398,5 +398,5 @@ hours of fine-tuning cost IndicConformer accuracy instead of adding it.
    untested.
 3. **Seed variance.** A second seed on the full and 64 h arms would size what one seed hides, and it matters
    most for the half-point contrasts.
-4. **Memory.** Running Track M at micro-batch 4 × 4 keeps effective batch 16 and would likely keep the 64 h and
-   full arms within 12 GB. The current runs exceeded it and spilled.
+4. **Memory.** The 64 h and full arms exceed 12 GB and spill. Splitting the micro-batch is not a free fix: the
+   encoder uses BatchNorm, so 4 × 4 is not equivalent to 8 × 2. Every Track M arm keeps 8 × 2.
