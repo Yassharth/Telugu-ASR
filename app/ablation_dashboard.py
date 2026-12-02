@@ -50,6 +50,10 @@ ARM_LABEL = {
     "full_s2": "full pool, seed 14",
     "r64_s3": "64 h, seed 15",
     "full_s3": "full pool, seed 15",
+    "r64_lr1e-5": "64 h, lr 1e-5",
+    "full_lr1e-5": "full pool, lr 1e-5",
+    "r64_long_lr1e-5": "64 h × 4 steps, lr 1e-5",
+    "full_long_lr1e-5": "full pool × 4 steps, lr 1e-5",
 }
 VERDICT_COLOR = {
     "PASS": "#1a7f37",
@@ -534,8 +538,9 @@ with tabs[0]:
             f"**Track M** (Telugu-only IndicConformer, AI4Bharat's NeMo fork in WSL): {m_done}/{len(m_arms)} arms "
             f"done.{now} The grid and its 4× S ladder are complete. Rules M10–M17 were added on 2026-12-02, after "
             "the grid's results and before these arms trained: a learning-rate sweep at 4 h and 16 h (3e-5 and "
-            "1e-5, each at S and 4× S) and two more seeds of 64 h and full. Rules read MISSING until their arms "
-            "finish."
+            "1e-5, each at S and 4× S) and two more seeds of 64 h and full. The sweep found lr 1e-5 far better "
+            "than 1e-4 at 4 h and 16 h, so M18–M26 (same day, before those arms trained) re-run 64 h and full at "
+            "1e-5. M25 and M26 decide the Hindi learning rate. Rules read MISSING until their arms finish."
         )
 
 

@@ -28,6 +28,12 @@ GRID: dict[str, tuple[str | None, int]] = {
     "full_s2": ("full", 1),
     "r64_s3": ("64h", 1),
     "full_s3": ("full", 1),
+    # added 2026-12-02 after the sweep found lr 1e-5 far better than 1e-4 at 4 h and 16 h (rules M18-M26): the rest
+    # of the ladder at lr 1e-5, at S and 4x S
+    "r64_lr1e-5": ("64h", 1),
+    "full_lr1e-5": ("full", 1),
+    "r64_long_lr1e-5": ("64h", 4),
+    "full_long_lr1e-5": ("full", 4),
 }
 # The data ladder proper (one arm per rung and step budget). Only these arms enter the scaling fits.
 LADDER_ARMS = frozenset({"zs", "r4", "r16", "r64", "full", "r4_long", "r16_long", "r64_long", "full_long"})
@@ -45,6 +51,10 @@ ARM_HPARAMS: dict[str, dict[str, float | int]] = {
     "full_s2": {"seed": 14},
     "r64_s3": {"seed": 15},
     "full_s3": {"seed": 15},
+    "r64_lr1e-5": {"lr": 1e-5},
+    "full_lr1e-5": {"lr": 1e-5},
+    "r64_long_lr1e-5": {"lr": 1e-5},
+    "full_long_lr1e-5": {"lr": 1e-5},
 }
 LR_SWEEP_ARMS = [a for a, h in ARM_HPARAMS.items() if "lr" in h]
 SEED_ARMS = [a for a, h in ARM_HPARAMS.items() if "seed" in h]

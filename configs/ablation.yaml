@@ -247,3 +247,67 @@ rules:
     contrast: [r64_s3, full_s3]
     slice: dev
     expect: negative
+
+  # Added 2026-12-02, after the sweep's S arms. Already known when this was written (dev slice):
+  # - zero-shot 26.29; at lr 1e-5, 4 h scores 23.71 and 16 h 23.51; M15 PASS and M14 INCONCLUSIVE;
+  # - 4 h -> 16 h at lr 1e-5 is -0.20 (-0.50 ... +0.11).
+  # Before any arm below trained, and before M10-M13 (the sweep's 4x S arms) finished.
+  # The grid's lr 1e-4 looks too high, so the ladder is re-run at 1e-5. Rules M18-M24 restate the Track M claims at
+  # that rate; M25 and M26 compare the two rates at 64 h and full.
+  # Stated use, before the runs:
+  # - The Hindi IndicConformer arms train at 1e-5 unless M25 or M26 reads FAIL (1e-4 significantly better at 64 h or
+  #   full). In that case they keep the registered 1e-4.
+  - id: M18
+    track: M
+    title: Data-limited or step-limited at 64 h, lr 1e-5, dev slice
+    contrast: [r64_lr1e-5, r64_long_lr1e-5]
+    slice: dev
+    expect: classify
+  - id: M19
+    track: M
+    title: Data-limited or step-limited on the full pool, lr 1e-5, dev slice
+    contrast: [full_lr1e-5, full_long_lr1e-5]
+    slice: dev
+    expect: classify
+  - id: M20
+    track: M
+    title: More data helps at lr 1e-5, 16 h -> 64 h, dev slice
+    contrast: [r16_lr1e-5, r64_lr1e-5]
+    slice: dev
+    expect: negative
+  - id: M21
+    track: M
+    title: The full pool beats 64 h at lr 1e-5, dev slice
+    contrast: [r64_lr1e-5, full_lr1e-5]
+    slice: dev
+    expect: negative
+  - id: M22
+    track: M
+    title: The full pool beats 64 h at lr 1e-5, both at 4x S steps, dev slice
+    contrast: [r64_long_lr1e-5, full_long_lr1e-5]
+    slice: dev
+    expect: negative
+  - id: M23
+    track: M
+    title: More data helps at lr 1e-5 and 4x S steps, 4 h -> 16 h, dev slice
+    contrast: [r4_long_lr1e-5, r16_long_lr1e-5]
+    slice: dev
+    expect: negative
+  - id: M24
+    track: M
+    title: More data helps at lr 1e-5 and 4x S steps, 16 h -> 64 h, dev slice
+    contrast: [r16_long_lr1e-5, r64_long_lr1e-5]
+    slice: dev
+    expect: negative
+  - id: M25
+    track: M
+    title: lr 1e-5 beats lr 1e-4 at 64 h, dev slice
+    contrast: [r64, r64_lr1e-5]
+    slice: dev
+    expect: negative
+  - id: M26
+    track: M
+    title: lr 1e-5 beats lr 1e-4 on the full pool, dev slice
+    contrast: [full, full_lr1e-5]
+    slice: dev
+    expect: negative

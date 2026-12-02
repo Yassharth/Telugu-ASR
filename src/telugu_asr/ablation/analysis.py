@@ -54,6 +54,17 @@ CONTRAST_PAIRS = [
     # Track M extra seeds (added 2026-12-02): 64 h -> full within each seed
     ("r64_s2", "full_s2"),
     ("r64_s3", "full_s3"),
+    # Track M ladder at lr 1e-5 (added 2026-12-02): against 1e-4, the data ladder at S and 4x S, and 4x steps
+    ("r64", "r64_lr1e-5"),
+    ("full", "full_lr1e-5"),
+    ("r16_lr1e-5", "r64_lr1e-5"),
+    ("r64_lr1e-5", "full_lr1e-5"),
+    ("r64_lr1e-5", "r64_long_lr1e-5"),
+    ("full_lr1e-5", "full_long_lr1e-5"),
+    ("r4_long_lr1e-5", "r16_long_lr1e-5"),
+    ("r16_long_lr1e-5", "r64_long_lr1e-5"),
+    ("r64_long_lr1e-5", "full_long_lr1e-5"),
+    ("zs", "full_lr1e-5"),
 ]
 
 
