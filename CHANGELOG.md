@@ -53,6 +53,19 @@ All notable changes to this project are documented here. The format follows
   - The runner refuses a checkpoint whose language differs from the job's.
   - The dashboard has a Telugu/Hindi switch.
   - Scoring folds Devanagari digits to ASCII.
+- Hindi IndicConformer ladder at lr 1e-5, pre-registered 2026-12-02 as rules HM14–HM27. Written after eight of
+  the nine lr 1e-4 arms scored worse than zero-shot, and before any 1e-5 arm trained.
+- `ablation nemo-plan --arms …` writes job files for the named arms only.
+- CTC-only edge models (`docs/EDGE.md`):
+  - `tools/export_ctc.py` cuts the hybrid's multisoftmax CTC head down to one language. It writes an
+    upstream-NeMo CTC `.nemo`, an ONNX model with sherpa-onnx metadata, `tokens.txt` and the feature recipe, and
+    checks that the log-probs match the hybrid's CTC branch.
+  - `tools/ctc_onnx.py` quantises the model to int8 and runs it with onnxruntime (NeMo-identical numpy features)
+    or sherpa-onnx.
+  - `tools/edge_eval.py` picks the arm by the rule fixed before any CTC decode (lowest CTC dev WER) and scores
+    the result.
+  - `tools/nemo_finetune.py --decoder ctc` decodes an arm with its CTC head into `hyps*_ctc.jsonl`, beside the
+    RNNT outputs.
 
 ### Corrected
 - `docs/ABLATION_RESULTS.md`: at 2,500 steps the 64 h rung sees its clips about once, not 0.6 times.

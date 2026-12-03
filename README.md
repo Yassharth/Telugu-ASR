@@ -57,6 +57,7 @@ MT agglutination experiments (E1–E8, criteria pre-registered in `configs/mt_ex
 - [ROADMAP.md](docs/ROADMAP.md) – phases and exit criteria
 - [RESULTS.md](docs/RESULTS.md) – measured zero-shot WER: overall, per dialect, noise, gender, domain
 - [ABLATION.md](docs/ABLATION.md) – fine-tuning data-ladder ablation, pre-registered rules, supervisor dashboard (`streamlit run app/ablation_dashboard.py`); results: [ABLATION_RESULTS.md](docs/ABLATION_RESULTS.md) (Whisper-small track: V1–V3 pass)
+- [EDGE.md](docs/EDGE.md) – CTC-only edge models: the RNNT branch removed, ONNX int8 for onnxruntime / sherpa-onnx, and how the shipped arm is chosen
 - [EVIDENCE.md](docs/EVIDENCE.md) – numbers used and their sources
 - [GRAPHS.md](docs/GRAPHS.md) – code graph and traced model graph (regenerate: `python tools/build_graphs.py`; interactive: `docs/graphs/index.html`); Tree-sitter class/call graph, UML and sequence diagrams, GraphML and Cypher exports (`python tools/codegraph_ts.py` → `docs/graphs/ts/`)
 - [glossary.md](docs/glossary.md) · [SETUP.md](docs/SETUP.md)

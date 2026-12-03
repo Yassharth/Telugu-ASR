@@ -18,6 +18,9 @@ manifest row, which this runner adds.
     --steps N --out-dir DIR    smoke test: train N steps into DIR (keep it outside runs/ablation)
     --model-dir DIR            keep the trained model.nemo (~0.5 GB per arm) under DIR, e.g. on a roomier drive, as
                                DIR/<out_dir without its leading runs/>/model.nemo; the small outputs stay in out_dir
+    --decoder ctc              decode only, with the hybrid's CTC head instead of the job's decoder; never trains.
+                               Writes hyps_ctc.jsonl (test slice) or hyps_dev_ctc.jsonl, which the ablation analysis
+                               does not read; used to pick the CTC-only edge model (docs/EDGE.md)
 """
 
 from __future__ import annotations
@@ -149,9 +152,12 @@ def main() -> int:
     ap.add_argument("--out-dir", help="smoke test: write here instead of the job's out_dir")
     ap.add_argument("--model-dir", help="keep trained .nemo files under this directory instead of the out_dir")
     ap.add_argument("--force", action="store_true", help="rerun an arm whose meta says done")
+    ap.add_argument("--decoder", choices=["rnnt", "ctc"], help="decode only, with this head instead of the job's")
     args = ap.parse_args()
     if (args.steps is None) != (args.out_dir is None):
         ap.error("--steps and --out-dir go together: a smoke test never writes into the arm's directory")
+    if args.decoder and args.steps is not None:
+        ap.error("--decoder decodes an existing arm; it does not combine with a smoke test")
 
     import nemo.collections.asr as nemo_asr
     import torch
@@ -162,7 +168,8 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=True)
     steps = int(args.steps if args.steps is not None else job["steps"])
     lang = job.get("language_id", "te")
-    decoder = job.get("decoder", "rnnt")
+    decoder = args.decoder or job.get("decoder", "rnnt")
+    alt = decoder != job.get("decoder", "rnnt")  # a second decoder's outputs sit beside the arm's, never replace them
     mapping = [(a, b) for a, b in (m.split("=", 1) for m in args.path_map)]
     tmp = Path(tempfile.mkdtemp())
     meta_path = out / "meta.json"
@@ -183,7 +190,7 @@ def main() -> int:
             return nemo_asr.models.ASRModel.restore_from(ckpt, map_location=torch.device("cuda"))
         return nemo_asr.models.ASRModel.from_pretrained(ckpt, map_location=torch.device("cuda"))
 
-    if args.slice == "test":
+    if args.slice == "test" and not alt:
         if meta.get("status") == "done" and not args.force:
             print(f"{job['arm']}: done, skipping (pass --force to rerun)")
             return 0
@@ -310,7 +317,8 @@ def main() -> int:
         hyps = model.transcribe(paths, batch_size=args.decode_batch)
     if isinstance(hyps, tuple):
         hyps = hyps[0]
-    final = out / ("hyps.jsonl" if args.slice == "test" else f"hyps_{args.slice}.jsonl")
+    stem = "hyps" if args.slice == "test" else f"hyps_{args.slice}"
+    final = out / (f"{stem}_{decoder}.jsonl" if alt else f"{stem}.jsonl")
     part = final.with_name(final.name + ".part")
     with part.open("w", encoding="utf-8") as fh:
         for r, h in zip(slice_rows, hyps, strict=True):
@@ -318,14 +326,15 @@ def main() -> int:
     part.replace(final)
     wall = time.time() - t0
     finished = time.strftime("%Y-%m-%d %H:%M:%S")
-    meta.setdefault("slices", {})[args.slice] = {
+    meta.setdefault("slices", {})[f"{args.slice}_{decoder}" if alt else args.slice] = {
         "file": final.name,
         "n": len(slice_rows),
         "sha256": _slice_sha(slice_rows),
         "decode_wall_s": wall,
         "finished": finished,
+        "decoder": decoder,
     }
-    if args.slice == "test":
+    if args.slice == "test" and not alt:
         meta.update({"status": "done", "decode_wall_s": wall, "decoded": len(slice_rows), "finished": finished})
     save_meta()
     print(f"{job['arm']}: {args.slice} slice decoded ({len(slice_rows)} clips, {wall:.0f} s) -> {final}")
