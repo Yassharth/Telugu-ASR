@@ -49,7 +49,15 @@ s = rec.create_stream(); s.accept_waveform(sr, audio); rec.decode_stream(s); pri
 ```
 
 Plain onnxruntime + numpy, with NeMo's exact features: `python tools/ctc_onnx.py transcribe DIR clip.wav --int8`.
+Recordings longer than 30 s are transcribed in 30 s chunks, because RESPIN training clips are shorter than that and
+attention cost grows with the square of the length. A word that straddles a chunk edge can be split.
 The edge dependencies (numpy, soundfile, onnx, onnxruntime, sherpa-onnx) live in their own venv, not the project's.
+
+In the dashboard (`streamlit run app/ablation_dashboard.py`), the **Edge models** tab shows the comparison below
+and transcribes an uploaded WAV, FLAC, OGG or MP3 file (any sample rate, mono or stereo) with any release in
+`models/edge/`, or in `EDGE_MODELS_DIR` if that is set. It runs on the project venv's onnxruntime. Its int8
+arithmetic can differ slightly from the version the releases were evaluated with: on 8 dev clips per language,
+7 transcripts were identical.
 
 ## Building a release
 
@@ -74,6 +82,31 @@ selected on. The sealed test clips (1,748 Telugu / 1,687 Hindi) are never decode
 
 If zero-shot wins (plausible for Hindi, where every fine-tuned RNNT arm at lr 1e-4 lost to it), the release is
 the CTC export of AI4Bharat's base checkpoint.
+
+## How the edge model is compared (fixed 2026-12-03, before any CTC result was read)
+
+The question a user has is what the edge model costs in accuracy. `tools/edge_eval.py compare` answers it per
+language, on the test slice and on the dev slice, with one paired speaker bootstrap (stratified by dialect, the
+analysis's 2,000 draws and seed). These are descriptive comparisons, not pre-registered rules.
+
+Three models, with the edge release at the centre:
+
+- **Off-the-shelf**: AI4Bharat's checkpoint as published, decoded with RNNT. Its own CTC head is decoded on both
+  slices too, so the edge model can also be compared head-to-head with the same kind of decoder.
+- **Best fine-tuned**: the fine-tuned arm (zero-shot excluded) with the lowest pooled RNNT dev WER; a tie goes to
+  fewer steps. It is the best full-size model the ablation produced.
+- **Edge release**: the shipped arm's CTC head, ONNX int8, run by sherpa-onnx.
+
+Headline differences, each with its 95% interval:
+
+1. edge release − off-the-shelf (RNNT)
+2. edge release − best fine-tuned (RNNT)
+3. best fine-tuned − off-the-shelf (RNNT), for scale
+4. edge release − off-the-shelf CTC head
+
+And the gap from off-the-shelf to the release, split into steps along the shipped arm: fine-tuning; RNNT decoder →
+CTC head; NeMo → ONNX export; fp32 → int8; onnxruntime → sherpa-onnx. Size and CPU speed are reported beside WER,
+because they are what the edge model buys.
 
 ## Trial (zero-shot Telugu, 2026-12-02)
 

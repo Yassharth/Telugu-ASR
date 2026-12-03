@@ -66,6 +66,24 @@ All notable changes to this project are documented here. The format follows
     the result.
   - `tools/nemo_finetune.py --decoder ctc` decodes an arm with its CTC head into `hyps*_ctc.jsonl`, beside the
     RNNT outputs.
+- `tools/edge_eval.py compare`: puts the edge model next to the off-the-shelf model and the best fine-tuned model
+  under one paired speaker bootstrap, and splits the gap into steps (fine-tuning, RNNT → CTC, ONNX export, int8,
+  sherpa-onnx). The rows and differences were fixed in `docs/EDGE.md` before any CTC result was read.
+- Dashboard: an **Edge models** tab. It shows the edge vs fine-tuned vs off-the-shelf comparison and transcribes an
+  uploaded WAV, FLAC, OGG or MP3 file with any release in `models/edge/` (or `EDGE_MODELS_DIR`).
+  `OrtCTC.long` transcribes long recordings in 30 s chunks.
+- Edge releases, in private Hugging Face repos:
+  - Telugu (16 h, lr 1e-5): 25.91 test WER, 1.43 better than the off-the-shelf model and 1.79 behind the best
+    fine-tuned model.
+  - Hindi (off-the-shelf CTC head): 11.39, 1.34 behind the off-the-shelf RNNT decoder.
+  - At lr 1e-4, or at 10,000 steps, fine-tuning degraded the Telugu CTC head even where RNNT improved.
+- `docs/ABLATION_RESULTS.md` (2026-12-03): the last follow-up runs and the edge models.
+  - M10, M11: extra steps hurt at lr 3e-5 too (DATA-LIMITED at 4 h and 16 h).
+  - M16, M17: the full pool beats 64 h on seeds 14 and 15 by the point estimate; M16 passes and M17 is
+    inconclusive. Three seeds of the full arm span 0.84 points on dev, so the reported best run is the luckiest
+    of three.
+  - HM14–HM27: at lr 1e-5, IndicConformer-hi only ties zero-shot at 2,500 steps and is about 3 points worse at
+    10,000. Fine-tuning on RESPIN never beats it.
 
 ### Corrected
 - `docs/ABLATION_RESULTS.md` (2026-12-03): "a little data hurts" was the learning rate. At lr 1e-5, 4 h beats
@@ -99,6 +117,9 @@ All notable changes to this project are documented here. The format follows
 - The package version is read from `telugu_asr.__version__`.
 
 ### Fixed
+- `tools/export_ctc.py`: the parity check failed on clips whose transcript contains the unknown token. The
+  hybrid's detokenizer writes it as `<unk>` and plain SentencePiece as ` ⁇ `, from the same token ids. The check
+  now treats those two renderings as equal, and prints the clips that differ instead of the first three.
 - `mt-bench` on Windows reports the process's peak working set; it previously reported the
   current RSS, which underestimates the peak.
 - `tools/run_nemo_queue.sh` logged every failure as "exit 0", because `$(date)` overwrote `$?` before it was

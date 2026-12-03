@@ -4,9 +4,11 @@ Two tracks ran on one RTX 4070 (12 GB):
 - **Track V (Whisper-small):** trained 2026-11-25 to 2026-11-30.
 - **Track M (Telugu IndicConformer):** trained 2026-12-01 and 2026-12-02.
 
-Then two follow-ups:
-- **A learning-rate check on Track M** (2026-12-02 and 12-03). See [Track M follow-up](#track-m-follow-up-learning-rate).
+Then two follow-ups and a release:
+- **A learning-rate check on Track M**, plus two extra seeds (2026-12-02 and 12-03). See
+  [Track M follow-up](#track-m-follow-up-learning-rate).
 - **A Hindi replication of both tracks** (2026-12-02 and 12-03). See [Hindi replication](#hindi-replication).
+- **CTC-only edge models** for Telugu and Hindi (2026-12-03). See [Edge models](#edge-models-ctc-only-int8).
 
 Estimators were revised on 2026-11-27. Design, rules and commands are in [ABLATION.md](ABLATION.md). Every setting
 is in `configs/ablation.yaml` (Telugu) and `configs/ablation_hi.yaml` (Hindi). Regenerate everything below with
@@ -15,6 +17,26 @@ is in `configs/ablation.yaml` (Telugu) and `configs/ablation_hi.yaml` (Hindi). R
 `streamlit run app/ablation_dashboard.py`.
 
 ## Status
+
+**Edge models (CTC only, int8): what they cost** ([details](#edge-models-ctc-only-int8))
+
+WER (%) on RESPIN; differences in points with 95% intervals (negative = the edge model is better).
+
+| | Telugu test | Telugu dev | Hindi test | Hindi dev |
+|---|---|---|---|---|
+| Off-the-shelf model (RNNT, as published) | 27.34 | 26.29 | 10.05 | 10.67 |
+| Best fine-tuned model (RNNT) | 24.12 | 23.04 | 10.73 | 10.65 |
+| **Edge release** (int8, sherpa-onnx) | **25.91** | **24.89** | **11.39** | **11.71** |
+| **Edge − off-the-shelf** | **−1.43** (−2.61 … −0.24) | **−1.40** (−1.95 … −0.78) | **+1.34** (+0.79 … +1.92) | **+1.04** (+0.69 … +1.35) |
+| **Edge − best fine-tuned** | **+1.79** (+0.54 … +3.02) | **+1.85** (+1.23 … +2.50) | **+0.66** (−0.17 … +1.47) | **+1.06** (+0.55 … +1.57) |
+
+- **Telugu:** the 186 MB edge model **beats the off-the-shelf model** it came from by 1.4 points. It keeps about
+  44% of the 3.2 points the best fine-tuned model gains, and trails that model by 1.8.
+- **Hindi:** no fine-tune beat the off-the-shelf model, so the edge model is that model's own CTC head, about
+  1 point behind its RNNT decoder.
+- In both languages almost the whole cost is the decoder swap (RNNT → CTC, about 1 point). ONNX export, int8 and
+  sherpa-onnx together add 0.5 or less.
+- Both run about 50× faster than real time on a desktop CPU (8 threads).
 
 **Track M (IndicConformer, the model we ship)**
 
@@ -45,7 +67,8 @@ is in `configs/ablation.yaml` (Telugu) and `configs/ablation_hi.yaml` (Hindi). R
 | M20, M21: more data helps at lr 1e-5 | **Fail / inconclusive.** The ladder is flat at 1e-5. |
 | M22, M23 (M24): more data helps at lr 1e-5 and 4× steps | **Pass** (24 inconclusive) |
 | M25, M26: 1e-5 beats 1e-4 | **Pass at 64 h, fail on the full pool.** The best arm is still full, 1e-4. |
-| M10, M11 (3e-5, 4× steps), M16, M17 (seeds) | Pending, training 2026-12-03 |
+| M10, M11: data- or step-limited at lr 3e-5 | **Data-limited.** 4× the steps is worse by 1.47 (4 h) and 0.76 (16 h). |
+| M16, M17: full pool beats 64 h, seeds 14 and 15 | **Pass / inconclusive** (−0.53, −0.25). Across three seeds the full arm spans 23.04–23.88 on dev. |
 
 **Hindi replication** ([details](#hindi-replication))
 
@@ -54,7 +77,8 @@ is in `configs/ablation.yaml` (Telugu) and `configs/ablation_hi.yaml` (Hindi). R
 | Whisper: HV1, HV2, HV4, HV6, HV7 | **All five predictions replicate.** More data helps up to 64 h. Whisper is step-limited at 64 h and on the full pool. The full pool beats 64 h once steps are not binding. HV5 is inconclusive, as V5 was. |
 | IndicConformer: HM1–HM3, HM8, HM9, HM11–HM13 | **Replicate.** More data helps up to 64 h. 4 h, 16 h and 64 h are data-limited. 4 h loses to zero-shot. |
 | IndicConformer: HM5, HM7, HM10 | **Do not replicate.** Past 64 h, more data stops helping. On the full pool, 4× the steps helps (−0.51 on dev). |
-| IndicConformer, every fine-tuned arm at lr 1e-4 | **Worse than zero-shot** (10.7 on dev) by 2.3–4.3 points. The lr 1e-5 ladder (HM14–HM27) trains on 2026-12-03. |
+| IndicConformer, every fine-tuned arm at lr 1e-4 | **Worse than zero-shot** (10.7 on dev) by 2.3–4.3 points. |
+| IndicConformer at lr 1e-5: HM14–HM27 | **Fine-tuning never beats zero-shot.** At 2,500 steps every rung ties it (10.65–10.79 on dev); HM14 and HM15 are inconclusive where Telugu passed. At 4× the steps every rung is about 3 points worse (HM19–HM22). |
 | Zero-shot Whisper-small | 126% WER, mostly loops. Without them it is 54%: it knows Hindi only weakly ([below](#zero-shot-whisper-small-on-hindi-the-126-is-mostly-loops)). |
 
 ## What can be said now
@@ -66,8 +90,13 @@ is in `configs/ablation.yaml` (Telugu) and `configs/ablation_hi.yaml` (Hindi). R
   - The zero-shot checkpoint scores 27.3 (test) and 26.3 (dev). Fine-tuning on all of RESPIN therefore buys
     about 3.2 points on both slices.
   - It also beats the 600M multilingual zero-shot reference (26.1 on the test slice).
-- **More steps never help. Unlike Whisper, IndicConformer is data-limited.** This holds at lr 1e-5 as well: M12,
-  M13, M18 and M19 read DATA-LIMITED at every rung.
+  - *Seeds 14 and 15 (2026-12-03):* the same arm scores 23.88 and 23.71 on dev (25.05 and 24.69 on test). The
+    reported run is the best of three. The three-seed mean, 23.54, is level with 16 h at lr 1e-5 (23.51, one seed).
+- **Seed noise is as large as the half-point contrasts.** Across three seeds, 64 h spans 0.70 points on dev and
+  the full pool 0.84. The bootstrap intervals cover clip and speaker sampling, not this. "Full beats 64 h" holds
+  on all three seeds by the point estimate, but only seeds 13 and 14 pass (M5, M16; M17 is inconclusive).
+- **More steps never help. Unlike Whisper, IndicConformer is data-limited.** This holds at all three learning
+  rates: M10 and M11 (3e-5) and M12, M13, M18 and M19 (1e-5) read DATA-LIMITED at every rung.
   - At 64 h and on the full pool, four times the steps change nothing measurable: +0.13 at 64 h (M3), +0.44 on
     the full pool (test) and +0.46 (dev).
   - On the small rungs, extra steps make things worse: +1.51 at 4 h and +2.13 at 16 h on test (+1.70 and +1.41
@@ -232,8 +261,9 @@ check is weak. The prior's b = 0.32 is not recovered.
 
 ### Caveats (Track M)
 
-1. **One seed per arm.** Seed-to-seed variance is not in the intervals, and the contrasts of about 0.5 points
-   (16 h → 64 h on dev, full → full at 10,000 steps) are the most exposed.
+1. **One seed per arm, except 64 h and full at lr 1e-4 (three seeds).** Seed-to-seed variance is not in the
+   intervals. The extra seeds measure it: 0.70 points (64 h) and 0.84 (full) across three seeds on dev. Contrasts
+   of about 0.5 points (16 h → 64 h on dev, full → full at 10,000 steps) are within it.
 2. **One step budget and one learning rate per arm.** "More steps hurt the small rungs" holds at lr 1e-4 with a
    cosine schedule. *Since tested:* a lower learning rate does rescue 4 h, and extra steps still hurt at 1e-5.
    See [Track M follow-up](#track-m-follow-up-learning-rate).
@@ -255,20 +285,21 @@ rungs. The check came in two dated rule blocks, each written before its arms tra
   of 64 h and full.
 - **M18–M26 (same day, after the sweep's S arms):** the 64 h and full rungs at 1e-5.
 
-Every rule reads on the dev slice. M10, M11 (3e-5 at 4× S) and M16, M17 (seeds) train on 2026-12-03 and are
-pending.
+Every rule reads on the dev slice. M10, M11 (3e-5 at 4× S) and M16, M17 (seeds) trained on 2026-12-03.
 
 **Dev WER** (zero-shot 26.29):
 
-| Rung | 1e-4, S | 1e-4, 4× S | 3e-5, S | 1e-5, S | 1e-5, 4× S |
-|---|---|---|---|---|---|
-| 4 h | 27.93 | 29.63 | 26.35 | **23.71** | 26.84 |
-| 16 h | 25.18 | 26.59 | 24.80 | **23.51** | 25.17 |
-| 64 h | 24.66 | 24.78 | – | 23.89 | 25.00 |
-| full | **23.04** | 23.50 | – | 23.79 | 24.34 |
+| Rung | 1e-4, S | 1e-4, 4× S | 3e-5, S | 3e-5, 4× S | 1e-5, S | 1e-5, 4× S |
+|---|---|---|---|---|---|---|
+| 4 h | 27.93 | 29.63 | 26.35 | 27.82 | **23.71** | 26.84 |
+| 16 h | 25.18 | 26.59 | 24.80 | 25.56 | **23.51** | 25.17 |
+| 64 h | 24.66 (seeds 14, 15: 24.40, 23.96) | 24.78 | – | – | 23.89 | 25.00 |
+| full | **23.04** (seeds 14, 15: 23.88, 23.71) | 23.50 | – | – | 23.79 | 24.34 |
 
 | Rule | Claim (dev slice) | Δ | 95% CI | Verdict |
 |---|---|---|---|---|
+| M10 | Data- or step-limited at 4 h, lr 3e-5 | +1.47 | +0.93 … +2.05 | **DATA-LIMITED** |
+| M11 | Data- or step-limited at 16 h, lr 3e-5 | +0.76 | +0.19 … +1.37 | **DATA-LIMITED** |
 | M12 | Data- or step-limited at 4 h, lr 1e-5 | +3.13 | +2.57 … +3.70 | **DATA-LIMITED** |
 | M13 | Data- or step-limited at 16 h, lr 1e-5 | +1.66 | +1.15 … +2.16 | **DATA-LIMITED** |
 | M18 | Data- or step-limited at 64 h, lr 1e-5 | +1.11 | +0.67 … +1.53 | **DATA-LIMITED** |
@@ -282,6 +313,8 @@ pending.
 | M24 | More data helps at lr 1e-5 and 4× S, 16 h → 64 h | −0.17 | −0.51 … +0.17 | **INCONCLUSIVE** |
 | M25 | lr 1e-5 beats 1e-4 at 64 h | −0.78 | −1.32 … −0.25 | **PASS** |
 | M26 | lr 1e-5 beats 1e-4 on the full pool | +0.75 | +0.19 … +1.36 | **FAIL** |
+| M16 | Full pool beats 64 h, seed 14 | −0.53 | −0.98 … −0.10 | **PASS** |
+| M17 | Full pool beats 64 h, seed 15 | −0.25 | −0.67 … +0.19 | **INCONCLUSIVE** |
 
 What changes:
 - **"A little data hurts" was the learning rate.** At 1e-5, 4 h of RESPIN buys 2.58 points over zero-shot
@@ -290,9 +323,14 @@ What changes:
   16 h → 64 h +0.38 (M20 fails), then 64 h → full −0.09 (M21). Most of the 1e-4 ladder's slope was the small
   rungs recovering from a rate too high for them.
 - **"More steps never help IndicConformer" survives.** 4× the steps is worse at every rung at 1e-5 (M12, M13, M18,
-  M19), as at 1e-4. Because the extra passes hurt small rungs most, more data helps again at 4× S (M22, M23).
-- **The best arm is unchanged:** full pool, 1e-4, 2,500 steps (dev 23.04). 1e-4 beats 1e-5 on the full pool
-  (M26 fails), while 1e-5 wins at 64 h and below (M25). The right rate falls as data shrinks.
+  M19) and at 3e-5 (M10, M11), as at 1e-4. Because the extra passes hurt small rungs most, more data helps again
+  at 4× S (M22, M23).
+- **The best arm is unchanged, but its lead is partly seed luck.** Full pool, 1e-4, 2,500 steps scores 23.04 on
+  dev. 1e-4 beats 1e-5 on the full pool (M26 fails), while 1e-5 wins at 64 h and below (M25), so the right rate
+  falls as data shrinks. But M26 compares single seeds. The full arm's other two seeds score 23.88 and 23.71, and
+  their mean with seed 13 (23.54) is within seed noise of every 1e-5 arm (23.51–23.89).
+- **Seeds (M16, M17).** The full pool beats 64 h on all three seeds by the point estimate (−1.62, −0.53, −0.25 on
+  dev); seeds 13 and 14 pass. The direction of M5 holds; its size does not.
 - At 1e-5 on the test slice, 4 h / 16 h / 64 h / full score 24.71 / 24.27 / 24.40 / 24.20, against 24.12 for
   the 1e-4 full arm. This is descriptive; no test-slice rule was registered for the sweep.
 
@@ -452,16 +490,64 @@ Hindi clips average 5.4 s, against 5.9 s for Telugu.
 - **Every fine-tuned arm is worse than zero-shot**: by 2.3–4.3 points on dev and 3.0–5.2 on test.
   - The Hindi checkpoint starts far stronger than the Telugu one (10.7 against 26.3 on dev), and fine-tuning on
     RESPIN at lr 1e-4 degrades it.
-  - Telugu showed 1e-4 is too high for small rungs. So HM14–HM27 re-run the ladder at 1e-5. They were added at
-    21:25 on 2026-12-02, after these results and before any of those arms trained, and they train on the
-    evening of 2026-12-03.
-  - HM14 and HM15 ask whether fine-tuning can beat this zero-shot model at all.
+  - Telugu showed 1e-4 is too high for small rungs. So HM14–HM27 re-ran the ladder at 1e-5. They were added at
+    21:25 on 2026-12-02, after these results and before any of those arms trained. See
+    [below](#indicconformer-hi-at-lr-1e-5): it does not help.
 - **Replicates.** Within fine-tuning, more data helps up to 64 h at both budgets (HM1, HM2, HM8, HM9). 64 h is
   data-limited (HM3). Extra steps do not help the small rungs (HM11, HM12). 4 h loses to zero-shot (HM13).
 - **Does not replicate.**
   - Past 64 h the data ladder is flat: the full pool does not beat 64 h, at either budget (HM5, HM7; both
     within ±0.1).
   - On the full pool, 4× the steps helps (HM10 STEP-LIMITED, −0.51 on dev), where Telugu was flat.
+
+### IndicConformer-hi at lr 1e-5
+
+Rules HM14–HM27, written before any of these arms trained (2026-12-02, 21:25). Trained 2026-12-03.
+
+| Arm (lr 1e-5) | Test WER (95% CI) | Dev WER (95% CI) |
+|---|---|---|
+| **Zero-shot** | **10.05** (9.1–11.0) | **10.67** (10.0–11.4) |
+| 4 h | 10.99 (10.0–11.9) | 10.74 (10.1–11.4) |
+| 16 h | 10.82 (9.9–11.7) | 10.68 (10.0–11.3) |
+| 64 h | 10.73 (9.8–11.7) | 10.65 (10.0–11.3) |
+| Full | 10.82 (9.9–11.8) | 10.79 (10.2–11.4) |
+| 4 h, 10,000 steps | 14.49 (13.4–15.6) | 14.14 (13.5–14.8) |
+| 16 h, 10,000 steps | 14.27 (13.2–15.3) | 13.96 (13.3–14.6) |
+| 64 h, 10,000 steps | 13.88 (12.8–14.9) | 13.70 (13.0–14.4) |
+| Full, 10,000 steps | 13.55 (12.5–14.6) | 13.56 (12.9–14.2) |
+
+| Rule | Claim (dev slice) | Δ | 95% CI | Verdict | Telugu predicted |
+|---|---|---|---|---|---|
+| HM14 | 4 h beats zero-shot | +0.07 | −0.40 … +0.52 | **INCONCLUSIVE** | PASS: does not replicate |
+| HM15 | Full pool beats zero-shot | +0.12 | −0.35 … +0.58 | **INCONCLUSIVE** | PASS: does not replicate |
+| HM16 | More data helps, 4 h → 16 h | −0.06 | −0.23 … +0.12 | **INCONCLUSIVE** | INCONCLUSIVE: replicates |
+| HM17 | More data helps, 16 h → 64 h | −0.03 | −0.18 … +0.10 | **INCONCLUSIVE** | FAIL: does not replicate |
+| HM18 | Full pool beats 64 h | +0.14 | +0.02 … +0.27 | **FAIL** | INCONCLUSIVE: does not replicate |
+| HM19 | Data- or step-limited at 4 h | +3.40 | +3.05 … +3.76 | **DATA-LIMITED** | DATA-LIMITED: replicates |
+| HM20 | Data- or step-limited at 16 h | +3.27 | +2.95 … +3.61 | **DATA-LIMITED** | DATA-LIMITED: replicates |
+| HM21 | Data- or step-limited at 64 h | +3.06 | +2.69 … +3.42 | **DATA-LIMITED** | (none) |
+| HM22 | Data- or step-limited on the full pool | +2.77 | +2.43 … +3.12 | **DATA-LIMITED** | (none) |
+| HM23 | More data helps at 4× S, 4 h → 16 h | −0.18 | −0.41 … +0.05 | **INCONCLUSIVE** | PASS: does not replicate |
+| HM24 | More data helps at 4× S, 16 h → 64 h | −0.25 | −0.43 … −0.09 | **PASS** | (none) |
+| HM25 | Full pool beats 64 h, both at 4× S | −0.14 | −0.27 … −0.01 | **PASS** | (none) |
+| HM26 | lr 1e-5 beats 1e-4 at 64 h | −2.78 | −3.18 … −2.39 | **PASS** | PASS: replicates |
+| HM27 | lr 1e-5 beats 1e-4 on the full pool | −2.73 | −3.13 … −2.31 | **PASS** | FAIL: does not replicate |
+
+"(none)": the Telugu rule it replicates was still training when HM14–HM27 were written, so no verdict was
+predicted.
+
+- **Fine-tuning on RESPIN never beats this zero-shot model.** At 2,500 steps every rung ties zero-shot on dev
+  (10.65–10.79 against 10.67; HM14, HM15) and is slightly worse on test (10.73–10.99 against 10.05). On Telugu
+  the same 1e-5 runs bought 2.4–2.8 points (M15).
+- **The gentler rate only removes the damage.** 1e-5 beats 1e-4 by 2.7–2.8 points at 64 h and on the full pool
+  (HM26, HM27), because 1e-4 made things worse, not because 1e-5 makes them better.
+- **More steps hurt at every rung, by about 3 points** (HM19–HM22). Telugu at 1e-5 lost 0.5–3.1.
+- **Runs that go far end up in the same place.** Every Hindi run with a strong update (lr 1e-4, or 1e-5 for
+  10,000 steps) lands at 13.0–15.0 on dev, whatever the data. The short 1e-5 runs stay near zero-shot. That
+  reads as if RESPIN Hindi training pulls this model towards about 13–14% on RESPIN's own dev set. Why is
+  untested: a transcription convention that differs between RESPIN's train and dev/test splits would do it, and
+  so would label noise in `train_small`. This is an interpretation, not a rule.
+- **The data ladder is flat at 1e-5** (HM16–HM18 within ±0.14), as on Telugu at 1e-5 (M20, M21).
 
 ### Whisper-small (Hindi)
 
@@ -533,8 +619,113 @@ partly right.
   - The stated reading said a Whisper that turned data-limited on Hindi would point to its missing Telugu. It
     did not turn data-limited, which argues against "missing Telugu" as the whole story.
   - The zero-shot breakdown limits that argument: Whisper-small's Hindi is weak too.
-- **A strong zero-shot model changes the question.** On Hindi, fine-tuning at lr 1e-4 makes IndicConformer worse.
-  HM14–HM27 (lr 1e-5) test whether a gentler rate helps, or whether RESPIN fine-tuning cannot beat this model.
+- **A strong zero-shot model changes the question.** On Hindi, fine-tuning at lr 1e-4 makes IndicConformer worse,
+  and at lr 1e-5 it only ties (HM14–HM27). RESPIN fine-tuning does not beat this model at any rate, data size or
+  step budget tried. The Hindi edge model is therefore the off-the-shelf checkpoint's CTC head.
+
+## Edge models (CTC only, int8)
+
+For edge devices we ship the IndicConformer encoder with one language's CTC head, exported to ONNX and quantised
+to int8 ([EDGE.md](EDGE.md)): one forward pass and a frame-wise argmax, no autoregressive decoder. Two things were
+fixed in EDGE.md on 2026-12-03 before any CTC result was read:
+- **Which model ships:** the Track M arm, off-the-shelf included, with the lowest CTC WER on the dev slice.
+- **What is compared:** the rows and differences below.
+
+The comparisons are descriptive, not pre-registered rules. Each language's table is one paired speaker bootstrap,
+with the analysis's 2,000 draws.
+
+| Release | Shipped arm | Private Hugging Face repo |
+|---|---|---|
+| `indicconformer-te-ctc-r16_lr1e-5` | 16 h, lr 1e-5, 2,500 steps | `Yassharth/indicconformer-te-ctc-edge` |
+| `indicconformer-hi-ctc-zs` | off-the-shelf (zero-shot) | `Yassharth/indicconformer-hi-ctc-edge` |
+
+### Edge vs fine-tuned vs off-the-shelf
+
+| Model | Telugu test | Telugu dev | Hindi test | Hindi dev |
+|---|---|---|---|---|
+| Off-the-shelf, RNNT decoder (as published) | 27.34 (25.3–29.3) | 26.29 (25.2–27.3) | 10.05 (9.1–11.0) | 10.67 (10.0–11.4) |
+| Off-the-shelf, its own CTC head | 28.01 (26.0–30.0) | 26.88 (25.7–28.1) | 11.14 (10.2–12.1) | 11.65 (10.9–12.4) |
+| Best fine-tuned, RNNT decoder | 24.12 (22.2–26.0) | 23.04 (21.9–24.2) | 10.73 (9.8–11.7) | 10.65 (10.0–11.3) |
+| **Edge release** (int8, sherpa-onnx) | **25.91** (24.0–27.8) | **24.89** (23.8–26.0) | **11.39** (10.4–12.4) | **11.71** (11.0–12.4) |
+
+"Best fine-tuned" is the fine-tuned arm with the lowest RNNT dev WER: full pool at lr 1e-4 for Telugu (seed 13,
+the luckiest of three; see the seeds above), 64 h at lr 1e-5 for Hindi.
+
+| Difference (points; negative = the first model is better) | Telugu test | Telugu dev | Hindi test | Hindi dev |
+|---|---|---|---|---|
+| **Edge − off-the-shelf** | **−1.43** (−2.61 … −0.24) | **−1.40** (−1.95 … −0.78) | **+1.34** (+0.79 … +1.92) | **+1.04** (+0.69 … +1.35) |
+| **Edge − best fine-tuned** | **+1.79** (+0.54 … +3.02) | **+1.85** (+1.23 … +2.50) | +0.66 (−0.17 … +1.47) | **+1.06** (+0.55 … +1.57) |
+| Best fine-tuned − off-the-shelf | −3.22 (−4.37 … −1.96) | −3.24 (−3.96 … −2.57) | +0.68 (+0.02 … +1.42) | −0.02 (−0.48 … +0.43) |
+| Edge − off-the-shelf CTC head (same decoder type) | −2.10 (−3.15 … −0.99) | −1.99 (−2.54 … −1.41) | +0.26 (−0.10 … +0.61) | +0.06 (−0.19 … +0.30) |
+
+- **Telugu: the edge model is better than the off-the-shelf model, and worse than the best fine-tuned one.** It
+  beats the published model on both slices: by 1.4 points against its RNNT decoder, and by 2.0–2.1 against its
+  CTC head. It keeps about 44% of the best fine-tuned model's 3.2-point gain, and trails it by 1.8.
+- **Hindi: the edge model costs about one point.** Fine-tuning never beat zero-shot (HM14–HM27), so the release
+  is the off-the-shelf model's CTC head. It is 1.0–1.3 points behind the published RNNT decoder, and level with
+  that model's CTC head run in NeMo (+0.06 to +0.26, not measurable).
+- **Against the best fine-tuned model,** the edge model is 1.8 points behind on Telugu. On Hindi it is 1.1
+  behind on dev and not measurably different on test, where the fine-tuned model itself trails zero-shot.
+
+### Where the accuracy goes
+
+From the published model to the release, one step at a time along the shipped arm (positive = the step costs WER):
+
+| Step | Telugu test | Telugu dev | Hindi test | Hindi dev |
+|---|---|---|---|---|
+| Fine-tuning (shipped arm, RNNT) | −3.06 (−4.02 … −2.15) | −2.78 (−3.42 … −2.15) | 0 (zero-shot ships) | 0 |
+| RNNT decoder → CTC head | +1.17 (+0.33 … +2.00) | +1.03 (+0.50 … +1.57) | +1.08 (+0.56 … +1.60) | +0.98 (+0.70 … +1.24) |
+| NeMo → ONNX export (fp32) | +0.00 (−0.15 … +0.13) | −0.06 (−0.11 … −0.01) | −0.03 (−0.11 … +0.06) | +0.02 (−0.05 … +0.10) |
+| fp32 → int8 | +0.26 (−0.24 … +0.75) | +0.50 (+0.22 … +0.80) | +0.20 (−0.08 … +0.46) | −0.07 (−0.26 … +0.10) |
+| onnxruntime → sherpa-onnx | +0.21 (−0.31 … +0.75) | −0.09 (−0.29 … +0.13) | +0.09 (−0.21 … +0.39) | +0.11 (−0.10 … +0.31) |
+
+- **The decoder swap is the cost:** about 1 point in both languages.
+- **The export is essentially exact,** within 0.06 points. The CTC-only model reproduces the hybrid's CTC
+  log-probs exactly (difference 0.0). The small remainder between the NeMo and ONNX runs fits float differences
+  between numpy and torch features and between runtimes; it was not traced further.
+- **int8 costs 0.5 points at most,** measurable only on Telugu dev. sherpa-onnx's own feature code changes nothing
+  measurable.
+
+### Fine-tuning can break the CTC head
+
+The shipping rule ranks arms by their CTC head, and that turned out to matter. On Telugu (CTC dev WER of every
+arm in `runs/ablation/edge/selection.json`):
+
+| Telugu arm | RNNT dev | CTC dev | CTC − RNNT |
+|---|---|---|---|
+| Off-the-shelf | 26.29 | 26.88 | +0.59 |
+| **16 h, lr 1e-5 (shipped)** | 23.51 | **24.53** | +1.02 |
+| Full, lr 1e-5 | 23.79 | 24.56 | +0.77 |
+| 16 h, lr 3e-5 | 24.80 | 26.10 | +1.30 |
+| 16 h, lr 1e-4 | 25.18 | 29.49 | +4.31 |
+| **Full, lr 1e-4 (best RNNT)** | **23.04** | 29.08 | +6.04 |
+| Full, lr 1e-4, 10,000 steps | 23.50 | 27.78 | +4.28 |
+| Full, lr 1e-5, 10,000 steps | 24.34 | 28.35 | +4.01 |
+
+- **The split is clean.** Every Telugu fine-tune at lr 1e-4, and every 10,000-step fine-tune at any rate, left the
+  CTC head worse than the published model's (27.8–31.2), even where the RNNT decoder improved. Every 2,500-step
+  fine-tune at lr 3e-5 or 1e-5 improved it (24.5–26.7).
+- **So the best RNNT model would have made a poor edge model.** The full-pool 1e-4 arm's CTC head scores 29.08 on
+  dev, 4.6 points behind the shipped arm's (24.53) and 2.2 behind the untouched model's.
+- **Why is untested.** The CTC loss carries weight 0.3 in the hybrid fine-tune. A stronger update may move the
+  shared encoder towards what the RNNT decoder needs, faster than the lightly weighted CTC head can follow.
+- **On Hindi the gap stays about 1 point,** but every fine-tuned CTC head is still worse than zero-shot's
+  (12.4–16.0 against 11.65), as the RNNT decoders are.
+
+### Size and speed
+
+| | Size | Real-time factor, Telugu dev | Real-time factor, Hindi dev |
+|---|---|---|---|
+| Hybrid checkpoint (`.nemo`, RNNT + CTC, 22-language head) | ~500 MB | – | – |
+| `model.onnx` (fp32), onnxruntime | 482 MB | 0.021 | 0.027 |
+| `model.int8.onnx`, onnxruntime | 186 MB | 0.015 | 0.019 |
+| `model.int8.onnx`, sherpa-onnx | 186 MB | 0.020 | 0.021 |
+
+These are single runs on one desktop CPU with 8 threads. A repeat of the Telugu runs, with identical transcripts,
+was 8–35% slower (0.028 / 0.020 / 0.022), so read them as ±30%. Phones and Raspberry Pi are not measured.
+
+Both releases can be tried in the dashboard's **Edge models** tab: upload a WAV, FLAC, OGG or MP3 file and it
+transcribes it on the CPU.
 
 ## Speaker variance: τ with shrinkage
 
@@ -600,14 +791,15 @@ hours of fine-tuning cost IndicConformer accuracy instead of adding it.
 
 ## Caveats (both tracks)
 
-1. **One seed per arm.** Seed-to-seed variance is not in the intervals.
+1. **One seed per arm**, except Telugu IndicConformer 64 h and full at lr 1e-4 (three seeds each). Seed-to-seed
+   variance is not in the intervals; on those two arms it spans 0.7–0.8 points on dev.
 2. **Small rungs memorise.** 2,500 steps at batch 16 is about 17 passes over 4 h, and 10,000 steps about 69.
    That is the cost of compute matching. Whisper's training loss on the 4 h rung reached about 0, and
    IndicConformer's 4 h arms end worse than zero-shot.
 3. **The gap trend is descriptive.** On Whisper the dialect gap narrows at every rung (9.1 → 5.4), but the
    intervals overlap. On IndicConformer it narrows on test and not on dev.
 4. **The RESPIN licence is unconfirmed.** No fine-tuned weights, audio or transcripts are published, only
-   aggregate numbers.
+   aggregate numbers. The edge models sit in private Hugging Face repositories until the terms are confirmed.
    - The Government of India's AIKosh portal lists RESPIN-S1.0 as CC BY 4.0.
    - The dataset's own terms PDF was unreachable on 2026-12-03.
 5. **Zero-shot Whisper is decoded greedily.** It runs without openai-whisper's temperature fallback, so it loops
@@ -621,16 +813,23 @@ hours of fine-tuning cost IndicConformer accuracy instead of adding it.
    - Whisper-small on the full pool at 10,000 steps: 24.7 test, 22.3 dev, 162 minutes.
 
    Any head-to-head between them should be pre-registered as a dated rule, then read on the dev slice. The
-   chosen config is decoded once on the sealed 1,748 clips. A CTC-only build of the IndicConformer for edge
-   devices is described in [EDGE.md](EDGE.md).
+   chosen config is decoded once on the sealed 1,748 clips. Given the seeds, a single-seed lead of half a point
+   is not enough to choose on. The CTC-only edge builds are [below](#edge-models-ctc-only-int8) and in
+   [EDGE.md](EDGE.md).
 2. **For IndicConformer, steps are not the lever, and the learning rate must fall as data shrinks.** Extra steps
    never helped at either rate.
    - At lr 1e-5, 4 h already buys 2.6 of the 3.25 points the best arm buys.
    - Above 4 h the data ladder is flat at 1e-5, and 1e-4 is better only on the full pool.
    - More Telugu audio helps less than the 1e-4 ladder suggested.
-3. **Seed variance.** Seeds 14 and 15 of the 64 h and full arms (M16, M17) train on 2026-12-03. They size what
-   one seed hides, which matters most for the half-point contrasts.
+3. **Seed variance is now measured, and it is large.** Three seeds of 64 h and full span 0.7–0.8 points on dev.
+   Any future rule that reads a half-point contrast should average seeds, or widen its interval by the seed
+   spread.
 4. **Memory.** The 64 h and full arms exceed 12 GB and spill. Splitting the micro-batch is not a free fix: the
    encoder uses BatchNorm, so 4 × 4 is not equivalent to 8 × 2. Every Track M arm keeps 8 × 2.
-5. **Hindi at lr 1e-5** (HM14–HM27, 2026-12-03). Can fine-tuning on RESPIN beat a zero-shot model that is
-   already at 10%? Does the Telugu 1e-5 pattern (flat ladder, steps never help) recur?
+5. **Why RESPIN fine-tuning hurts IndicConformer-hi.** No rate, data size or step budget beat zero-shot
+   (HM14–HM27), and every strong update lands at 13–14% dev WER. A per-error comparison of zero-shot against a
+   fine-tuned arm, plus a check of transcription conventions in Hindi `train_small` against dev and test, would
+   tell label mismatch from overfitting.
+6. **A better edge model.** The fine-tunes that kept the CTC head healthy were short and gentle. A fine-tune with
+   a higher CTC loss weight, or a CTC-only fine-tune, could close part of the 1.8-point Telugu gap between the
+   edge release and the best fine-tuned model. It would be chosen by the same dev-slice rule.

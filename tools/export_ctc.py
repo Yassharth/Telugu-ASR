@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import tarfile
 import tempfile
 import time
@@ -45,6 +46,12 @@ def _text(h: Any) -> str:
     if isinstance(h, (list, tuple)):
         h = h[0] if h else ""
     return str(getattr(h, "text", h))
+
+
+def _canon(text: str) -> str:
+    """Transcript as compared by the parity check. The fork's multilingual detokenizer prefixes a space and writes the
+    unknown token as its piece, "<unk>"; plain SentencePiece writes it as " ⁇ ". Same token ids, two renderings."""
+    return re.sub(r"\s*(?:<unk>|⁇)\s*", "<unk>", text).strip()
 
 
 def _texts(out: Any) -> list[str]:
@@ -197,21 +204,21 @@ def main() -> int:
         src.cur_decoder = "ctc"
         hyb = _texts(src.transcribe(paths, batch_size=4, language_id=args.lang))
         own = _texts(ctc.transcribe(paths, batch_size=4))
-        # the fork's multilingual detokenizer prefixes a space; the text is otherwise compared exactly
-        same = sum(a.strip() == b.strip() for a, b in zip(hyb, own, strict=True))
+        # compared exactly, except for the leading space and the rendering of <unk> (see _canon)
+        pairs = [{"id": r["id"], "hybrid_ctc": a, "ctc_only": b} for r, a, b in zip(rows, hyb, own, strict=True)]
+        differ = [p for p in pairs if _canon(p["hybrid_ctc"]) != _canon(p["ctc_only"])]
+        same = len(pairs) - len(differ)
         parity = {
             "manifest": args.check,
             "clips": len(rows),
             "max_abs_logprob_diff": max(diffs),
             "identical_transcripts": same,
-            "examples": [
-                {"id": r["id"], "hybrid_ctc": a, "ctc_only": b} for r, a, b in zip(rows, hyb, own, strict=True)
-            ][:3],
+            "examples": (differ + [p for p in pairs if p not in differ])[:3],
         }
         print(f"parity: max |dlogp| {max(diffs):.2e}, identical transcripts {same}/{len(rows)}")
-        if same != len(rows) or max(diffs) > 1e-3:
-            for a, b in list(zip(hyb, own, strict=True))[:3]:
-                print(f"  hybrid  : {a!r}\n  ctc-only: {b!r}")
+        if differ or max(diffs) > 1e-3:
+            for p in differ[:5]:
+                print(f"  {p['id']}\n  hybrid  : {p['hybrid_ctc']!r}\n  ctc-only: {p['ctc_only']!r}")
             raise SystemExit("parity check failed: the CTC-only model does not reproduce the hybrid CTC branch")
 
     # 3. ONNX (encoder + CTC head) with sherpa-onnx metadata, and the token list.

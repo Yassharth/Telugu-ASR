@@ -107,6 +107,15 @@ class OrtCTC:
         logp = self.sess.run(None, feed)[0][0]
         return _greedy(logp, self.tokens)
 
+    def long(self, audio: np.ndarray, chunk_s: float = 30.0) -> str:
+        """Audio of any length, in fixed chunks: attention cost grows with the square of the length, and RESPIN
+        clips (the training data) are under 30 s. A word that straddles a chunk edge can be split."""
+        n = int(chunk_s * self.sample_rate)
+        parts = [
+            self(audio[i : i + n]) for i in range(0, len(audio), n) if len(audio[i : i + n]) >= self.sample_rate // 5
+        ]
+        return " ".join(p for p in parts if p)
+
 
 class SherpaCTC:
     def __init__(self, model_dir: Path, int8: bool, threads: int) -> None:
@@ -158,7 +167,8 @@ def cmd_quantize(args: argparse.Namespace) -> int:
 def cmd_transcribe(args: argparse.Namespace) -> int:
     eng = _engine(args)
     for p in args.wav:
-        print(f"{p}\t{eng(_audio(p, eng.sample_rate))}")
+        audio = _audio(p, eng.sample_rate)
+        print(f"{p}\t{eng.long(audio) if hasattr(eng, 'long') else eng(audio)}")
     return 0
 
 

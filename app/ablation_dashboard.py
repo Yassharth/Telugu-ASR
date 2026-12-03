@@ -3,11 +3,14 @@
 Run from the repo root:   .\\.venv\\Scripts\\streamlit run app/ablation_dashboard.py
 Reads runs/ablation/summary.json (re-generated with the button in the sidebar or
 `telugu-asr ablation analyze`), the per-arm train_log.jsonl / hyps.jsonl, and configs/ablation.yaml.
+The Edge models tab reads CTC-only releases (docs/EDGE.md) from models/edge/, or from EDGE_MODELS_DIR if set.
 """
 
 from __future__ import annotations
 
+import importlib.util
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -447,7 +450,9 @@ def _prior_traces(fig: Any, pr: dict[str, Any]) -> None:
     )
 
 
-tabs = st.tabs(["Overview", "Design & power", "Results", "Scaling law", "Training", "Examples", "Method"])
+tabs = st.tabs(
+    ["Overview", "Design & power", "Results", "Scaling law", "Training", "Examples", "Edge models", "Method"]
+)
 
 # ---------------------------------------------------------------- overview
 with tabs[0]:
@@ -460,9 +465,11 @@ with tabs[0]:
             "HM3 and HM10 read DATA-LIMITED (IndicConformer). Whisper-small already knows Hindi but not Telugu. So "
             "if Whisper turns data-limited here, the split points to Whisper's missing Telugu, not to architecture.\n\n"
             "**Learning rate.** At the registered lr 1e-4, every fine-tuned IndicConformer arm scored worse than "
-            "zero-shot (dev 10.67 vs 13.0–14.5). On Telugu, 1e-4 proved too high for small data, so HM14–HM27 "
-            "(added 2026-12-02 at 21:25, after eight of the nine 1e-4 arms and before any 1e-5 arm trained) re-run "
-            "the ladder at lr 1e-5. HM14 and HM15 ask whether fine-tuning can beat this zero-shot model at all."
+            "zero-shot (dev 10.67 vs 13.0–15.0). On Telugu, 1e-4 proved too high for small data, so HM14–HM27 "
+            "(added 2026-12-02 at 21:25, after eight of the nine 1e-4 arms and before any 1e-5 arm trained) re-ran "
+            "the ladder at lr 1e-5. It only ties zero-shot at 2,500 steps (dev 10.65–10.79; HM14 and HM15 "
+            "inconclusive) and is about 3 points worse at 4× the steps (HM19–HM22): fine-tuning on RESPIN never "
+            "beats this zero-shot model."
         )
     st.markdown(
         "Compute-matched data rungs (**4 / 16 / 64 h** and the full pool) at S = "
@@ -527,15 +534,18 @@ with tabs[0]:
     m_done = sum(s == "done" for s in m_status.values())
     if HINDI:
         v_done = sum(arm_status("V", a)["status"] == "done" for a in ARMS["V"])
-        running = [f"{t} {ARM_LABEL.get(a, a)}" for t in ("M", "V") for a in ARMS[t]
-                   if arm_status(t, a)["status"] in ("running", "trained")]
+        running = [
+            f"{t} {ARM_LABEL.get(a, a)}"
+            for t in ("M", "V")
+            for a in ARMS[t]
+            if arm_status(t, a)["status"] in ("running", "trained")
+        ]
         now = f" Now running: **{running[0]}**." if running else ""
-        st.info(
-            f"**Progress:** Track M (IndicConformer-hi) {m_done}/{len(m_arms)} arms, Track V (Whisper-small) "
-            f"{v_done}/{len(ARMS['V'])} arms.{now} GPU order from 2026-12-02 21:30: Telugu lr 1e-5 at 4× S "
-            "(64 h, full) → Hindi Whisper-small → Telugu lr 3e-5 at 4× S and seeds → Hindi IndicConformer at "
-            "lr 1e-5 (about 18:00–23:00 on 2026-12-03). Rules read MISSING until their arms finish."
-        )
+        if m_done < len(m_arms) or v_done < len(ARMS["V"]):
+            st.info(
+                f"**Progress:** Track M (IndicConformer-hi) {m_done}/{len(m_arms)} arms, Track V (Whisper-small) "
+                f"{v_done}/{len(ARMS['V'])} arms.{now} Rules read MISSING until their arms finish."
+            )
     elif m_done < len(m_arms):
         running = [a for a, s in m_status.items() if s in ("running", "trained")]
         now = f" Now training **{ARM_LABEL.get(running[0], running[0])}**." if running else ""
@@ -1058,8 +1068,181 @@ with tabs[5]:
             with st.spinner("Transcribing…"):
                 st.success(get_model(str(models[pick]))(wav))
 
-# ---------------------------------------------------------------- method
+# ---------------------------------------------------------------- edge models
+EDGE_DIR = Path(os.environ.get("EDGE_MODELS_DIR") or REPO / "models" / "edge")
+EDGE_FILES = ("model.int8.onnx", "tokens.txt", "features.npz")
+LANG_OF = {"te": "Telugu", "hi": "Hindi"}
+
+
+def edge_releases() -> dict[str, Path]:
+    """Release folders under EDGE_DIR that hold an int8 model, its tokens and its feature recipe."""
+    if not EDGE_DIR.is_dir():
+        return {}
+    return {d.name: d for d in sorted(EDGE_DIR.iterdir()) if d.is_dir() and all((d / f).exists() for f in EDGE_FILES)}
+
+
+def _edge_json(d: Path, name: str) -> dict[str, Any] | None:
+    p = d / name
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+
+
+@st.cache_resource(show_spinner="Loading the edge model…")
+def edge_engine(path: str, int8: bool) -> Any:
+    """tools/ctc_onnx.py's onnxruntime runner: NeMo-identical features in numpy, then the ONNX graph."""
+    spec = importlib.util.spec_from_file_location("ctc_onnx", REPO / "tools" / "ctc_onnx.py")
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["ctc_onnx"] = mod
+    spec.loader.exec_module(mod)
+    return mod.OrtCTC(Path(path), int8=int8, threads=min(8, os.cpu_count() or 4))
+
+
 with tabs[6]:
+    st.header("Edge models: CTC only, int8")
+    st.caption(
+        "The IndicConformer encoder plus one language's CTC head, exported to ONNX and quantised to int8 for phones, "
+        "Raspberry Pi and desktop CPUs: one forward pass, no autoregressive decoder (docs/EDGE.md)."
+    )
+    lang_code = str(cfg.get("language", "te"))
+    sel = _edge_json(ROOT / "edge", "selection.json")
+    shipped = EDGE_DIR / f"indicconformer-{lang_code}-ctc-{sel['winner']}" if sel else None
+    t = _edge_json(shipped / "eval", "compare_test.json") if shipped else None
+    d = _edge_json(shipped / "eval", "compare_dev.json") if shipped else None
+    if t and d:
+        st.subheader(f"{LANG_NAME}: what the edge model costs")
+        lv = {k: (t["levels"][k], d["levels"][k]) for k in ("shelf_rnnt", "ft_rnnt", "edge")}
+        names = {
+            "shelf_rnnt": "Off-the-shelf (RNNT)",
+            "ft_rnnt": f"Best fine-tuned (RNNT): {ARM_LABEL.get(t['best_finetuned_arm'], t['best_finetuned_arm'])}",
+            "edge": f"Edge release (int8): {ARM_LABEL.get(t['shipped_arm'], t['shipped_arm'])}",
+        }
+        cols = st.columns(3)
+        for col, k in zip(cols, lv, strict=True):
+            dv = lv[k][0]["wer"] - lv["shelf_rnnt"][0]["wer"]
+            col.metric(
+                names[k],
+                f"{lv[k][0]['wer']:.2f}% test",
+                None if k == "shelf_rnnt" else f"{dv:+.2f} vs off-the-shelf",
+                delta_color="inverse",
+                help=f"Dev: {lv[k][1]['wer']:.2f}%. Test = the {t['clips']}-clip slice; dev = all {d['clips']} dev clips.",
+            )
+
+        def _lvs(c: dict[str, Any], k: str) -> str:
+            v = c["levels"][k]
+            return f"{v['wer']:.2f} ({v['ci'][0]:.1f}–{v['ci'][1]:.1f})"
+
+        def _dfs(c: dict[str, Any], key: str, i: int) -> str:
+            x = c[key][i]
+            return f"{x['delta']:+.2f} ({x['ci'][0]:+.2f} … {x['ci'][1]:+.2f})"
+
+        st.markdown("**Differences** (WER points, with 95% intervals; negative = the first model is better)")
+        st.table(
+            pd.DataFrame(
+                [
+                    {"Comparison": h["label"], "Test": _dfs(t, "headline", i), "Dev": _dfs(d, "headline", i)}
+                    for i, h in enumerate(t["headline"])
+                ]
+            ).set_index("Comparison")
+        )
+        st.markdown("**Where the accuracy goes** (from off-the-shelf to the release; positive = the step costs WER)")
+        st.table(
+            pd.DataFrame(
+                [
+                    {"Step": h["label"], "Test": _dfs(t, "steps", i), "Dev": _dfs(d, "steps", i)}
+                    for i, h in enumerate(t["steps"])
+                ]
+            ).set_index("Step")
+        )
+        with st.expander("Every row"):
+            st.table(
+                pd.DataFrame(
+                    [
+                        {"Model": v["label"], "Test WER (95% CI)": _lvs(t, k), "Dev WER (95% CI)": _lvs(d, k)}
+                        for k, v in t["levels"].items()
+                    ]
+                ).set_index("Model")
+            )
+        st.caption(
+            "The shipped arm was chosen by the rule fixed in docs/EDGE.md (lowest CTC dev WER). Best fine-tuned = the "
+            "fine-tuned arm with the lowest RNNT dev WER. Descriptive comparisons under one paired speaker bootstrap, "
+            "not pre-registered rules."
+        )
+    else:
+        st.info(f"No {LANG_NAME} edge comparison yet: expects `eval/compare_test.json` in the shipped release.")
+
+    st.subheader("Transcribe your own audio")
+    releases = edge_releases()
+    if not releases:
+        st.info(
+            f"No edge models in `{EDGE_DIR}`. Set `EDGE_MODELS_DIR` to a folder of releases, each with "
+            f"{', '.join(EDGE_FILES)}."
+        )
+    else:
+
+        def _label(name: str) -> str:
+            exp = _edge_json(releases[name], "export.json") or {}
+            c = _edge_json(releases[name] / "eval", "compare_test.json")
+            lang = LANG_OF.get(str(exp.get("language", "")), "?")
+            wer = f", test WER {c['levels']['edge']['wer']:.2f}%" if c else " (trial: no comparison)"
+            tag = " · shipped" if shipped is not None and releases[name] == shipped else ""
+            return f"{lang} · {name}{wer}{tag}"
+
+        order = sorted(releases, key=lambda n: (releases[n] != shipped, n))
+        e1, e2 = st.columns([3, 1])
+        pick = e1.selectbox("Edge model", order, format_func=_label, key="edge_pick")
+        prec = e2.radio("Weights", ["int8", "fp32"], horizontal=True, key="edge_prec")
+        rel = releases[pick]
+        mfile = rel / ("model.int8.onnx" if prec == "int8" else "model.onnx")
+        if not mfile.exists():
+            st.warning(f"`{mfile.name}` is not in this release.")
+        else:
+            up = st.file_uploader(
+                "Audio file: WAV, FLAC, OGG or MP3; any sample rate, mono or stereo",
+                type=["wav", "flac", "ogg", "mp3"],
+                key="edge_upload",
+            )
+            if up is not None:
+                import io
+
+                import soundfile as sf
+
+                from telugu_asr.audio.io import resample, to_mono
+
+                try:
+                    raw, sr = sf.read(io.BytesIO(up.getvalue()), dtype="float32")
+                except Exception as exc:  # shown to the user, not raised
+                    st.error(f"Could not read {up.name}: {exc}")
+                else:
+                    eng = edge_engine(str(rel), prec == "int8")
+                    wav = resample(to_mono(raw), int(sr), eng.sample_rate)
+                    st.audio(wav, sample_rate=eng.sample_rate)
+                    if len(wav) < eng.sample_rate // 5:
+                        st.warning("The recording is shorter than 0.2 s.")
+                    else:
+                        t0 = time.perf_counter()
+                        with st.spinner("Transcribing…"):
+                            text = eng.long(wav)
+                        secs, dur = time.perf_counter() - t0, len(wav) / eng.sample_rate
+                        st.success(text or "(no speech recognised)")
+                        m = st.columns(4)
+                        m[0].metric("Audio", f"{dur:.1f} s")
+                        m[1].metric("Compute", f"{secs:.2f} s")
+                        m[2].metric("Real-time factor", f"{secs / dur:.3f}")
+                        m[3].metric("Model file", f"{mfile.stat().st_size / 1e6:.0f} MB")
+                        st.download_button(
+                            "Download transcript",
+                            text,
+                            file_name=f"{Path(up.name).stem}.{pick}.txt",
+                            mime="text/plain",
+                        )
+                        if dur > 30:
+                            st.caption(
+                                "Transcribed in 30 s chunks (the model was trained on clips under 30 s); a word "
+                                "at a chunk edge can be split."
+                            )
+
+# ---------------------------------------------------------------- method
+with tabs[7]:
     st.header("Method and caveats")
     if HINDI:
         st.markdown(f"""
