@@ -4,9 +4,15 @@ Two tracks ran on one RTX 4070 (12 GB):
 - **Track V (Whisper-small):** trained 2026-11-25 to 2026-11-30.
 - **Track M (Telugu IndicConformer):** trained 2026-12-01 and 2026-12-02.
 
-Estimators were revised on 2026-11-27. Design, rules and commands are in [ABLATION.md](ABLATION.md), and every
-setting is in `configs/ablation.yaml`. Regenerate everything below with `telugu-asr ablation analyze` (writes
-`runs/ablation/summary.{json,md}`, not committed). Browse it with `streamlit run app/ablation_dashboard.py`.
+Then two follow-ups:
+- **A learning-rate check on Track M** (2026-12-02 and 12-03). See [Track M follow-up](#track-m-follow-up-learning-rate).
+- **A Hindi replication of both tracks** (2026-12-02 and 12-03). See [Hindi replication](#hindi-replication).
+
+Estimators were revised on 2026-11-27. Design, rules and commands are in [ABLATION.md](ABLATION.md). Every setting
+is in `configs/ablation.yaml` (Telugu) and `configs/ablation_hi.yaml` (Hindi). Regenerate everything below with
+`telugu-asr ablation analyze`, adding `--config configs/ablation_hi.yaml` for Hindi. It writes
+`runs/ablation*/summary.{json,md}`, which are not committed. Browse the results with
+`streamlit run app/ablation_dashboard.py`.
 
 ## Status
 
@@ -30,6 +36,27 @@ setting is in `configs/ablation.yaml`. Regenerate everything below with `telugu-
 | V5: 64 h → full on the dev slice | **Inconclusive**, as allowed: +0.16 (−0.45 … +0.72). |
 | V6: 64 h → full, both at 10,000 steps, dev slice | **Pass.** The full pool beats 64 h by 2.54 (−3.17 … −1.89) once steps are not binding. |
 
+**Track M follow-up: learning rate** (dev slice; [details](#track-m-follow-up-learning-rate))
+
+| Rules | Verdict |
+|---|---|
+| M12, M13, M18, M19: data- or step-limited at lr 1e-5, all four rungs | **Data-limited** everywhere: 4× the steps is worse by 0.5–3.1 points |
+| M15 (M14): 4 h beats zero-shot at lr 1e-5 (3e-5) | **Pass**, −2.58 (inconclusive at 3e-5) |
+| M20, M21: more data helps at lr 1e-5 | **Fail / inconclusive.** The ladder is flat at 1e-5. |
+| M22, M23 (M24): more data helps at lr 1e-5 and 4× steps | **Pass** (24 inconclusive) |
+| M25, M26: 1e-5 beats 1e-4 | **Pass at 64 h, fail on the full pool.** The best arm is still full, 1e-4. |
+| M10, M11 (3e-5, 4× steps), M16, M17 (seeds) | Pending, training 2026-12-03 |
+
+**Hindi replication** ([details](#hindi-replication))
+
+| Rules | Verdict |
+|---|---|
+| Whisper: HV1, HV2, HV4, HV6, HV7 | **All five predictions replicate.** More data helps up to 64 h. Whisper is step-limited at 64 h and on the full pool. The full pool beats 64 h once steps are not binding. HV5 is inconclusive, as V5 was. |
+| IndicConformer: HM1–HM3, HM8, HM9, HM11–HM13 | **Replicate.** More data helps up to 64 h. 4 h, 16 h and 64 h are data-limited. 4 h loses to zero-shot. |
+| IndicConformer: HM5, HM7, HM10 | **Do not replicate.** Past 64 h, more data stops helping. On the full pool, 4× the steps helps (−0.51 on dev). |
+| IndicConformer, every fine-tuned arm at lr 1e-4 | **Worse than zero-shot** (10.7 on dev) by 2.3–4.3 points. The lr 1e-5 ladder (HM14–HM27) trains on 2026-12-03. |
+| Zero-shot Whisper-small | 126% WER, mostly loops. Without them it is 54%: it knows Hindi only weakly ([below](#zero-shot-whisper-small-on-hindi-the-126-is-mostly-loops)). |
+
 ## What can be said now
 
 ### Track M (IndicConformer-te)
@@ -39,7 +66,8 @@ setting is in `configs/ablation.yaml`. Regenerate everything below with `telugu-
   - The zero-shot checkpoint scores 27.3 (test) and 26.3 (dev). Fine-tuning on all of RESPIN therefore buys
     about 3.2 points on both slices.
   - It also beats the 600M multilingual zero-shot reference (26.1 on the test slice).
-- **More steps never help. Unlike Whisper, IndicConformer is data-limited.**
+- **More steps never help. Unlike Whisper, IndicConformer is data-limited.** This holds at lr 1e-5 as well: M12,
+  M13, M18 and M19 read DATA-LIMITED at every rung.
   - At 64 h and on the full pool, four times the steps change nothing measurable: +0.13 at 64 h (M3), +0.44 on
     the full pool (test) and +0.46 (dev).
   - On the small rungs, extra steps make things worse: +1.51 at 4 h and +2.13 at 16 h on test (+1.70 and +1.41
@@ -50,10 +78,11 @@ setting is in `configs/ablation.yaml`. Regenerate everything below with `telugu-
   - At 10,000 steps it is −0.67 (test, inconclusive) and −1.29 (dev, M7).
   - The full pool at 2,500 steps sees under half its clips once (0.42 passes), yet it beats the full pool at
     10,000 steps (1.7 passes) on the point estimate. Unseen clips are what help.
-- **A little data hurts.**
-  - At 2,500 steps the 4 h arm is worse than zero-shot by 1.56 (+0.23 … +2.95) on test and 1.65 on dev.
-  - The break-even point lies between 4 h and 16 h.
-  - At 16 h (26.1), the Telugu model only matches the 600M multilingual zero-shot (26.1).
+- ~~**A little data hurts.**~~ *Revised 2026-12-03: this was the learning rate.*
+  - At lr 1e-4 and 2,500 steps, the 4 h arm is worse than zero-shot by 1.56 (+0.23 … +2.95) on test and 1.65
+    on dev.
+  - At lr 1e-5 the same 4 h arm beats zero-shot by 2.58 on dev (M15 passes). See
+    [Track M follow-up](#track-m-follow-up-learning-rate).
 - **The prior overestimates the early gain but gets the late one right.** It predicted 5.1–5.8 points for
   zero-shot → 64 h, and only 2.2 were measured (M4 fails). Its 64 h → full step is consistent with the
   measurement (M5, M5b).
@@ -206,7 +235,8 @@ check is weak. The prior's b = 0.32 is not recovered.
 1. **One seed per arm.** Seed-to-seed variance is not in the intervals, and the contrasts of about 0.5 points
    (16 h → 64 h on dev, full → full at 10,000 steps) are the most exposed.
 2. **One step budget and one learning rate per arm.** "More steps hurt the small rungs" holds at lr 1e-4 with a
-   cosine schedule. A lower learning rate or fewer steps might rescue 4 h; neither was tested.
+   cosine schedule. *Since tested:* a lower learning rate does rescue 4 h, and extra steps still hurt at 1e-5.
+   See [Track M follow-up](#track-m-follow-up-learning-rate).
 3. **The 64 h and full arms each ran twice.** Their first attempts failed on 2026-12-01 when the C: drive
    filled:
    - 64 h finished training but failed to save its model.
@@ -216,6 +246,55 @@ check is weak. The prior's b = 0.32 is not recovered.
    here comes from the reruns.
 4. **The loss is fp32 while the model is bf16.** This is NeMo's own upcast path, forced on because numba has
    no bf16.
+
+## Track M follow-up: learning rate
+
+The grid's lr 1e-4 could explain two of its findings: 4 h worse than zero-shot, and extra steps hurting small
+rungs. The check came in two dated rule blocks, each written before its arms trained:
+- **M10–M17 (2026-12-02):** a sweep at 4 h and 16 h, at lr 3e-5 and 1e-5, each at S and 4× S. Also seeds 14 and 15
+  of 64 h and full.
+- **M18–M26 (same day, after the sweep's S arms):** the 64 h and full rungs at 1e-5.
+
+Every rule reads on the dev slice. M10, M11 (3e-5 at 4× S) and M16, M17 (seeds) train on 2026-12-03 and are
+pending.
+
+**Dev WER** (zero-shot 26.29):
+
+| Rung | 1e-4, S | 1e-4, 4× S | 3e-5, S | 1e-5, S | 1e-5, 4× S |
+|---|---|---|---|---|---|
+| 4 h | 27.93 | 29.63 | 26.35 | **23.71** | 26.84 |
+| 16 h | 25.18 | 26.59 | 24.80 | **23.51** | 25.17 |
+| 64 h | 24.66 | 24.78 | – | 23.89 | 25.00 |
+| full | **23.04** | 23.50 | – | 23.79 | 24.34 |
+
+| Rule | Claim (dev slice) | Δ | 95% CI | Verdict |
+|---|---|---|---|---|
+| M12 | Data- or step-limited at 4 h, lr 1e-5 | +3.13 | +2.57 … +3.70 | **DATA-LIMITED** |
+| M13 | Data- or step-limited at 16 h, lr 1e-5 | +1.66 | +1.15 … +2.16 | **DATA-LIMITED** |
+| M18 | Data- or step-limited at 64 h, lr 1e-5 | +1.11 | +0.67 … +1.53 | **DATA-LIMITED** |
+| M19 | Data- or step-limited on the full pool, lr 1e-5 | +0.54 | +0.02 … +1.02 | **DATA-LIMITED** |
+| M14 | 4 h beats zero-shot at lr 3e-5 | +0.07 | −0.58 … +0.70 | **INCONCLUSIVE** |
+| M15 | 4 h beats zero-shot at lr 1e-5 | −2.58 | −3.23 … −1.95 | **PASS** |
+| M20 | More data helps at lr 1e-5, 16 h → 64 h | +0.38 | +0.10 … +0.66 | **FAIL** |
+| M21 | Full pool beats 64 h at lr 1e-5 | −0.09 | −0.32 … +0.11 | **INCONCLUSIVE** |
+| M22 | Full pool beats 64 h at lr 1e-5, both at 4× S | −0.66 | −0.96 … −0.38 | **PASS** |
+| M23 | More data helps at lr 1e-5 and 4× S, 4 h → 16 h | −1.66 | −2.13 … −1.21 | **PASS** |
+| M24 | More data helps at lr 1e-5 and 4× S, 16 h → 64 h | −0.17 | −0.51 … +0.17 | **INCONCLUSIVE** |
+| M25 | lr 1e-5 beats 1e-4 at 64 h | −0.78 | −1.32 … −0.25 | **PASS** |
+| M26 | lr 1e-5 beats 1e-4 on the full pool | +0.75 | +0.19 … +1.36 | **FAIL** |
+
+What changes:
+- **"A little data hurts" was the learning rate.** At 1e-5, 4 h of RESPIN buys 2.58 points over zero-shot
+  (M15), most of the 3.25 that the best arm buys.
+- **At 1e-5 the data ladder is flat at 2,500 steps.** The contrasts are 4 h → 16 h −0.20 (−0.50 … +0.11), then
+  16 h → 64 h +0.38 (M20 fails), then 64 h → full −0.09 (M21). Most of the 1e-4 ladder's slope was the small
+  rungs recovering from a rate too high for them.
+- **"More steps never help IndicConformer" survives.** 4× the steps is worse at every rung at 1e-5 (M12, M13, M18,
+  M19), as at 1e-4. Because the extra passes hurt small rungs most, more data helps again at 4× S (M22, M23).
+- **The best arm is unchanged:** full pool, 1e-4, 2,500 steps (dev 23.04). 1e-4 beats 1e-5 on the full pool
+  (M26 fails), while 1e-5 wins at 64 h and below (M25). The right rate falls as data shrinks.
+- At 1e-5 on the test slice, 4 h / 16 h / 64 h / full score 24.71 / 24.27 / 24.40 / 24.20, against 24.12 for
+  the 1e-4 full arm. This is descriptive; no test-slice rule was registered for the sweep.
 
 ## Track V: Whisper-small
 
@@ -256,8 +335,15 @@ slice. No earlier threshold was changed.
 | 64 h, 10,000 steps | 64.0 | 27.6 | 25.5–29.9 | | | | | 3.9 |
 | Full, 10,000 steps | 155.9 | 24.7 | 22.7–26.6 | | | | | 3.9 |
 
-The dialect gap is worst-dialect WER minus best-dialect WER. Zero-shot Whisper-small does not transcribe Telugu:
-it loops, which is why its WER exceeds 100%.
+The dialect gap is worst-dialect WER minus best-dialect WER.
+
+Zero-shot Whisper-small does not transcribe Telugu (analysed 2026-12-03):
+- It writes Telugu script on only 30 of 478 clips. The rest come out in Devanagari (244), Kannada (156) or
+  Latin (29).
+- 46 clips (10%) loop, repeating one word to the token limit, and carry 52% of all errors.
+- Without them the WER is still 107.5, mostly deletions and substitutions.
+- No fine-tuned arm loops. Compare zero-shot Whisper on Hindi in the
+  [Hindi replication](#zero-shot-whisper-small-on-hindi-the-126-is-mostly-loops).
 
 ### Paired contrasts (B − A, same clips, same bootstrap draws)
 
@@ -311,6 +397,144 @@ published 27.82.
   The wide b and floor intervals are the honest uncertainty.
 - **The full arm is a held-out check.** At 2,500 steps it measured 29.5 (27.3–31.8), 1.6 above the curve and
   inside both intervals.
+
+## Hindi replication
+
+All of this was pre-registered on 2026-12-02 in `configs/ablation_hi.yaml`, before any Hindi arm ran. Each rule
+names the Telugu result it replicates and the verdict that result predicts, and the analysis reports whether the
+prediction held. Everything matches the Telugu study: ladder, compute budget (S = 2,500 steps at effective batch
+16), statistics, runners and hyperparameters. IndicConformer keeps lr 1e-4, as the Telugu rules M25/M26 decided.
+
+### Setup
+
+| | |
+|---|---|
+| Models | `ai4bharat/indicconformer_stt_hi_hybrid_ctc_rnnt_large` (Hindi-only; RNNT head; language id `hi`) and `openai/whisper-small` (language forced to Hindi) |
+| Training pool | RESPIN Hindi `train_small` after `check-audio`: 128.47 h, 85,800 clips, five dialects (D1–D5) |
+| Rungs | Nested and dialect-balanced: 4 h (2,514 clips), 16 h (10,190), 64 h (41,730), full (85,800) |
+| Test slice (frozen) | 601 clips, at most 3 per speaker, all 201 test speakers, sha256 `44b16f45fb51…`. The other 1,687 test clips are sealed. |
+| Dev slice | All 1,539 dev clips, 100 speakers, sha256 `3987b9be1642…` |
+
+Hindi clips average 5.4 s, against 5.9 s for Telugu.
+- **IndicConformer** peaked at 7.0–11.2 GB and never spilled out of GPU memory. It trained 2,500 steps in
+  13.5 minutes, against 19–35 minutes for the Telugu 64 h and full arms.
+- **Whisper** took 39 minutes per 2,500 steps and 154–155 minutes per 10,000.
+
+### IndicConformer-hi (lr 1e-4)
+
+| Arm | Test WER (95% CI) | Dev WER (95% CI) |
+|---|---|---|
+| **Zero-shot** | **10.05** (9.1–11.0) | **10.67** (10.0–11.4) |
+| 4 h | 14.69 (13.5–15.7) | 14.48 (13.8–15.1) |
+| 16 h | 13.97 (12.8–15.0) | 13.74 (13.1–14.4) |
+| 64 h | 13.41 (12.4–14.4) | 13.43 (12.8–14.1) |
+| Full | 13.62 (12.5–14.6) | 13.53 (12.9–14.2) |
+| 4 h, 10,000 steps | 15.22 (14.0–16.3) | 14.98 (14.3–15.7) |
+| 16 h, 10,000 steps | 14.42 (13.2–15.5) | 14.00 (13.3–14.7) |
+| 64 h, 10,000 steps | 13.09 (12.0–14.2) | 13.05 (12.4–13.7) |
+| Full, 10,000 steps | 13.28 (12.2–14.3) | 13.01 (12.4–13.6) |
+
+| Rule | Slice | Claim | Δ | 95% CI | Verdict | Telugu predicted |
+|---|---|---|---|---|---|---|
+| HM1 | test | More data helps, 4 h → 16 h | −0.72 | −1.17 … −0.29 | **PASS** | PASS: replicates |
+| HM2 | test | More data helps, 16 h → 64 h | −0.56 | −0.98 … −0.15 | **PASS** | PASS: replicates |
+| HM3 | test | Data- or step-limited at 64 h | −0.32 | −0.75 … +0.15 | **DATA-LIMITED** | DATA-LIMITED: replicates |
+| HM5 | dev | Full pool beats 64 h | +0.10 | −0.11 … +0.31 | **INCONCLUSIVE** | PASS: does not replicate |
+| HM6 | test | Fine-tuning does not widen the dialect gap | −1.25 | −3.47 … +2.37 | **INCONCLUSIVE** | (none) |
+| HM7 | dev | Full pool beats 64 h, both at 10,000 steps | −0.04 | −0.28 … +0.21 | **INCONCLUSIVE** | PASS: does not replicate |
+| HM8 | test | More data helps at 10,000 steps, 4 h → 16 h | −0.80 | −1.26 … −0.31 | **PASS** | PASS: replicates |
+| HM9 | test | More data helps at 10,000 steps, 16 h → 64 h | −1.32 | −1.80 … −0.85 | **PASS** | PASS: replicates |
+| HM10 | dev | Data- or step-limited on the full pool | −0.51 | −0.74 … −0.29 | **STEP-LIMITED** | DATA-LIMITED: does not replicate |
+| HM11 | dev | Data- or step-limited at 4 h | +0.50 | +0.19 … +0.82 | **DATA-LIMITED** | DATA-LIMITED: replicates |
+| HM12 | dev | Data- or step-limited at 16 h | +0.27 | −0.03 … +0.54 | **DATA-LIMITED** | DATA-LIMITED: replicates |
+| HM13 | dev | 4 h beats zero-shot | +3.81 | +3.24 … +4.39 | **FAIL** | FAIL: replicates |
+
+- **Every fine-tuned arm is worse than zero-shot**: by 2.3–4.3 points on dev and 3.0–5.2 on test.
+  - The Hindi checkpoint starts far stronger than the Telugu one (10.7 against 26.3 on dev), and fine-tuning on
+    RESPIN at lr 1e-4 degrades it.
+  - Telugu showed 1e-4 is too high for small rungs. So HM14–HM27 re-run the ladder at 1e-5. They were added at
+    21:25 on 2026-12-02, after these results and before any of those arms trained, and they train on the
+    evening of 2026-12-03.
+  - HM14 and HM15 ask whether fine-tuning can beat this zero-shot model at all.
+- **Replicates.** Within fine-tuning, more data helps up to 64 h at both budgets (HM1, HM2, HM8, HM9). 64 h is
+  data-limited (HM3). Extra steps do not help the small rungs (HM11, HM12). 4 h loses to zero-shot (HM13).
+- **Does not replicate.**
+  - Past 64 h the data ladder is flat: the full pool does not beat 64 h, at either budget (HM5, HM7; both
+    within ±0.1).
+  - On the full pool, 4× the steps helps (HM10 STEP-LIMITED, −0.51 on dev), where Telugu was flat.
+
+### Whisper-small (Hindi)
+
+| Arm | Test WER (95% CI) | Dev WER (95% CI) |
+|---|---|---|
+| Zero-shot | 126.22 (104.7–148.0) | 126.28 (114.0–138.9) |
+| 4 h | 24.77 (22.2–28.4) | 23.26 (22.0–24.5) |
+| 16 h | 17.14 (16.0–18.3) | 17.07 (16.1–18.1) |
+| 64 h | 15.22 (14.1–16.4) | 14.92 (13.9–15.9) |
+| Full | 15.07 (14.0–16.2) | 14.67 (13.8–15.6) |
+| 64 h, 10,000 steps | 12.27 (11.3–13.3) | 11.77 (11.0–12.6) |
+| **Full, 10,000 steps** | **10.76** (9.8–11.7) | **10.53** (9.8–11.3) |
+
+| Rule | Slice | Claim | Δ | 95% CI | Verdict | Telugu predicted |
+|---|---|---|---|---|---|---|
+| HV1 | test | More data helps, 4 h → 16 h | −7.63 | −10.84 … −5.58 | **PASS** | PASS: replicates |
+| HV2 | test | More data helps, 16 h → 64 h | −1.93 | −2.67 … −1.21 | **PASS** | PASS: replicates |
+| HV4 | test | Data- or step-limited at 64 h | −2.95 | −3.68 … −2.21 | **STEP-LIMITED** | STEP-LIMITED: replicates |
+| HV5 | dev | Full pool beats 64 h | −0.25 | −0.62 … +0.11 | **INCONCLUSIVE** | (none; V5 was inconclusive) |
+| HV6 | dev | Full pool beats 64 h, both at 10,000 steps | −1.25 | −1.70 … −0.81 | **PASS** | PASS: replicates |
+| HV7 | dev | Data- or step-limited on the full pool | −4.15 | −4.63 … −3.65 | **STEP-LIMITED** | STEP-LIMITED: replicates |
+
+- **Every Whisper prediction replicates, and the shape matches Telugu.** At 2,500 steps the 64 h → full step is
+  flat (HV5, −0.25). At 10,000 steps the full pool beats 64 h (HV6, −1.25). 4× the steps buys 3.15 points at
+  64 h and 4.15 on the full pool (dev). As on Telugu, the flat step at 2,500 steps means the model never used
+  the extra data, not that it was not needed.
+- **The best Whisper arm matches the IndicConformer-hi zero-shot model.** Full pool at 10,000 steps scores 10.76
+  on test and 10.53 on dev, against 10.05 and 10.67. It beats every fine-tuned IndicConformer-hi arm at lr 1e-4
+  (13.0–15.2). It has also not stopped improving with steps (HV7). It took 155 minutes of training, against 13.5
+  minutes for an IndicConformer arm. This comparison is descriptive: no cross-track rule was registered.
+
+### Zero-shot Whisper-small on Hindi: the 126% is mostly loops
+
+The Hindi config's stated reading, written before the runs, assumed that *"Whisper-small transcribes Hindi
+zero-shot but loops on Telugu"*. A breakdown of its test-slice output (2026-12-03) shows both halves are only
+partly right.
+
+| Zero-shot Whisper-small, test slice | Hindi | Telugu |
+|---|---|---|
+| WER (substitutions / deletions / insertions) | 126.2 (49.3 / 5.0 / 71.9) | 201.3 (59.0 / 41.0 / 101.3) |
+| Hypotheses in the right script | 600 of 601 (Devanagari) | 30 of 478 (also Devanagari 244, Kannada 156, Latin 29) |
+| Median hypothesis / reference length | 1.00 | 0.80 |
+| Clips that loop (one word repeated to the token limit) | 49 (8%), carrying 61% of all errors | 46 (10%), carrying 52% |
+| WER without the looping clips | **54.3** (substitutions 45.1) | **107.5** |
+
+- **It does transcribe Hindi, but weakly.** Outside the loops its errors are mostly near-miss spellings.
+  Reference *ऋण गारंटी को अमीर और भरोसेमंद आदमी ही दे सकता है*, hypothesis *रिन गरन्टी को आमीर और
+  भरोसे मन्द आदनी ही दे सकता है*. That is far from IndicConformer's 10%.
+- **It loops on Hindi about as often as on Telugu.** Every loop has the same form (*अगर तो तो तो …*). Our Whisper
+  decoding is greedy: one beam, up to 440 new tokens. It omits openai-whisper's temperature fallback and
+  compression-ratio check, which exist to catch exactly this. So both languages' zero-shot Whisper numbers are
+  inflated.
+- **No contrast a rule reads is affected.** No fine-tuned Whisper arm loops, except 1 of 601 clips at Hindi 4 h.
+  IndicConformer never loops. The loops touch only zero-shot → 4 h, and no rule reads that contrast for Whisper.
+- **What this does to the replication's logic.** The Hindi arm was meant to separate two explanations of the
+  Telugu split (Whisper step-limited, IndicConformer data-limited): Whisper's missing Telugu, or architecture.
+  That test needs a Whisper that knows Hindi, and Whisper-small knows it only weakly. Whisper is step-limited on
+  Hindi too (HV4, HV7), and that fits both explanations: it may still be learning the language. The replication
+  shows whether the split recurs in a second language, but not why.
+
+### What the replication says
+
+- **The Telugu split recurs in Hindi, partly.**
+  - Whisper repeats the Telugu pattern rule for rule: step-limited at 64 h and on the full pool.
+  - IndicConformer is data-limited at 4 h, 16 h and 64 h, as on Telugu.
+  - On the full pool it turns step-limited (HM10), and data past 64 h stops helping (HM5, HM7).
+  - So the split holds at 64 h and below and blurs on the full pool.
+- **Why the split exists stays open.**
+  - The stated reading said a Whisper that turned data-limited on Hindi would point to its missing Telugu. It
+    did not turn data-limited, which argues against "missing Telugu" as the whole story.
+  - The zero-shot breakdown limits that argument: Whisper-small's Hindi is weak too.
+- **A strong zero-shot model changes the question.** On Hindi, fine-tuning at lr 1e-4 makes IndicConformer worse.
+  HM14–HM27 (lr 1e-5) test whether a gentler rate helps, or whether RESPIN fine-tuning cannot beat this model.
 
 ## Speaker variance: τ with shrinkage
 
@@ -384,6 +608,11 @@ hours of fine-tuning cost IndicConformer accuracy instead of adding it.
    intervals overlap. On IndicConformer it narrows on test and not on dev.
 4. **The RESPIN licence is unconfirmed.** No fine-tuned weights, audio or transcripts are published, only
    aggregate numbers.
+   - The Government of India's AIKosh portal lists RESPIN-S1.0 as CC BY 4.0.
+   - The dataset's own terms PDF was unreachable on 2026-12-03.
+5. **Zero-shot Whisper is decoded greedily.** It runs without openai-whisper's temperature fallback, so it loops
+   on 8–10% of clips in both languages. Fine-tuned arms do not loop, so contrasts between trained arms are
+   unaffected.
 
 ## Next
 
@@ -392,11 +621,16 @@ hours of fine-tuning cost IndicConformer accuracy instead of adding it.
    - Whisper-small on the full pool at 10,000 steps: 24.7 test, 22.3 dev, 162 minutes.
 
    Any head-to-head between them should be pre-registered as a dated rule, then read on the dev slice. The
-   chosen config is decoded once on the sealed 1,748 clips.
-2. **For IndicConformer, data is the lever and steps are not.** Every data step helped, and extra steps never
-   did. More Telugu audio is the next gain. The schedule for small data (lower learning rate, fewer steps) is
-   untested.
-3. **Seed variance.** A second seed on the full and 64 h arms would size what one seed hides, and it matters
-   most for the half-point contrasts.
+   chosen config is decoded once on the sealed 1,748 clips. A CTC-only build of the IndicConformer for edge
+   devices is described in [EDGE.md](EDGE.md).
+2. **For IndicConformer, steps are not the lever, and the learning rate must fall as data shrinks.** Extra steps
+   never helped at either rate.
+   - At lr 1e-5, 4 h already buys 2.6 of the 3.25 points the best arm buys.
+   - Above 4 h the data ladder is flat at 1e-5, and 1e-4 is better only on the full pool.
+   - More Telugu audio helps less than the 1e-4 ladder suggested.
+3. **Seed variance.** Seeds 14 and 15 of the 64 h and full arms (M16, M17) train on 2026-12-03. They size what
+   one seed hides, which matters most for the half-point contrasts.
 4. **Memory.** The 64 h and full arms exceed 12 GB and spill. Splitting the micro-batch is not a free fix: the
    encoder uses BatchNorm, so 4 × 4 is not equivalent to 8 × 2. Every Track M arm keeps 8 × 2.
+5. **Hindi at lr 1e-5** (HM14–HM27, 2026-12-03). Can fine-tuning on RESPIN beat a zero-shot model that is
+   already at 10%? Does the Telugu 1e-5 pattern (flat ladder, steps never help) recur?

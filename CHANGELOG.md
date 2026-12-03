@@ -68,6 +68,12 @@ All notable changes to this project are documented here. The format follows
     RNNT outputs.
 
 ### Corrected
+- `docs/ABLATION_RESULTS.md` (2026-12-03): "a little data hurts" was the learning rate. At lr 1e-5, 4 h beats
+  zero-shot (M15). The report now has the learning-rate follow-up (M12–M26) and the Hindi replication.
+  - Every Whisper prediction replicates.
+  - IndicConformer replicates up to 64 h, and every fine-tuned arm at lr 1e-4 is worse than zero-shot.
+  - Zero-shot Whisper-small's 126% on Hindi is mostly loops. It writes Devanagari on 600 of 601 clips and scores
+    54% without the loops, so it knows Hindi only weakly.
 - `docs/ABLATION_RESULTS.md`: at 2,500 steps the 64 h rung sees its clips about once, not 0.6 times.
 - `docs/ABLATION.md` and `docs/ABLATION_RESULTS.md` no longer suggest micro-batch 4 × 4 to save memory. The encoder
   uses BatchNorm, so 4 × 4 is not equivalent to 8 × 2.
