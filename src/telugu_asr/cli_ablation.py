@@ -210,6 +210,11 @@ def _cmd_nemo_plan(args: argparse.Namespace) -> int:
     root = _root(cfg)
     tcfg = cfg["tracks"]["M"]
     arms = tcfg.get("arms") or TRACK_ARMS["M"]  # a config may run a subset of the grid (the Hindi replication)
+    if args.arms:  # write only these job files; arms already trained keep theirs
+        unknown = sorted(set(args.arms) - set(arms))
+        if unknown:
+            raise SystemExit(f"not in this config's Track M arms: {', '.join(unknown)}")
+        arms = [a for a in arms if a in args.arms]
     for arm in arms:
         rung, steps = _arm_spec(cfg, arm)
         hp = ARM_HPARAMS.get(arm, {})
@@ -278,5 +283,6 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     n = s.add_parser("nemo-plan")
     n.add_argument("--nemo-path", help="local .nemo file (default: the HF checkpoint id)")
     n.add_argument("--lr", type=float, default=1e-4)
+    n.add_argument("--arms", nargs="+", help="write job files for these arms only (default: every Track M arm)")
     n.set_defaults(fn=_cmd_nemo_plan)
     s.add_parser("analyze").set_defaults(fn=_cmd_analyze)

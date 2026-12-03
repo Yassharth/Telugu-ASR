@@ -321,7 +321,8 @@ def gpu_panel() -> None:
 
 # ---------------------------------------------------------------- sidebar
 cfg = load_cfg(str(CFG_PATH), _mtime(CFG_PATH))
-# The arms each track runs in this language's config (Hindi runs the grid; Telugu adds its sweep and seeds).
+# The arms each track runs in this language's config (Hindi: the grid and the lr 1e-5 ladder; Telugu adds its
+# 3e-5 sweep and seeds).
 ARMS = {t: list(cfg["tracks"][t].get("arms") or TRACK_ARMS[t]) for t in TRACK_ARMS if t in cfg["tracks"]}
 st.session_state["_last_full_run"] = time.time()
 with st.sidebar:
@@ -454,10 +455,14 @@ with tabs[0]:
     if HINDI:
         st.info(
             "**Hindi replication of the Telugu study.** Same ladder, compute budget, statistics and runners, on "
-            "RESPIN Hindi. Every rule was written on 2026-12-02 before any Hindi arm ran, and each states the verdict "
+            "RESPIN Hindi. Rules HV1–HM13 were written on 2026-12-02 before any Hindi arm ran, and each states the verdict "
             "the Telugu result predicts. The Telugu split replicates if HV4 and HV7 read STEP-LIMITED (Whisper) and "
             "HM3 and HM10 read DATA-LIMITED (IndicConformer). Whisper-small already knows Hindi but not Telugu. So "
-            "if Whisper turns data-limited here, the split points to Whisper's missing Telugu, not to architecture."
+            "if Whisper turns data-limited here, the split points to Whisper's missing Telugu, not to architecture.\n\n"
+            "**Learning rate.** At the registered lr 1e-4, every fine-tuned IndicConformer arm scored worse than "
+            "zero-shot (dev 10.67 vs 13.0–14.5). On Telugu, 1e-4 proved too high for small data, so HM14–HM27 "
+            "(added 2026-12-02 at 21:25, after eight of the nine 1e-4 arms and before any 1e-5 arm trained) re-run "
+            "the ladder at lr 1e-5. HM14 and HM15 ask whether fine-tuning can beat this zero-shot model at all."
         )
     st.markdown(
         "Compute-matched data rungs (**4 / 16 / 64 h** and the full pool) at S = "
@@ -522,10 +527,14 @@ with tabs[0]:
     m_done = sum(s == "done" for s in m_status.values())
     if HINDI:
         v_done = sum(arm_status("V", a)["status"] == "done" for a in ARMS["V"])
+        running = [f"{t} {ARM_LABEL.get(a, a)}" for t in ("M", "V") for a in ARMS[t]
+                   if arm_status(t, a)["status"] in ("running", "trained")]
+        now = f" Now running: **{running[0]}**." if running else ""
         st.info(
             f"**Progress:** Track M (IndicConformer-hi) {m_done}/{len(m_arms)} arms, Track V (Whisper-small) "
-            f"{v_done}/{len(ARMS['V'])} arms. Both tracks are queued behind the Telugu learning-rate sweep and "
-            "seeds, which hold the GPU until about 19:00 on 2026-12-02."
+            f"{v_done}/{len(ARMS['V'])} arms.{now} GPU order from 2026-12-02 21:30: Telugu lr 1e-5 at 4× S "
+            "(64 h, full) → Hindi Whisper-small → Telugu lr 3e-5 at 4× S and seeds → Hindi IndicConformer at "
+            "lr 1e-5 (about 18:00–23:00 on 2026-12-03). Rules read MISSING until their arms finish."
         )
     elif m_done < len(m_arms):
         running = [a for a, s in m_status.items() if s in ("running", "trained")]

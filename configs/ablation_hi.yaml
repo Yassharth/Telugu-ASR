@@ -64,7 +64,9 @@ tracks:
     backend: nemo
     checkpoint: ai4bharat/indicconformer_stt_hi_hybrid_ctc_rnnt_large   # gated; access requested 2026-12-02
     language_id: hi
-    arms: [zs, r4, r16, r64, r64_long, full, full_long, r16_long, r4_long]   # the Telugu grid and 4x S ladder
+    arms: [zs, r4, r16, r64, r64_long, full, full_long, r16_long, r4_long,   # the Telugu grid and 4x S ladder
+           r4_lr1e-5, r16_lr1e-5, r64_lr1e-5, full_lr1e-5,                    # lr 1e-5 ladder (HM14-HM27, added 2026-12-02)
+           r4_long_lr1e-5, r16_long_lr1e-5, r64_long_lr1e-5, full_long_lr1e-5]
   V:
     title: Whisper-small (Hindi)
     backend: whisper
@@ -221,3 +223,126 @@ rules:
     expect: negative
     predict: FAIL             # Telugu dev: +1.65 (+0.92 ... +2.42), a little data hurt
     replicates_rule: "M zs->4h"
+
+  # Added 2026-12-02 at 21:25, AFTER eight of the nine Hindi lr 1e-4 Track M arms were scored, and before any arm
+  # below trained. r4_long at 1e-4 was still training.
+  # Already known when this was written (Hindi, lr 1e-4, dev slice):
+  # - zero-shot 10.67;
+  # - every fine-tuned arm is worse: 4 h 14.48, 16 h 13.74, 64 h 13.43, full 13.53, 64 h x4 13.05, full x4 13.01.
+  # The Hindi checkpoint starts far stronger than the Telugu one, and on Telugu 1e-4 proved too high for small data
+  # (M15, M25). So the Hindi ladder is re-run at lr 1e-5: arms *_lr1e-5 and *_long_lr1e-5, as on Telugu (M18-M26).
+  # Predictions come from the Telugu 1e-5 results known at writing (dev slice). M18, M19, M22 and M24 were still
+  # training, so HM21, HM22, HM24 and HM25 carry no prediction; their Telugu rule is named for comparison only.
+  # Stated reading, before the runs:
+  # - Fine-tuning on RESPIN can beat this zero-shot Hindi model only if HM14 or HM15 passes. If both fail, fine-tuning
+  #   hurts the Hindi checkpoint at both rates; the paper reports that as a result, not as a failed replication.
+  # - The Telugu finding "at 1e-5 the data ladder is flat" replicates if HM16-HM18 match their predictions.
+  # - 1e-4 vs 1e-5 is read from HM26 and HM27, as M25 and M26 were on Telugu.
+  - id: HM14
+    track: M
+    title: 4 h fine-tuning beats zero-shot at lr 1e-5 (IndicConformer, Hindi), dev slice
+    contrast: [zs, r4_lr1e-5]
+    slice: dev
+    expect: negative
+    predict: PASS             # Telugu dev: -2.58 (-3.23 ... -1.95)
+    replicates_rule: M15
+  - id: HM15
+    track: M
+    title: Full-pool fine-tuning beats zero-shot at lr 1e-5 (IndicConformer, Hindi), dev slice
+    contrast: [zs, full_lr1e-5]
+    slice: dev
+    expect: negative
+    predict: PASS             # Telugu dev: -2.49 (-3.03 ... -1.92)
+    replicates_rule: "M zs->full at 1e-5"
+  - id: HM16
+    track: M
+    title: More data helps at lr 1e-5 (IndicConformer, Hindi), 4 h -> 16 h, dev slice
+    contrast: [r4_lr1e-5, r16_lr1e-5]
+    slice: dev
+    expect: negative
+    predict: INCONCLUSIVE     # Telugu dev: -0.20 (-0.50 ... +0.11)
+    replicates_rule: "M 4h->16h at 1e-5"
+  - id: HM17
+    track: M
+    title: More data helps at lr 1e-5 (IndicConformer, Hindi), 16 h -> 64 h, dev slice
+    contrast: [r16_lr1e-5, r64_lr1e-5]
+    slice: dev
+    expect: negative
+    predict: FAIL             # Telugu dev: +0.38 (+0.10 ... +0.66)
+    replicates_rule: M20
+  - id: HM18
+    track: M
+    title: The full pool beats 64 h at lr 1e-5 (IndicConformer, Hindi), dev slice
+    contrast: [r64_lr1e-5, full_lr1e-5]
+    slice: dev
+    expect: negative
+    predict: INCONCLUSIVE     # Telugu dev: -0.09 (-0.32 ... +0.11)
+    replicates_rule: M21
+  - id: HM19
+    track: M
+    title: Data-limited or step-limited at 4 h, lr 1e-5 (IndicConformer, Hindi), dev slice
+    contrast: [r4_lr1e-5, r4_long_lr1e-5]
+    slice: dev
+    expect: classify
+    predict: DATA-LIMITED     # Telugu dev: +3.13 (+2.57 ... +3.70)
+    replicates_rule: M12
+  - id: HM20
+    track: M
+    title: Data-limited or step-limited at 16 h, lr 1e-5 (IndicConformer, Hindi), dev slice
+    contrast: [r16_lr1e-5, r16_long_lr1e-5]
+    slice: dev
+    expect: classify
+    predict: DATA-LIMITED     # Telugu dev: +1.66 (+1.15 ... +2.16)
+    replicates_rule: M13
+  - id: HM21
+    track: M
+    title: Data-limited or step-limited at 64 h, lr 1e-5 (IndicConformer, Hindi), dev slice
+    contrast: [r64_lr1e-5, r64_long_lr1e-5]
+    slice: dev
+    expect: classify          # no prediction: M18 was still training
+    replicates_rule: M18
+  - id: HM22
+    track: M
+    title: Data-limited or step-limited on the full pool, lr 1e-5 (IndicConformer, Hindi), dev slice
+    contrast: [full_lr1e-5, full_long_lr1e-5]
+    slice: dev
+    expect: classify          # no prediction: M19 was still training
+    replicates_rule: M19
+  - id: HM23
+    track: M
+    title: More data helps at lr 1e-5 and 4x S steps (IndicConformer, Hindi), 4 h -> 16 h, dev slice
+    contrast: [r4_long_lr1e-5, r16_long_lr1e-5]
+    slice: dev
+    expect: negative
+    predict: PASS             # Telugu dev: -1.66 (-2.13 ... -1.21)
+    replicates_rule: M23
+  - id: HM24
+    track: M
+    title: More data helps at lr 1e-5 and 4x S steps (IndicConformer, Hindi), 16 h -> 64 h, dev slice
+    contrast: [r16_long_lr1e-5, r64_long_lr1e-5]
+    slice: dev
+    expect: negative          # no prediction: M24 was still training
+    replicates_rule: M24
+  - id: HM25
+    track: M
+    title: The full pool beats 64 h at lr 1e-5, both at 4x S steps (IndicConformer, Hindi), dev slice
+    contrast: [r64_long_lr1e-5, full_long_lr1e-5]
+    slice: dev
+    expect: negative          # no prediction: M22 was still training
+    replicates_rule: M22
+  - id: HM26
+    track: M
+    title: lr 1e-5 beats lr 1e-4 at 64 h (IndicConformer, Hindi), dev slice
+    contrast: [r64, r64_lr1e-5]
+    slice: dev
+    expect: negative
+    predict: PASS             # Telugu dev: -0.78 (-1.32 ... -0.25)
+    replicates_rule: M25
+  - id: HM27
+    track: M
+    title: lr 1e-5 beats lr 1e-4 on the full pool (IndicConformer, Hindi), dev slice
+    contrast: [full, full_lr1e-5]
+    slice: dev
+    expect: negative
+    predict: FAIL             # Telugu dev: +0.75 (+0.19 ... +1.36)
+    replicates_rule: M26
