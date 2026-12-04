@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `docs/REPORT.md` (2026-12-04): the full report. It covers the questions, data, method and results (Telugu
+  ladder, learning rate, seeds, Hindi replication, edge models), with a discussion, limitations, how to
+  reproduce, and next steps. Four figures in `docs/figures/`, drawn by `tools/report_figures.py` from the
+  study's own outputs (needs matplotlib). The README now leads with the edge results and links the report.
 - ASR fine-tuning ablation (`telugu-asr ablation ...`, `configs/ablation.yaml`, `docs/ABLATION.md`): 478-clip
   test slice, nested compute-matched 4/16/64 h + full rungs, a 4×-steps length arm, joint speaker bootstrap
   contrasts, a scaling-law prior and pre-registered rules. Track V (Whisper-small) runs locally; Track M

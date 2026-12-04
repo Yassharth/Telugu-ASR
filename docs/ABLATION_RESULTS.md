@@ -1,5 +1,8 @@
 # Fine-tuning ablation: results
 
+This is the running log of every rule and contrast. For a single summary of the whole study, with figures, see
+the [full report](REPORT.md).
+
 Two tracks ran on one RTX 4070 (12 GB):
 - **Track V (Whisper-small):** trained 2026-11-25 to 2026-11-30.
 - **Track M (Telugu IndicConformer):** trained 2026-12-01 and 2026-12-02.

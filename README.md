@@ -23,7 +23,22 @@ audio ─► VAD ─► IndicConformer (CTC | RNNT) ─► normalize ─► prot
 
 How each is addressed, and what is still unmeasured: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#1-requirements--design-response).
 
-## Status (v0.1.0)
+## Results
+
+**[Full report](docs/REPORT.md)** (2026-12-04): fine-tuning on RESPIN, a Hindi replication, and CTC-only int8 edge
+models. WER (%) on the RESPIN test slice:
+
+| | Telugu | Hindi |
+|---|---|---|
+| Off-the-shelf IndicConformer (as published) | 27.34 | 10.05 |
+| Best fine-tuned IndicConformer | 24.12 | 10.73 |
+| **Edge model** (CTC only, int8, 186 MB, ~50× real time on a desktop CPU) | **25.91** | **11.39** |
+
+- **Telugu:** the edge model beats the published model by 1.4 points and trails the best fine-tuned model by 1.8.
+- **Hindi:** no fine-tune beat the published model, so the Hindi edge model is its own CTC head, 1.3 points
+  behind its RNNT decoder.
+
+## Status
 
 | Component | State |
 |---|---|
@@ -35,8 +50,11 @@ How each is addressed, and what is still unmeasured: [docs/ARCHITECTURE.md](docs
 | Dialect-ID head + trainer | Implemented; **not trained** |
 | Evaluation harness (WER, CER, CER-no-space, PS-WER v0, per-dialect CIs, paired tests) | Implemented, unit-tested |
 | RESPIN adapter + audit | Reads the native `meta_*.json` release and Kaldi dirs; run on the Telugu release, zero-shot baseline: RNNT 27.27 / CTC 28.34 WER on test ([results](docs/RESULTS.md), [setup](docs/SETUP.md#4-connect-the-respin-folder-on-your-computer)) |
-| INT8 (dynamic), sensitivity scan, stratified calibration | Implemented; no Telugu numbers yet |
-| ASR distillation, on-device export, app | Not started (MT student tooling exists: E5) |
+| ASR fine-tuning ablation: IndicConformer and Whisper-small, Telugu and Hindi, 65 pre-registered rules | Done: [report](docs/REPORT.md), [all results](docs/ABLATION_RESULTS.md) |
+| CTC-only edge export (ONNX, dynamic int8, onnxruntime / sherpa-onnx) | Done for Telugu and Hindi; int8 costs ≤ 0.5 WER ([EDGE.md](docs/EDGE.md)); private Hugging Face repos until the RESPIN licence is confirmed |
+| Dashboard: results, and transcription of uploaded audio with the edge models | `streamlit run app/ablation_dashboard.py` |
+| INT8 sensitivity scan, stratified calibration | Implemented; not run on Telugu |
+| ASR distillation, mobile app | Not started (MT student tooling exists: E5); edge speed not measured on a phone |
 
 ## Quickstart
 ```bash
@@ -52,11 +70,12 @@ MT agglutination experiments (E1–E8, criteria pre-registered in `configs/mt_ex
 `scripts/run_mt_experiments.sh e1 e6 e2 base e8` then `telugu-asr prereg` ([setup](docs/SETUP.md#5-mt-agglutination-experiments-e1e8)).
 
 ## Docs
+- [REPORT.md](docs/REPORT.md) – **full report**: fine-tuning ablation, Hindi replication and edge models
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md) – pipeline, contracts, evaluation design, known gaps
 - [DECISIONS.md](docs/DECISIONS.md) – why each component was chosen and what would reverse it
 - [ROADMAP.md](docs/ROADMAP.md) – phases and exit criteria
 - [RESULTS.md](docs/RESULTS.md) – measured zero-shot WER: overall, per dialect, noise, gender, domain
-- [ABLATION.md](docs/ABLATION.md) – fine-tuning data-ladder ablation, pre-registered rules, supervisor dashboard (`streamlit run app/ablation_dashboard.py`); results: [ABLATION_RESULTS.md](docs/ABLATION_RESULTS.md) (Whisper-small track: V1–V3 pass)
+- [ABLATION.md](docs/ABLATION.md) – fine-tuning data-ladder ablation, pre-registered rules, supervisor dashboard (`streamlit run app/ablation_dashboard.py`); results: [ABLATION_RESULTS.md](docs/ABLATION_RESULTS.md) (every rule and contrast)
 - [EDGE.md](docs/EDGE.md) – CTC-only edge models: the RNNT branch removed, ONNX int8 for onnxruntime / sherpa-onnx, and how the shipped arm is chosen
 - [EVIDENCE.md](docs/EVIDENCE.md) – numbers used and their sources
 - [GRAPHS.md](docs/GRAPHS.md) – code graph and traced model graph (regenerate: `python tools/build_graphs.py`; interactive: `docs/graphs/index.html`); Tree-sitter class/call graph, UML and sequence diagrams, GraphML and Cypher exports (`python tools/codegraph_ts.py` → `docs/graphs/ts/`)

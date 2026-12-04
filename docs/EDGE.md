@@ -31,7 +31,9 @@ clips, and all 8 transcripts were the same.
 | `tokens.txt` | sherpa-onnx token list, `piece id` per line, `<blk>` last |
 | `features.npz` | the preprocessor's window and mel filterbank, for NeMo-identical features without NeMo |
 | `model_ctc.nemo` | upstream NeMo `EncDecCTCModelBPE`; the fork is not needed to load it |
-| `export.json`, `eval.json` | provenance (source checkpoint, sha256s, parity check) and WER / speed |
+| `export.json` | provenance: source checkpoint, sha256s, parity check |
+| `eval/` | WER of each runtime (`scores_{test,dev}.json`), CPU speed (`speed.jsonl`) and the comparison below (`compare_{test,dev}.json`) |
+| `README.md` | the model card (in the Hugging Face repo) |
 
 ONNX input: log-mel features `(B, 80, T)` (16 kHz, 25 ms Hann window, 10 ms hop, per-feature normalised) and
 lengths `(B,)`. Output: log-probs `(B, T/4, 257)`. The metadata carries what sherpa-onnx's NeMo CTC loader reads:
@@ -108,9 +110,27 @@ And the gap from off-the-shelf to the release, split into steps along the shippe
 CTC head; NeMo → ONNX export; fp32 → int8; onnxruntime → sherpa-onnx. Size and CPU speed are reported beside WER,
 because they are what the edge model buys.
 
+## Results (2026-12-03)
+
+Full tables, intervals and figures: [REPORT.md](REPORT.md#45-edge-models-ctc-only-int8).
+
+| Test-slice WER (%) | Telugu | Hindi |
+|---|---|---|
+| Shipped arm | 16 h, lr 1e-5, 2,500 steps | off-the-shelf |
+| Off-the-shelf, RNNT (as published) | 27.34 | 10.05 |
+| Best fine-tuned, RNNT | 24.12 | 10.73 |
+| **Edge release** (int8, sherpa-onnx) | **25.91** | **11.39** |
+| Edge − off-the-shelf | −1.43 (−2.61 … −0.24) | +1.34 (+0.79 … +1.92) |
+| Edge − best fine-tuned | +1.79 (+0.54 … +3.02) | +0.66 (−0.17 … +1.47) |
+
+- **The RNNT → CTC switch costs about 1 point** in both languages.
+- **Export, int8 and sherpa-onnx together cost 0.5 or less.**
+- **Choosing by the CTC head mattered.** On Telugu, fine-tuning at lr 1e-4 or for 10,000 steps left the CTC head
+  worse than the off-the-shelf model's, even where RNNT improved.
+
 ## Trial (zero-shot Telugu, 2026-12-02)
 
-The first 150 dev-slice clips, which come from the first dev speakers only, so these numbers are indicative. The
+Its files were deleted on 2026-12-04; the shipped Telugu release replaces it. The first 150 dev-slice clips, which come from the first dev speakers only, so these numbers are indicative. The
 desktop CPU ran 4 threads.
 
 | Model | WER | real-time factor |

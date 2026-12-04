@@ -59,6 +59,10 @@ Share of word errors where the characters agree once spaces are removed:
 Most of these come from the transcription convention (references detach case suffixes and spell
 acronyms letter by letter) rather than misrecognition. They explain about half of the D1-vs-rest gap.
 
+## Since measured
+
+Fine-tuning and int8 edge models: see the [full report](REPORT.md).
+
 ## Not measured yet
 
-Translation (E1–E8), fine-tuning, dialect ID and INT8 accuracy on Telugu have no results.
+Translation (E1–E8) and dialect ID have no results.
