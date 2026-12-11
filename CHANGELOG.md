@@ -11,6 +11,8 @@ All notable changes to this project are documented here. The format follows
   ladder, learning rate, seeds, Hindi replication, edge models), with a discussion, limitations, how to
   reproduce, and next steps. Four figures in `docs/figures/`, drawn by `tools/report_figures.py` from the
   study's own outputs (needs matplotlib). The README now leads with the edge results and links the report.
+- Dashboard: a **Report** tab, after Overview. It renders `docs/REPORT.md` live from the repo, with its figures,
+  working in-page links, links to the other docs on GitHub, and a download button.
 - ASR fine-tuning ablation (`telugu-asr ablation ...`, `configs/ablation.yaml`, `docs/ABLATION.md`): 478-clip
   test slice, nested compute-matched 4/16/64 h + full rungs, a 4×-steps length arm, joint speaker bootstrap
   contrasts, a scaling-law prior and pre-registered rules. Track V (Whisper-small) runs locally; Track M

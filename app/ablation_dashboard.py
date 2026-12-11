@@ -4,6 +4,7 @@ Run from the repo root:   .\\.venv\\Scripts\\streamlit run app/ablation_dashboar
 Reads runs/ablation/summary.json (re-generated with the button in the sidebar or
 `telugu-asr ablation analyze`), the per-arm train_log.jsonl / hyps.jsonl, and configs/ablation.yaml.
 The Edge models tab reads CTC-only releases (docs/EDGE.md) from models/edge/, or from EDGE_MODELS_DIR if set.
+The Report tab renders docs/REPORT.md and its figures (docs/figures/), read live from the repo.
 """
 
 from __future__ import annotations
@@ -11,6 +12,8 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import posixpath
+import re
 import sys
 import time
 from pathlib import Path
@@ -450,13 +453,71 @@ def _prior_traces(fig: Any, pr: dict[str, Any]) -> None:
     )
 
 
+REPORT = REPO / "docs" / "REPORT.md"
+GITHUB_BLOB = "https://github.com/Yassharth/Telugu-ASR/blob/main/"
+_MD_HEAD = re.compile(r"^(#{1,4}) (.+)$")
+_MD_IMG = re.compile(r"^!\[([^\]]*)\]\(([^)\s]+)\)\s*$")
+_MD_LINK = re.compile(r"\]\((?!https?://|#)([^)\s]+)\)")
+
+
+def _slug(title: str) -> str:
+    """GitHub's anchor for a heading, so the report's own #links work in the dashboard too."""
+    return re.sub(r"[^\w\- ]", "", title.strip().lower()).replace(" ", "-")
+
+
+def _repo_link(m: re.Match[str]) -> str:
+    """A link relative to docs/ becomes a link to that file on GitHub."""
+    return f"]({GITHUB_BLOB}{posixpath.normpath('docs/' + m.group(1))})"
+
+
+def render_report(text: str) -> None:
+    """Render REPORT.md: headings keep GitHub's anchors, figures come from docs/figures/, repo links go to GitHub."""
+    buf: list[str] = []
+
+    def flush() -> None:
+        body = "\n".join(buf).strip()
+        if body:
+            st.markdown(_MD_LINK.sub(_repo_link, body))
+        buf.clear()
+
+    in_code = False
+    for line in text.splitlines():
+        if line.startswith("```"):
+            in_code = not in_code
+        elif not in_code and (h := _MD_HEAD.match(line)):
+            flush()
+            level, title = len(h.group(1)), h.group(2)
+            if level == 1:
+                st.title(title, anchor=_slug(title))
+            elif level == 2:
+                st.header(title, anchor=_slug(title), divider="gray")
+            elif level == 3:
+                st.subheader(title, anchor=_slug(title))
+            else:
+                st.markdown(f"#### {title}")
+            continue
+        elif not in_code and (im := _MD_IMG.match(line)):
+            flush()
+            fig = REPORT.parent / im.group(2)
+            if fig.exists():
+                st.image(str(fig), caption=im.group(1), width="stretch")
+            else:
+                st.caption(f"Figure missing: `{im.group(2)}`. Draw it with `python tools/report_figures.py`.")
+            continue
+        buf.append(line)
+    flush()
+
+
 tabs = st.tabs(
-    ["Overview", "Design & power", "Results", "Scaling law", "Training", "Examples", "Edge models", "Method"]
+    ["Overview", "Report", "Design & power", "Results", "Scaling law", "Training", "Examples", "Edge models", "Method"]
 )
 
 # ---------------------------------------------------------------- overview
 with tabs[0]:
     st.title(f"Does more {LANG_NAME} fine-tuning data help, and where does it stop paying?")
+    st.caption(
+        "The whole study, both languages and the edge models, is written up in the **Report** tab (`docs/REPORT.md`)."
+    )
     if HINDI:
         st.info(
             "**Hindi replication of the Telugu study.** Same ladder, compute budget, statistics and runners, on "
@@ -570,7 +631,7 @@ def _rho_txt(v: dict | None) -> str:
 
 
 # ---------------------------------------------------------------- design
-with tabs[1]:
+with tabs[2]:
     st.header(f"Why a {N_TEST}-clip slice, and how precise it is")
     dc = summary.get("design_check")
     left, right = st.columns([3, 2])
@@ -732,7 +793,7 @@ with tabs[1]:
         st.plotly_chart(fig, width="stretch")
 
 # ---------------------------------------------------------------- results
-with tabs[2]:
+with tabs[3]:
     st.header("Word error rate per arm")
     track = st.radio(
         "Track", list(summary["tracks"]), horizontal=True, format_func=lambda t: f"{t} · {cfg['tracks'][t]['title']}"
@@ -834,7 +895,7 @@ with tabs[2]:
             st.plotly_chart(ffig, width="stretch")
 
 # ---------------------------------------------------------------- scaling
-with tabs[3]:
+with tabs[4]:
     st.header("Scaling law: prior, observation, validation")
     pr = summary.get("prior") or {}
     fig = go.Figure()
@@ -954,7 +1015,7 @@ with tabs[3]:
                 )
 
 # ---------------------------------------------------------------- training
-with tabs[4]:
+with tabs[5]:
     st.header("Training runs")
     st.subheader("GPU, live")
     gpu_panel()
@@ -999,7 +1060,7 @@ with tabs[4]:
     st.caption("Updates every minute while **Auto-refresh** is on (sidebar); otherwise press **Refresh**.")
 
 # ---------------------------------------------------------------- examples
-with tabs[5]:
+with tabs[6]:
     st.header("Listen and compare")
     slice_rows = load_jsonl(str(REPO / cfg["slice"]["out"]), _mtime(REPO / cfg["slice"]["out"]))
     hyp_sources: dict[str, dict[str, str]] = {}
@@ -1097,7 +1158,7 @@ def edge_engine(path: str, int8: bool) -> Any:
     return mod.OrtCTC(Path(path), int8=int8, threads=min(8, os.cpu_count() or 4))
 
 
-with tabs[6]:
+with tabs[7]:
     st.header("Edge models: CTC only, int8")
     st.caption(
         "The IndicConformer encoder plus one language's CTC head, exported to ONNX and quantised to int8 for phones, "
@@ -1241,8 +1302,26 @@ with tabs[6]:
                                 "at a chunk edge can be split."
                             )
 
+# ---------------------------------------------------------------- report
+# Before the Method tab, which stops the script early for Hindi.
+with tabs[1]:
+    if not REPORT.exists():
+        st.warning("`docs/REPORT.md` is missing.")
+    else:
+        changed = time.strftime("%Y-%m-%d %H:%M", time.localtime(REPORT.stat().st_mtime))
+        c1, c2 = st.columns([1, 3], vertical_alignment="center")
+        c1.download_button(
+            "Download report (Markdown)", REPORT.read_bytes(), file_name="REPORT.md", mime="text/markdown"
+        )
+        c2.caption(
+            f"The full report on the whole study, both languages and the edge models. Read live from "
+            f"`docs/REPORT.md` (last changed {changed}) · [on GitHub]({GITHUB_BLOB}docs/REPORT.md) · figures "
+            "redrawn with `python tools/report_figures.py`."
+        )
+        render_report(REPORT.read_text(encoding="utf-8"))
+
 # ---------------------------------------------------------------- method
-with tabs[7]:
+with tabs[8]:
     st.header("Method and caveats")
     if HINDI:
         st.markdown(f"""
