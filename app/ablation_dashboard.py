@@ -509,7 +509,18 @@ def render_report(text: str) -> None:
 
 
 tabs = st.tabs(
-    ["Overview", "Report", "Design & power", "Results", "Scaling law", "Training", "Examples", "Edge models", "Method"]
+    [
+        "Overview",
+        "Report",
+        "Design & power",
+        "Results",
+        "Scaling law",
+        "Training",
+        "Examples",
+        "Edge models",
+        "Translation",
+        "Method",
+    ]
 )
 
 # ---------------------------------------------------------------- overview
@@ -1302,6 +1313,177 @@ with tabs[7]:
                                 "at a chunk edge can be split."
                             )
 
+# ---------------------------------------------------------------- translation
+TR_RUNS = REPO / "runs" / "translation"
+BUNDLE = EDGE_DIR / "translate-te"
+TR_SYSTEMS = {
+    "gold-punct": "Reference transcript, punctuated → reference MT (the MT ceiling)",
+    "gold-plain": "Reference transcript, as ASR writes it → reference MT",
+    "asr-full": "Full-size ASR (RNNT, NeMo) → reference MT",
+    "asr-edge": "Edge ASR (CTC int8) → reference MT",
+    "edge": "Edge ASR → edge MT: the shipped pipeline",
+    "whisper": "Whisper-small, translate (one model; English only)",
+}
+TGT_NAME = {"en": "English", "hi": "Hindi"}
+
+
+@st.cache_resource(show_spinner="Loading the edge translator…")
+def edge_translator(path: str, precision: str) -> Any:
+    from telugu_asr.edge.mt import Translator
+
+    return Translator(Path(path), precision, threads=min(8, os.cpu_count() or 4))
+
+
+def _tr_json(path: Path) -> dict[str, Any] | None:
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
+with tabs[8]:
+    st.header("Speech translation on the edge: Telugu → English and Hindi")
+    st.caption(
+        "Telugu speech → Telugu text (the edge CTC model) → English and Hindi text (IndicTrans2-Dist, ONNX int8), "
+        "offline on a phone or a Raspberry Pi. Rules fixed in advance in `configs/translation.yaml`; design and "
+        f"results in [docs/TRANSLATION.md]({GITHUB_BLOB}docs/TRANSLATION.md). Evaluated on FLEURS Telugu against "
+        "human English and Hindi references."
+    )
+    if HINDI:
+        st.info("The translation stage takes Telugu speech. Switch the dashboard to Telugu to see it.")
+    else:
+        from telugu_asr.eval.prereg import check_prereg
+
+        tr_cfg = load_yaml(REPO / "configs" / "translation.yaml")
+        pr = check_prereg(tr_cfg, REPO)
+        st.subheader("Pre-registered rules")
+        rows = []
+        for exp, spec in tr_cfg["experiments"].items():
+            crit = [r for r in pr["rows"] if r["experiment"] == exp and r["kind"] != "report"]
+            shown = "; ".join(
+                f"{r['id']} {r['value']:+.3g} {r['op']} {r['threshold']:g}"
+                if r["value"] is not None
+                else f"{r['id']} –"
+                for r in crit
+            )
+            verdict = pr["verdicts"][exp]
+            if any(r["kind"] == "trigger" and r["status"] == "PASS" for r in crit):
+                verdict = "triggered"
+            rows.append({"Rule": exp, "Claim": spec["title"], "Values": shown, "Verdict": verdict})
+        st.dataframe(pd.DataFrame(rows).set_index("Rule"), width="stretch")
+        st.caption(
+            "accepted / rejected = the rule's criteria passed / failed; incomplete = its measurement does not exist "
+            "yet (device rules T8, T9 need the phone and the Pi). A triggered P1 starts the punctuation follow-up."
+        )
+
+        splits = {s: _tr_json(TR_RUNS / s / "summary.json") for s in ("test", "dev")}
+        splits = {s: v for s, v in splits.items() if v}
+        if splits:
+            split = st.radio(
+                "FLEURS split",
+                list(splits),
+                horizontal=True,
+                format_func=lambda s: {"test": "test (decoded once, after the freeze)", "dev": "dev"}[s],
+                key="tr_split",
+            )
+            summ = splits[split]
+            cols = st.columns(2)
+            for col, (tgt, res) in zip(cols, summ["targets"].items(), strict=False):
+                with col:
+                    st.markdown(
+                        f"**Telugu → {TGT_NAME[tgt]}** · {res['clips']} clips, {res['sentences']} sentences · "
+                        "chrF++ with 95% intervals"
+                    )
+                    st.table(
+                        pd.DataFrame(
+                            [
+                                {
+                                    "System": TR_SYSTEMS.get(s, s),
+                                    "chrF++": f"{v['chrf']['score']:.1f} ({v['chrf']['ci_low']:.1f}–"
+                                    f"{v['chrf']['ci_high']:.1f})",
+                                    "BLEU": f"{v['bleu']['score']:.1f}",
+                                }
+                                for s, v in res["systems"].items()
+                            ]
+                        ).set_index("System")
+                    )
+                    if res["decomposition"]:
+                        st.markdown("Where the chrF++ goes, step by step (paired; negative = the step costs)")
+                        st.table(
+                            pd.DataFrame(
+                                [
+                                    {
+                                        "Step": d["step"],
+                                        "Δ chrF++": f"{d['delta']:+.2f} ({d['ci_low']:+.2f} … {d['ci_high']:+.2f})",
+                                    }
+                                    for d in res["decomposition"]
+                                ]
+                            ).set_index("Step")
+                        )
+            w = summ.get("asr_wer")
+            if w:
+                st.caption(
+                    "ASR WER on this split: "
+                    + " · ".join(f"{k} {w[k]['wer']:.2f}%" for k in w if isinstance(w[k], dict) and "wer" in w[k])
+                )
+        else:
+            st.info("No translation results yet: run `python tools/translation_report.py --split dev`.")
+
+        st.subheader("Try it")
+        pipe_cfg = _tr_json(BUNDLE / "pipeline.json")
+        if not pipe_cfg:
+            st.info(f"No bundle at `{BUNDLE}`: build it with `python tools/build_bundle.py`.")
+        else:
+            st.caption(
+                f"The bundle `{pipe_cfg['name']}` ({'frozen' if pipe_cfg.get('frozen') else 'draft'}): ASR "
+                f"`{pipe_cfg['asr']['release']}`, MT "
+                + ", ".join(
+                    f"{TGT_NAME[t]} {m['precision']} {'beam ' + str(m['beams']) if m['beams'] > 1 else 'greedy'}"
+                    for t, m in pipe_cfg["mt"].items()
+                )
+                + ". The phone and the Pi run the same files; here the ASR runs on onnxruntime instead of sherpa-onnx."
+            )
+
+            def _translate_all(te: str) -> None:
+                outs = st.columns(len(pipe_cfg["mt"]))
+                for col, (tgt, m) in zip(outs, pipe_cfg["mt"].items(), strict=True):
+                    tr = edge_translator(str(BUNDLE / m["dir"]), m["precision"])
+                    t0 = time.perf_counter()
+                    text = tr.translate(te, beams=int(m["beams"]))
+                    col.markdown(f"**{TGT_NAME[tgt]}** · {1000 * (time.perf_counter() - t0):.0f} ms")
+                    col.success(text or "(empty)")
+
+            mode = st.radio("Input", ["Telugu text", "Telugu audio"], horizontal=True, key="tr_mode")
+            if mode == "Telugu text":
+                te = st.text_area("Telugu text", "వ్యవసాయ రుణాల కోసం రైతులు బ్యాంకుకు వెళ్లారు.", key="tr_text")
+                if te.strip():
+                    _translate_all(te)
+            else:
+                asr_dir = EDGE_DIR / pipe_cfg["asr"]["release"]
+                up = st.file_uploader(
+                    "Audio file: WAV, FLAC, OGG or MP3; any sample rate",
+                    type=["wav", "flac", "ogg", "mp3"],
+                    key="tr_up",
+                )
+                if up is not None and (asr_dir / "features.npz").exists():
+                    import io
+
+                    import soundfile as sf
+
+                    from telugu_asr.audio.io import resample, to_mono
+
+                    try:
+                        raw, sr = sf.read(io.BytesIO(up.getvalue()), dtype="float32")
+                    except Exception as exc:  # shown to the user, not raised
+                        st.error(f"Could not read {up.name}: {exc}")
+                    else:
+                        eng = edge_engine(str(asr_dir), True)
+                        wav = resample(to_mono(raw), int(sr), eng.sample_rate)
+                        st.audio(wav, sample_rate=eng.sample_rate)
+                        t0 = time.perf_counter()
+                        te = eng.long(wav)
+                        st.markdown(f"**Telugu** · {1000 * (time.perf_counter() - t0):.0f} ms")
+                        st.info(te or "(no speech recognised)")
+                        if te:
+                            _translate_all(te)
+
 # ---------------------------------------------------------------- report
 # Before the Method tab, which stops the script early for Hindi.
 with tabs[1]:
@@ -1321,7 +1503,7 @@ with tabs[1]:
         render_report(REPORT.read_text(encoding="utf-8"))
 
 # ---------------------------------------------------------------- method
-with tabs[8]:
+with tabs[9]:
     st.header("Method and caveats")
     if HINDI:
         st.markdown(f"""

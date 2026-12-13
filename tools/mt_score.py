@@ -89,6 +89,12 @@ def main() -> int:
     p.add_argument("--b", required=True)
     p.add_argument("--metric", default="chrf", choices=["chrf", "bleu"])
     p.add_argument("--out", required=True)
+    c = sub.add_parser("consistency", help="RESPIN view: MT(edge ASR) vs MT(gold transcript), per dialect")
+    c.add_argument("--manifest", required=True, help="RESPIN slice manifest (id, text, dialect, speaker)")
+    c.add_argument("--pseudo-ref", required=True, help="MT reference of the gold transcripts ({id, hyp})")
+    c.add_argument("--hyps", required=True, help="edge output ({id, <field>})")
+    c.add_argument("--field", default="hyp")
+    c.add_argument("--out", required=True)
     w = sub.add_parser("wer", help="ASR WER/CER on a FLEURS manifest (rule T6 and the report)")
     w.add_argument("--manifest", required=True)
     w.add_argument("--system", action="append", required=True, help="NAME=hyps.jsonl")
@@ -97,6 +103,25 @@ def main() -> int:
     args = ap.parse_args()
 
     rep: dict[str, Any]
+    if args.cmd == "consistency":
+        rows = [json.loads(x) for x in Path(args.manifest).read_text(encoding="utf-8").splitlines() if x.strip()]
+        pseudo = read_translations(args.pseudo_ref)
+        edge = {}
+        for x in Path(args.hyps).read_text(encoding="utf-8").splitlines():
+            if x.strip():
+                r = json.loads(x)
+                edge[str(r["id"])] = str(r.get(args.field) or "")
+        items = [MTItem(r["id"], r["text"], pseudo[r["id"]], r["dialect"], r["speaker"]) for r in rows]
+        _check(items, edge, args.hyps)
+        rep = {"manifest": args.manifest, "pseudo_ref": args.pseudo_ref, "hyps": args.hyps, "field": args.field,
+               **evaluate(items, edge, N_BOOT, CI, SEED)}  # fmt: skip
+        o = rep["overall"]["chrf"]
+        groups = "  ".join(f"{g} {v['chrf']['score']:.1f}" for g, v in rep["groups"].items())
+        print(f"consistency chrF++ {o['score']:.2f} [{o['ci_low']:.2f}, {o['ci_high']:.2f}]  {groups}")
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(rep, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        return 0
     if args.cmd == "wer":
         systems = dict(s.split("=", 1) for s in args.system)
         rep = asr_wer(args.manifest, systems, [tuple(p.split(",", 1)) for p in args.pair])  # type: ignore[misc]
