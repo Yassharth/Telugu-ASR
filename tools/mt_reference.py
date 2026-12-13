@@ -1,8 +1,10 @@
 """The MT reference (docs/TRANSLATION.md#systems-compared): IndicTrans2-Dist as published, run unmodified.
 
-Runs in the WSL MT environment (``~/itt-env``: transformers 4.x, the compiled IndicTransToolkit 1.1.1, torch
-with CUDA), because the published remote code imports ``transformers.onnx``, which transformers 5 removed. No
-project imports, so nothing has to be installed there. Models load read-only from the Windows Hugging Face cache
+Runs in the WSL MT environment (``~/itt-env``: **transformers 4.46.3**, the compiled IndicTransToolkit 1.1.1,
+torch 2.6 with CUDA). The published remote code imports ``transformers.onnx`` (removed in transformers 5) and
+uses tuple key/value caches (4.57's generate passes a Cache object it cannot index), so 4.46.3 is the newest
+release it runs on unmodified. No project imports, so nothing has to be installed there. Every output gets a
+``.meta.json`` with the settings and package versions. Models load read-only from the Windows Hugging Face cache
 snapshots (pinned revisions), so nothing is downloaded twice.
 
     # source ids for rule T1 (official IndicProcessor + IndicTransTokenizer)
@@ -61,6 +63,8 @@ def load_model(tgt: str, device: str) -> Any:
     from transformers import AutoModelForSeq2SeqLM
 
     model = AutoModelForSeq2SeqLM.from_pretrained(str(snapshot(tgt)), trust_remote_code=True, torch_dtype=torch.float32)
+    if getattr(model.config, "_attn_implementation", "eager") != "eager":
+        print(f"note: attention implementation {model.config._attn_implementation}", file=sys.stderr)
     return model.to(device).eval()
 
 
@@ -72,7 +76,8 @@ def processor(inference: bool = True) -> Any:
 
 def cmd_ids(args: argparse.Namespace) -> int:
     corpus = [ln for ln in Path(args.corpus).read_text(encoding="utf-8").splitlines() if ln.strip()]
-    out: dict[str, Any] = {"corpus": str(args.corpus), "n": len(corpus), "hashseed": os.environ.get("PYTHONHASHSEED")}
+    out: dict[str, Any] = {"corpus": str(args.corpus), "n": len(corpus), "hashseed": os.environ.get("PYTHONHASHSEED"),
+                           "versions": versions()}  # fmt: skip
     for tgt, (_, _, tag) in MODELS.items():
         tok = load_tokenizer(tgt)
         ip = processor(inference=True)
@@ -118,8 +123,9 @@ def cmd_translate(args: argparse.Namespace) -> int:
                 pre = ip.preprocess_batch([src[i] for i in keep], src_lang=SRC_LANG, tgt_lang=tag)
                 enc = tok(pre, truncation=True, max_length=256, padding="longest", return_tensors="pt").to(device)
                 with torch.inference_mode():
+                    # As on the model card: max_length=256 counts the decoder start token.
                     gen = model.generate(
-                        **enc, use_cache=True, min_length=0, max_new_tokens=256, num_beams=args.beams,
+                        **enc, use_cache=True, min_length=0, max_length=256, num_beams=args.beams,
                         num_return_sequences=1, do_sample=False,
                     )  # fmt: skip
                 dec = tok.batch_decode(gen, skip_special_tokens=True, clean_up_tokenization_spaces=True)
@@ -130,8 +136,19 @@ def cmd_translate(args: argparse.Namespace) -> int:
                     out_ids[i] = [x for x in ids if x != tok.pad_token_id]
             for r, h, t, o in zip(batch, hyps, texts, out_ids, strict=True):
                 fh.write(json.dumps({"id": r["id"], "hyp": h, "src_text": t, "out_ids": o}, ensure_ascii=False) + "\n")
-    print(f"{len(rows)} sentences, beams={args.beams}, {device}, {time.perf_counter() - t0:.1f} s -> {out_path}")
+    secs = time.perf_counter() - t0
+    meta = {"model": MODELS[args.tgt][0], "revision": MODELS[args.tgt][1], "test_set": args.test_set,
+            "field": args.field, "beams": args.beams, "batch_size": args.batch_size, "max_length": 256,
+            "device": device, "seconds": round(secs, 2), "n": len(rows), "versions": versions()}  # fmt: skip
+    out_path.with_suffix(".meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+    print(f"{len(rows)} sentences, beams={args.beams}, {device}, {secs:.1f} s -> {out_path}")
     return 0
+
+
+def versions() -> dict[str, str]:
+    import importlib.metadata as md
+
+    return {d: md.version(d) for d in ("torch", "transformers", "IndicTransToolkit", "sentencepiece")}
 
 
 def main() -> int:

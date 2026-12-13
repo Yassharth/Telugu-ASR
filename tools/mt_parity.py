@@ -217,9 +217,84 @@ def cmd_prep(args: argparse.Namespace) -> int:
     return 0 if all(report[t]["identical_frac"] == 1.0 for t in textproc.TGT_TAGS) else 1
 
 
+def _reference_numbering(mine_text: str, ref_text: str, table: dict[str, str]) -> dict[str, str] | None:
+    """The placeholder map under the reference's numbering, when the two texts differ only in numbering.
+
+    Placeholders are aligned by position; the map is rebuilt in the reference's serial order, the order the
+    official code inserts its keys in.
+    """
+    sys.path.insert(0, str(REPO / "src"))
+    from telugu_asr.edge import textproc
+
+    if renumber_placeholders(mine_text) != renumber_placeholders(ref_text):
+        return None
+    mine_nums = [m.group(2) for m in _PLACEHOLDER.finditer(mine_text)]
+    ref_nums = [m.group(2) for m in _PLACEHOLDER.finditer(ref_text)]
+    value = {r: table[f"<ID{m}>"] for m, r in zip(mine_nums, ref_nums, strict=True)}
+    out: dict[str, str] = {}
+    for r in sorted(value, key=int):
+        for key in textproc._placeholder_keys(int(r)):
+            out[key] = value[r]
+    return out
+
+
+def cmd_post(args: argparse.Namespace) -> int:
+    """Rule T2: portable decode + postprocess of the reference's own output ids vs the reference's final text."""
+    sys.path.insert(0, str(REPO / "src"))
+    from telugu_asr.edge import textproc
+
+    report: dict[str, Any] = {"runs": {}}
+    for tgt in textproc.TGT_TAGS:
+        d = model_dir(tgt)
+        pieces = {i: p for p, i in json.loads((d / "dict.TGT.json").read_text(encoding="utf-8")).items()}
+        n = same = 0
+        examples: list[dict[str, str]] = []
+        for run in args.runs:
+            path = Path(run.format(tgt=tgt))
+            meta = json.loads(path.with_suffix(".meta.json").read_text(encoding="utf-8"))
+            src = {
+                r["id"]: str(r[meta["field"]])
+                for r in (json.loads(x) for x in Path(meta["test_set"]).read_text(encoding="utf-8").splitlines() if x)
+            }
+            rn = rs = 0
+            for row in (json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()):
+                if not src[row["id"]].strip():
+                    continue
+                mine = textproc.preprocess(src[row["id"]], tgt)
+                table = mine.placeholders
+                if mine.text != row["src_text"]:
+                    table = _reference_numbering(mine.text, row["src_text"], mine.placeholders) or table
+                final = textproc.postprocess(textproc.decode(row["out_ids"], pieces), tgt, table)
+                rn += 1
+                if final == row["hyp"]:
+                    rs += 1
+                elif len(examples) < 5:
+                    examples.append({"run": path.name, "id": row["id"], "ref": row["hyp"], "mine": final})
+            report["runs"][path.name] = {"n": rn, "identical": rs}
+            n, same = n + rn, same + rs
+        report[tgt] = {"n": n, "identical": same, "identical_frac": same / n if n else 0.0, "examples": examples}
+        print(f"{tgt}: {same}/{n} identical final translations")
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
+    po = sub.add_parser("post", help="rule T2: portable decode/postprocess vs the reference's final text")
+    po.add_argument(
+        "--runs",
+        nargs="+",
+        default=[
+            str(REPO / "runs" / "translation" / "dev" / "gold-punct_{tgt}.jsonl"),
+            str(REPO / "runs" / "translation" / "dev" / "gold-plain_{tgt}.jsonl"),
+        ],
+        help="reference outputs (tools/mt_reference.py translate); {tgt} is filled in",
+    )
+    po.add_argument("--out", default=str(REPO / "runs" / "translation" / "parity" / "post.json"))
+    po.set_defaults(fn=cmd_post)
     pp = sub.add_parser("prep", help="rule T1: portable source ids vs the reference")
     pp.add_argument("--corpus-dir", default=str(REPO / "data" / "translation"))
     pp.add_argument("--ref", default=str(REPO / "runs" / "translation" / "parity" / "ref_ids.json"))

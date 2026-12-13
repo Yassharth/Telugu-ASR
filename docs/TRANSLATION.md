@@ -85,6 +85,13 @@ whether ASR errors damage the translation more in some dialects. It is report-on
 All systems translate the same clips. "MT ref" is PyTorch fp32 with the official IndicProcessor, beam 5, the way
 the model card runs it.
 
+> **Clarified 2026-12-13, after the dev reference translations were generated and before any was scored.** "MT
+> ref" is `tools/mt_reference.py`, run in the WSL MT environment: the published remote code unmodified,
+> transformers 4.46.3, the compiled IndicTransToolkit 1.1.1, torch 2.6 on CUDA, `max_length=256` as on the model
+> card. The remote code imports `transformers.onnx`, which transformers 5 removed, and it indexes the key/value
+> cache as tuples, which 4.57's `generate` no longer passes. 4.46.3 is the newest release it runs on unchanged.
+> Each output file has a `.meta.json` with its settings and package versions.
+
 | Id | Input to MT | MT | What it isolates |
 |---|---|---|---|
 | `gold-punct` | reference transcript as written (punctuated) | MT ref | MT ceiling |
@@ -171,10 +178,17 @@ IndicProcessor does for a Telugu source and English or Hindi targets:
 6. language tags
 7. on the way back: placeholder restoration, then Moses detokenisation for English or Indic detokenisation for Hindi
 
-It imports nothing outside the standard library, so it can be mirrored line for line in Kotlin. The reference it
-is checked against is the official Cython IndicProcessor 1.1.1, built in WSL. The Windows venv has no C
-compiler, so a faithful pure-Python port of `processor.pyx` (with indic-nlp-library-itt, sacremoses and regex)
-serves as the reference there. That port is itself checked against the WSL build on the parity corpus.
+Its only dependency is `regex`. The original patterns rely on its Unicode `\w` and `\b`, which count combining
+marks as word characters, and Java's `UNICODE_CHARACTER_CLASS` uses the same definition, so the code can be
+mirrored line for line in Kotlin. The Moses detokeniser's character classes (IsAlpha, IsSc, CJK) are frozen from
+sacremoses into `edge/unicode_tables.py` by `tools/gen_unicode_tables.py`, which also writes a JSON copy for the
+app. The original's quirks are kept on purpose, because the model was trained on its output. The module docstring
+lists them.
+
+T1 and T2 compare against the official build in WSL (`tools/mt_reference.py`). The Windows venv has no C
+compiler, so a faithful pure-Python port of `processor.pyx` (`telugu_asr.mt.indicproc`, with
+indic-nlp-library-itt, sacremoses and regex) stands in for it there. That port is itself checked against the WSL
+build on the parity corpus (`tools/mt_parity.py dump` / `compare`).
 
 **Bundle.** `models/edge/translate-te/` (on D: behind the existing junction):
 
