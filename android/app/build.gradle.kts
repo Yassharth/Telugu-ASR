@@ -45,7 +45,7 @@ android {
         versionCode = 1
         versionName = "translate-te-v1"
         ndk {
-            abiFilters += listOf("arm64-v8a", "x86_64") // phones, and the emulator; both sherpa builds are static
+            abiFilters += listOf("arm64-v8a") // 64-bit phones; sherpa's arm64 build is the static one
         }
     }
 
@@ -67,6 +67,9 @@ android {
 
     packaging {
         jniLibs.useLegacyPackaging = false
+        // Not shipped (abiFilters above), and sherpa's x86 build is not the static one: its libonnxruntime.so would
+        // collide with onnxruntime-android's during the merge, which runs before the ABI filter.
+        jniLibs.excludes += listOf("lib/x86/**", "lib/x86_64/**", "lib/armeabi-v7a/**")
     }
 }
 

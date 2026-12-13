@@ -47,8 +47,11 @@ object GoldenCheck {
         }
     }
 
-    fun readGz(stream: InputStream): List<Map<String, Any?>> {
-        val text = GZIPInputStream(stream).use { it.readBytes().toString(Charsets.UTF_8) }
+    fun readGz(stream: InputStream): List<Map<String, Any?>> = readJsonl(GZIPInputStream(stream))
+
+    /** Plain JSONL. The Android build un-gzips `.gz` assets, so the app gets the vectors in this form. */
+    fun readJsonl(stream: InputStream): List<Map<String, Any?>> {
+        val text = stream.use { it.readBytes().toString(Charsets.UTF_8) }
         return text.lineSequence().filter { it.isNotBlank() }.map { Json.obj(it) }.toList()
     }
 

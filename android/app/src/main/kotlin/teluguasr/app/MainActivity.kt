@@ -214,11 +214,13 @@ class MainActivity : Activity() {
         background("Self-test") {
             setStatus("Self-test: golden vectors (rule T1k) on Android's regex engine")
             val langs = TextProc.TGT_TAGS.keys.associateWith { GoldenCheck.Lang.load(File(bundle, "mt-$it")) }
-            val r = GoldenCheck.run(
-                GoldenCheck.readGz(assets.open("golden/prep.jsonl.gz")),
-                GoldenCheck.readGz(assets.open("golden/post.jsonl.gz")),
-                langs,
-            )
+            // The build stores golden/*.jsonl.gz un-gzipped, as golden/*.jsonl; accept either.
+            fun vectors(name: String) = if ("$name.jsonl" in assets.list("golden").orEmpty()) {
+                GoldenCheck.readJsonl(assets.open("golden/$name.jsonl"))
+            } else {
+                GoldenCheck.readGz(assets.open("golden/$name.jsonl.gz"))
+            }
+            val r = GoldenCheck.run(vectors("prep"), vectors("post"), langs)
             val out = File(files, "selftest_android.json")
             out.writeText(r.toJson(mapOf("runtime" to "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) ${Build.MANUFACTURER} ${Build.MODEL}")))
             r.examples.forEach { note(it) }
