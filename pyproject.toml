@@ -47,6 +47,9 @@ models = [
     # Builds a C extension: needs a C compiler (on Windows, Microsoft C++ Build Tools).
     "IndicTransToolkit>=1.0",
 ]
+# The pure-Python IndicProcessor port (telugu_asr.mt.indicproc) for machines without a C compiler; checked
+# identical to the compiled IndicTransToolkit 1.1.1 by tools/mt_parity.py.
+indicproc = ["indic-nlp-library-itt==0.1.1", "sacremoses==0.2.0", "regex>=2024.1"]
 # MT fine-tuning and students (E3/E5): LoRA adapters. Training wants a GPU.
 train = ["peft>=0.11"]
 # Telugu-only IndicConformer checkpoint and fine-tuning use AI4Bharat's NeMo fork.

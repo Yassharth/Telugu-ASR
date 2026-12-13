@@ -39,6 +39,11 @@ rules:
 experiments:
   T1:
     title: Portable preprocessing gives the official source ids (Python)
+    note: >-
+      Clarified 2026-12-13, before T1 ran (threshold unchanged): the official code numbers <ID n> placeholders in
+      Python set order, which changes with the hash seed and the Python version, so two runs of the official
+      package can differ. For sentences where a pattern matches twice or more, ids are compared after renumbering
+      placeholders by first appearance (tools/mt_parity.py renumber_placeholders). Strict counts are reported too.
     criteria:
       - {id: en, description: identical source ids with the eng_Latn tag, value: "${runs/translation/parity/prep.json:en.identical_frac}", op: ">=", threshold: 1.0}
       - {id: hi, description: identical source ids with the hin_Deva tag, value: "${runs/translation/parity/prep.json:hi.identical_frac}", op: ">=", threshold: 1.0}

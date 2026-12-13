@@ -112,6 +112,12 @@ transcripts plus the RESPIN Telugu dev-slice transcripts, never test.
 | T2 | The portable postprocessing gives the same text as `IndicProcessor.postprocess_batch` | identical on **≥ 99.5%** of FLEURS dev outputs, per target |
 | T3 | The ONNX export (fp32) decodes like PyTorch | same greedy tokens on **≥ 99%** of FLEURS dev `gold-plain` sentences, per target |
 
+*Clarified 2026-12-13, before T1 ran (threshold unchanged).* The official code numbers its `<ID n>` placeholders
+in Python `set` order. That order changes with the hash seed and the Python version, so two runs of the official
+package can themselves differ. For sentences where a pattern matches twice or more (about 1% of the parity
+corpus), "identical" means identical after renumbering the placeholders by first appearance. Strict counts are
+reported too.
+
 **Choices**, all on FLEURS dev:
 
 | Rule | Question | Decision |

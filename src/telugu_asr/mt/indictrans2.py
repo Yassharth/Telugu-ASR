@@ -29,13 +29,20 @@ log = logging.getLogger(__name__)
 
 
 def _load_processor(inference: bool = True) -> Any:
+    """The compiled IndicTransToolkit processor if installed, else the checked pure-Python port
+    (``telugu_asr.mt.indicproc``; IndicTransToolkit is a Cython sdist and needs a C compiler)."""
     try:
         from IndicTransToolkit.processor import IndicProcessor  # >= 1.0 layout
     except ImportError:
         try:
             from IndicTransToolkit import IndicProcessor  # older layout
-        except ImportError as e:  # pragma: no cover
-            raise ImportError("pip install IndicTransToolkit (or 'telugu-asr[models]')") from e
+        except ImportError:
+            try:
+                from telugu_asr.mt.indicproc import IndicProcessor
+            except ImportError as e:  # pragma: no cover
+                raise ImportError(
+                    "pip install IndicTransToolkit, or indic-nlp-library-itt + sacremoses + regex for the port"
+                ) from e
     return IndicProcessor(inference=inference)
 
 
