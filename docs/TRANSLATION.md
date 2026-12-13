@@ -205,14 +205,16 @@ build on the parity corpus (`tools/mt_parity.py dump` / `compare`).
 ```
 pipeline.json          frozen configuration: model hashes, quantisation, decoding, thresholds
 vad/silero_vad.onnx
-asr/                   the chosen CTC release (model.int8.onnx, tokens.txt)
-mt-en/                 encoder.int8.onnx, decoder.int8.onnx, model.SRC, model.TGT, dict.SRC.json, dict.TGT.json
+asr/                   the chosen CTC release (model.int8.onnx, tokens.txt, export.json)
+mt-en/                 encoder.int8.onnx, decoder.int8.onnx, model.SRC, dict.SRC.json, dict.TGT.json, mt.json
 mt-hi/                 the same for te→hi
-runner/                edge_translate.py and textproc.py (numpy, onnxruntime, sentencepiece, sherpa-onnx)
+runner/                edge_translate.py, edge/ (textproc, mt, pipeline), requirements.txt
 README.md, LICENCES.md
 ```
 
-Expected size before measuring: about 180 MB ASR, 215 MB te→en and 330 MB te→hi in int8, 2 MB VAD.
+Expected size before measuring: about 180 MB ASR, 215 MB te→en and 330 MB te→hi in int8, 2 MB VAD. Measured:
+186 MB ASR, 239 MB te→en, 334 MB te→hi and 0.6 MB VAD, 759 MB in all. `tools/build_bundle.py` hard-links the
+large files from their release folders, so the bundle takes no extra disk space.
 
 ## Devices and the Android app
 
@@ -251,6 +253,66 @@ The toolchain (JDK 17, Android SDK command-line tools, Gradle) installs on D:.
 - **Licences.** IndicTrans2 is MIT, so the derived ONNX files may be shared with attribution. FLEURS is CC BY 4.0,
   Silero VAD MIT, sherpa-onnx Apache-2.0 and ONNX Runtime MIT. The fine-tuned Telugu ASR stays private until the
   RESPIN terms are confirmed. A shareable bundle would use the zero-shot ASR head.
+
+## Dev-set decisions and the freeze (2026-12-13)
+
+Every choice below was made on FLEURS dev or on the parity corpus. FLEURS test had not been decoded. The frozen
+configuration is [`configs/translate-te.pipeline.json`](../configs/translate-te.pipeline.json), a copy of the
+bundle's `pipeline.json`, with every file's sha256.
+
+| Rule | Result | Verdict | Consequence |
+|---|---|---|---|
+| T1 | identical source ids on 1,955 / 1,955 parity sentences, both tags (1,952 strictly, 3 after placeholder renumbering) | accepted | the portable preprocessing ships |
+| T2 | identical final text on 622 / 622 (en) and 530 / 530 (hi) dev outputs | accepted | the portable postprocessing ships |
+| T3 | ONNX fp32 greedy identical to PyTorch on 311 / 311 (en) and 265 / 265 (hi); max logit difference 6.6e-5 / 4.0e-5 | accepted | the export is exact |
+| T4 | int8 − fp32: −0.12 chrF++ (−0.87 … +0.64) te→en, −0.11 (−0.91 … +0.69) te→hi | accepted | both directions ship int8 |
+| T5-en | beam 5 − greedy on edge ASR output: +0.23 (−0.39 … +0.82) | rejected | te→en ships **greedy** |
+| T5-hi | beam 5 − greedy: +0.73 (+0.23 … +1.24) | accepted | te→hi ships **beam 5** |
+| T6 | FLEURS dev WER: RESPIN release 23.43, zero-shot head 22.29; margin +1.14 (+0.21 … +2.08) | accepted | the **zero-shot** CTC head ships |
+| P1 | gold-punct − gold-plain: +2.93 (+2.05 … +3.85) te→en; +2.43 te→hi | triggered | the punctuation follow-up starts |
+
+Report-only checks:
+- **Beam search.** The edge beam search reproduces transformers 4.46.3's beam 5 on 311 / 311 and 265 / 265 dev
+  sentences, from the same source ids.
+- **int8 logits.** Under teacher forcing, int8 agrees with fp32's argmax at 96.6% (en) and 96.1% (hi) of steps.
+
+**Dev, chrF++ (95% interval).** 311 clips and 140 sentences for te→en; 265 clips and 118 sentences for te→hi.
+
+| System | te→en | te→hi |
+|---|---|---|
+| `gold-punct` (MT ceiling) | 66.2 (63.7–68.6) | 48.1 (45.3–50.8) |
+| `gold-plain` | 63.3 (60.8–65.7) | 45.6 (43.1–48.0) |
+| `asr-full` | 61.0 (58.7–63.2) | 44.6 (42.2–46.8) |
+| `asr-edge` | 60.7 (58.4–62.9) | 44.1 (41.7–46.3) |
+| **`edge`** | **60.3 (58.0–62.6)** | **44.5 (42.1–46.8)** |
+| `whisper` | 21.6 (19.1–24.4) | — |
+
+The decomposition, as paired steps:
+- Missing punctuation costs 2.9 (te→en) and 2.4 (te→hi).
+- ASR errors cost 2.3 and 1.0.
+- The edge ASR costs 0.3 and 0.5 more than the full-size ASR.
+- The edge MT costs 0.3 against the reference MT for te→en and gains 0.4 for te→hi; both intervals include 0.
+
+Dev ASR WER:
+- The edge head scores 22.29 on sherpa-onnx (CER 6.76) and 22.29 on onnxruntime.
+- The full-size RNNT scores 21.17.
+
+Whisper-small translates poorly from Telugu (BLEU 2.9). It often produces fluent English that is unrelated to the
+source.
+
+**VAD silence threshold (design choice, dev, not a rule).** Every FLEURS clip is one sentence. At sherpa-onnx's
+default of 0.5 s of silence, the VAD cut 92 of 311 dev clips into more than one segment. At 0.8 s it cut 24, and
+at 1.0 s it cut 12. A sentence cut in two translates worse, so the bundle waits for 1.0 s of silence. That costs
+0.5 s of latency at the end of each segment.
+
+**Desktop, before the devices** (i7-14700K, WSL, 4 threads, 12 dev clips):
+- The real-time factor of VAD + ASR + both MT directions is 0.09.
+- Latency from the end of a segment to both translations is 0.58 s at p50 and 1.56 s at p90.
+- **Peak resident memory is 1,465 MB, close to T9's 1,536 MB limit.** The MT models alone peak at about
+  1,020 MB.
+- Turning off ONNX Runtime's weight prepacking and memory arena saved only 30 MB and ran 27% slower, so it is off.
+  `Translator(low_memory=True)` keeps it available.
+- The phone and the Pi decide T9.
 
 ## Known limits before starting
 

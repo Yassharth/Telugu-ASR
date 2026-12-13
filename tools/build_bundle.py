@@ -116,7 +116,9 @@ def main() -> int:
         "built": time.strftime("%Y-%m-%d %H:%M:%S"),
         "sample_rate": 16000,
         "threads": args.threads,
-        "vad": {"model": "vad/silero_vad.onnx", "threshold": 0.5, "min_silence_s": 0.5, "min_speech_s": 0.25,
+        # min_silence 1.0 s, chosen on FLEURS dev (single-sentence clips cut into >1 segment: 92/311 at sherpa-onnx's
+        # 0.5 s default, 24 at 0.8 s, 12 at 1.0 s); a sentence cut in two translates worse.
+        "vad": {"model": "vad/silero_vad.onnx", "threshold": 0.5, "min_silence_s": 1.0, "min_speech_s": 0.25,
                 "max_speech_s": 20.0, "window": 512},
         "asr": {"dir": "asr", "model": args.asr_model, "release": asr_meta["name"], "engine": "sherpa-onnx",
                 "chosen_by": "T6"},

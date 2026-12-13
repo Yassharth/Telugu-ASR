@@ -1,0 +1,73 @@
+{
+  "name": "translate-te-v1",
+  "frozen": true,
+  "built": "2026-12-13 17:07:32",
+  "sample_rate": 16000,
+  "threads": 4,
+  "vad": {
+    "model": "vad/silero_vad.onnx",
+    "threshold": 0.5,
+    "min_silence_s": 1.0,
+    "min_speech_s": 0.25,
+    "max_speech_s": 20.0,
+    "window": 512
+  },
+  "asr": {
+    "dir": "asr",
+    "model": "model.int8.onnx",
+    "release": "indicconformer-te-ctc-zs",
+    "engine": "sherpa-onnx",
+    "chosen_by": "T6"
+  },
+  "mt": {
+    "en": {
+      "dir": "mt-en",
+      "precision": "int8",
+      "beams": 1,
+      "max_new_tokens": 256,
+      "model": "ai4bharat/indictrans2-indic-en-dist-200M",
+      "chosen_by": {
+        "precision": "T4",
+        "beams": "T5-en"
+      }
+    },
+    "hi": {
+      "dir": "mt-hi",
+      "precision": "int8",
+      "beams": 5,
+      "max_new_tokens": 256,
+      "model": "ai4bharat/indictrans2-indic-indic-dist-320M",
+      "chosen_by": {
+        "precision": "T4",
+        "beams": "T5-hi"
+      }
+    }
+  },
+  "files": {
+    "asr/export.json": "74ca7a28ffc45bae98d2647bade0fd6ef3fbf7e0fab610b7ce695047e55a0fe7",
+    "asr/model.int8.onnx": "369b70937092d7a612cc0833ee61196b0345b74f03acecc96e9251f3f07703a6",
+    "asr/tokens.txt": "dc0b7bbb9eca8d3c8aebf1eb86e3144c90d692b4008cf5a32d46437b942b23ac",
+    "mt-en/LICENSE": "383258420065a19d9fef0daf00d10792d3f8a5ccf783d94a91f5d6755386615b",
+    "mt-en/decoder.int8.onnx": "ae009c44dc8e2143188e5b85ef8bc28d7b4685dc7ee0d7d5d9ed6d2f5b47c7fd",
+    "mt-en/dict.SRC.json": "3d3b180702520742dec423a5a7f7b4e3dad399d69e40ca7df294a1567884bed5",
+    "mt-en/dict.TGT.json": "13c3a162fe655dbe99c790a413675c5d0634cd771fadcefe8d407676a7d1a311",
+    "mt-en/encoder.int8.onnx": "ef222e5f7a2b61e3b2831c21ed96ca8b69008a71539d56d8898bf22f4c9f6894",
+    "mt-en/model.SRC": "ac9257c8e76b8b607705b959cc3d075656ea33032f7a974e467b8941df6e98d4",
+    "mt-en/mt.json": "bc704f063fd2240eff1908c16fe1c1c67f4128cc888a857266eca2b22c3753fa",
+    "mt-hi/LICENSE": "383258420065a19d9fef0daf00d10792d3f8a5ccf783d94a91f5d6755386615b",
+    "mt-hi/decoder.int8.onnx": "32fca0e3fd2b5527eff36ce4de4c26ba9f27535977fafd46e40f997abd513c4c",
+    "mt-hi/dict.SRC.json": "3d3b180702520742dec423a5a7f7b4e3dad399d69e40ca7df294a1567884bed5",
+    "mt-hi/dict.TGT.json": "f7817850c9e4b99c59fad57d0611c7720f1921f215e6f247cf25d52eff7f1146",
+    "mt-hi/encoder.int8.onnx": "0eeded418a781c45a2be2b56309c3d897462ca8f8a03e5cb6f5c806100033172",
+    "mt-hi/model.SRC": "ac9257c8e76b8b607705b959cc3d075656ea33032f7a974e467b8941df6e98d4",
+    "mt-hi/mt.json": "021c986d1efbe717be9f0413be41872925dc2b9a912ea2cadf84a1044fd15357",
+    "runner/edge/__init__.py": "82c80ee548731d9f8bfe112e9b46f687d7661a496218baabd82242afffae9959",
+    "runner/edge/mt.py": "83da771c6f9e3724ef141b2c7f45ecbe63f6d3d07ee0ae3cd526a832810aa4bf",
+    "runner/edge/pipeline.py": "a442941b20cf8595acffb49edb845ee432695771fcf054567487f975e8f6585a",
+    "runner/edge/textproc.py": "7d77ac80ed7cbff8892ac33ada7ae38fee39496370b1dc8f9c428e5035c7a72d",
+    "runner/edge/unicode_tables.py": "1f73b701d956daa74fc6effec4639a1e6589cbc9cb4c612fa824e20a78beb55b",
+    "runner/edge_translate.py": "8eb34974d2350e8a58824b7a9ad9771cffaab3c5417c5332a037b50e8b32fe91",
+    "runner/requirements.txt": "ddccb872bd5c7945e3dc1a7f0042ddd3c7e65b7bbcfd7470e96473546ea5be94",
+    "vad/silero_vad.onnx": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6"
+  }
+}

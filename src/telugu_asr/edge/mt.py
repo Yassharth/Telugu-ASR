@@ -64,7 +64,9 @@ class _Finished:
 class Translator:
     """One translation direction: Telugu text in, English or Hindi text out."""
 
-    def __init__(self, model_dir: str | Path, precision: str = "int8", threads: int = 4) -> None:
+    def __init__(
+        self, model_dir: str | Path, precision: str = "int8", threads: int = 4, low_memory: bool = False
+    ) -> None:
         import onnxruntime as ort
         import sentencepiece as spm
 
@@ -75,6 +77,9 @@ class Translator:
         so = ort.SessionOptions()
         so.intra_op_num_threads = threads
         so.inter_op_num_threads = 1
+        if low_memory:  # no weight copies in prepacked layouts, no growing arena: same arithmetic, less memory
+            so.enable_cpu_mem_arena = False
+            so.add_session_config_entry("session.disable_prepacking", "1")
         suffix = {"fp32": "", "int8": ".int8"}[precision]
         providers = ["CPUExecutionProvider"]
         self.encoder = ort.InferenceSession(str(d / f"encoder{suffix}.onnx"), so, providers=providers)

@@ -7,6 +7,25 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Edge speech translation, built and frozen on dev (2026-12-13). Everything below is checked against the
+  official reference.
+  - **Text processing.** `src/telugu_asr/edge/textproc.py` is a portable IndicProcessor + tokenizer. It passes
+    T1 (1,955/1,955 identical source ids) and T2 (100% identical final text).
+  - **Export.** `tools/export_mt.py` exports to ONNX with cross-attention K/V precomputed and one decoder graph
+    with a K/V cache. It passes T3 (greedy identical to PyTorch on every dev sentence). Dynamic int8 passes T4
+    (−0.1 chrF++).
+  - **Runtime.** `src/telugu_asr/edge/mt.py` decodes greedy or beam on ONNX Runtime. Its beam search reproduces
+    transformers' beam on every dev sentence. `src/telugu_asr/edge/pipeline.py` chains VAD → sherpa-onnx CTC →
+    both MT directions, with `translate`, `eval` and `bench` commands.
+  - **Bundle.** `tools/build_bundle.py` builds the 759 MB bundle. `configs/translate-te.pipeline.json` is the
+    frozen configuration: the zero-shot CTC head (T6), int8, te→en greedy (T5-en rejected), te→hi beam 5
+    (T5-hi accepted) and VAD silence 1.0 s.
+  - **Dashboard.** A Translation tab.
+  - **Tools.** `tools/mt_reference.py` (the reference, run in WSL on transformers 4.46.3), `mt_parity.py`,
+    `mt_score.py`, `translation_report.py`, `whisper_translate.py`, `nemo_decode.py` and `golden_vectors.py`.
+    `tools/export_ctc.py` was re-run for the zero-shot Telugu head.
+  - **Dev results.** The edge pipeline scores 60.3 chrF++ te→en and 44.5 te→hi. The full-size cascade scores 61.0
+    and 44.6. Missing punctuation costs 2.9 and triggers P1.
 - Speech translation on the edge, pre-registered (2026-12-13, before any translation ran): `docs/TRANSLATION.md`
   and `configs/translation.yaml`. Telugu speech → English (IndicTrans2-Dist 200M) and Hindi (Indic-Indic-Dist
   320M) on an Android phone and a Raspberry Pi, scored against FLEURS human references. Rules T1–T9 cover
