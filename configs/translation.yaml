@@ -1,0 +1,134 @@
+# Pre-registered rules for the speech-translation stage (docs/TRANSLATION.md).
+#
+# Written 2026-12-13, BEFORE any translation was run. Do not edit a threshold after a result exists: add a new
+# version with a dated reason instead. Checked by:
+#   telugu-asr prereg --config configs/translation.yaml
+#
+# Data: FLEURS te_in dev (choices, engineering checks) and test (decoded once, after pipeline.json is frozen and
+# committed). English references: FLEURS en_us text by FLORES sentence id; Hindi: hi_in text by id (te->hi is
+# scored on the clips that have one). Bootstrap: 2,000 draws, 95%, seed 13, cluster = FLORES sentence id; paired
+# comparisons draw the same sentences for both systems. chrF++ = sacrebleu CHRF(word_order=2).
+#
+# Systems (docs/TRANSLATION.md#systems-compared): gold-punct, gold-plain, asr-full, asr-edge, edge, whisper.
+# Paired files hold delta = b - a (eval/mt_eval.py: paired); `groups.ALL.ci_low` is the delta's lower bound.
+#
+# Value syntax: ${<file>.json:<dotted.key>} references, combined with + - * / and numbers.
+version: 1
+registered: "2026-12-13"
+
+data:
+  fleurs_repo: google/fleurs
+  source: te_in
+  references: {en: en_us, hi: hi_in}
+  dev: {clips: 311, sentences: 140, hours: 0.89, en_refs: 311, hi_refs: 265}
+  test: {clips: 472, sentences: 302, hours: 1.45, en_refs: 472, hi_refs: 364}
+  parity_corpus: [FLEURS te_in train + dev raw transcripts, RESPIN Telugu dev-slice transcripts]
+
+models:
+  en: {id: ai4bharat/indictrans2-indic-en-dist-200M, revision: d66a2122ad6d28184f3dc3797b652bd80ae3f65f}
+  hi: {id: ai4bharat/indictrans2-indic-indic-dist-320M, revision: ffb7582b6d43791f1fb26b2153fc065f2e9ea575}
+  mt_reference: {runtime: pytorch-fp32, preprocessing: IndicProcessor 1.1.1, num_beams: 5, max_new_tokens: 256}
+
+bootstrap: {n_resamples: 2000, ci: 0.95, seed: 13, cluster: sentence}
+
+rules:
+  - Every choice (T4, T5, T6) is made on FLEURS dev. FLEURS test is decoded once, after pipeline.json is committed.
+  - A chrF++ delta is always paired (same sentences) and reported with its 95% interval.
+  - Exactness rules (T1-T3) use the parity corpus or FLEURS dev, never FLEURS test.
+
+experiments:
+  T1:
+    title: Portable preprocessing gives the official source ids (Python)
+    criteria:
+      - {id: en, description: identical source ids with the eng_Latn tag, value: "${runs/translation/parity/prep.json:en.identical_frac}", op: ">=", threshold: 1.0}
+      - {id: hi, description: identical source ids with the hin_Deva tag, value: "${runs/translation/parity/prep.json:hi.identical_frac}", op: ">=", threshold: 1.0}
+    report:
+      - {id: sentences, value: "${runs/translation/parity/prep.json:n}"}
+
+  T1k:
+    title: Kotlin preprocessing and BPE give the same ids as Python (golden vectors)
+    criteria:
+      - {id: ids, value: "${runs/translation/parity/kotlin.json:identical_frac}", op: ">=", threshold: 1.0}
+
+  T2:
+    title: Portable postprocessing gives the official text
+    criteria:
+      - {id: en, value: "${runs/translation/parity/post.json:en.identical_frac}", op: ">=", threshold: 0.995}
+      - {id: hi, value: "${runs/translation/parity/post.json:hi.identical_frac}", op: ">=", threshold: 0.995}
+
+  T3:
+    title: ONNX fp32 export decodes like PyTorch (greedy, FLEURS dev gold-plain)
+    criteria:
+      - {id: en, value: "${runs/translation/parity/export.json:en.identical_frac}", op: ">=", threshold: 0.99}
+      - {id: hi, value: "${runs/translation/parity/export.json:hi.identical_frac}", op: ">=", threshold: 0.99}
+    report:
+      - {id: en-max-logit-diff, value: "${runs/translation/parity/export.json:en.max_abs_logit_diff}"}
+      - {id: hi-max-logit-diff, value: "${runs/translation/parity/export.json:hi.max_abs_logit_diff}"}
+
+  T4:
+    title: int8 ships for a model if it costs at most 1.0 chrF++ against ONNX fp32 (greedy, dev gold-plain)
+    note: >-
+      On a FAIL, re-test once with the embeddings and output projection in fp32 (files *_int8b.json, version 2 of
+      this rule); if that fails too, the model ships fp16.
+    criteria:
+      - {id: en, value: "${runs/translation/dev/paired_int8_en.json:delta}", op: ">=", threshold: -1.0}
+      - {id: hi, value: "${runs/translation/dev/paired_int8_hi.json:delta}", op: ">=", threshold: -1.0}
+
+  T5-en:
+    title: "te->en: beam 5 ships only if it beats greedy by >= 0.5 chrF++ with the lower bound above 0 (dev, edge ASR output, edge MT)"
+    note: accepted = beam 5 ships; rejected = greedy ships.
+    criteria:
+      - {id: gain, value: "${runs/translation/dev/paired_beam_en.json:delta}", op: ">=", threshold: 0.5}
+      - {id: lower-bound, value: "${runs/translation/dev/paired_beam_en.json:groups.ALL.ci_low}", op: ">", threshold: 0.0}
+
+  T5-hi:
+    title: "te->hi: beam 5 ships only if it beats greedy by >= 0.5 chrF++ with the lower bound above 0"
+    note: accepted = beam 5 ships; rejected = greedy ships.
+    criteria:
+      - {id: gain, value: "${runs/translation/dev/paired_beam_hi.json:delta}", op: ">=", threshold: 0.5}
+      - {id: lower-bound, value: "${runs/translation/dev/paired_beam_hi.json:groups.ALL.ci_low}", op: ">", threshold: 0.0}
+
+  T6:
+    title: The zero-shot CTC head replaces the RESPIN release for general speech only if its FLEURS dev WER is lower by >= 1.0
+    note: accepted = zero-shot head ships in the translation bundle; rejected = the RESPIN release ships.
+    criteria:
+      - {id: wer-margin, value: "${runs/translation/dev/asr_wer.json:release.wer} - ${runs/translation/dev/asr_wer.json:zeroshot.wer}", op: ">=", threshold: 1.0}
+    report:
+      - {id: release-wer, value: "${runs/translation/dev/asr_wer.json:release.wer}"}
+      - {id: zeroshot-wer, value: "${runs/translation/dev/asr_wer.json:zeroshot.wer}"}
+
+  T7:
+    title: The edge pipeline is within 2.0 chrF++ of the full-size cascade (FLEURS test, decoded once)
+    criteria:
+      - {id: en, value: "${runs/translation/test/paired_edge_vs_full_en.json:delta}", op: ">=", threshold: -2.0}
+      - {id: hi, value: "${runs/translation/test/paired_edge_vs_full_hi.json:delta}", op: ">=", threshold: -2.0}
+    report:
+      - {id: en-ci-low, value: "${runs/translation/test/paired_edge_vs_full_en.json:groups.ALL.ci_low}"}
+      - {id: hi-ci-low, value: "${runs/translation/test/paired_edge_vs_full_hi.json:groups.ALL.ci_low}"}
+
+  T8:
+    title: Keeps up with live speech (VAD + ASR + te->en + te->hi compute RTF <= 1.0, 4 threads)
+    criteria:
+      - {id: android, value: "${runs/translation/devices/bench_android.json:rtf.total}", op: "<=", threshold: 1.0}
+      - {id: raspberry-pi, value: "${runs/translation/devices/bench_pi.json:rtf.total}", op: "<=", threshold: 1.0}
+    report:
+      - {id: desktop, value: "${runs/translation/devices/bench_desktop.json:rtf.total}"}
+
+  T9:
+    title: Fits in memory (peak resident memory with ASR + both MT loaded and running <= 1.5 GB)
+    criteria:
+      - {id: android, value: "${runs/translation/devices/bench_android.json:peak_rss_mb}", op: "<=", threshold: 1536}
+      - {id: raspberry-pi, value: "${runs/translation/devices/bench_pi.json:peak_rss_mb}", op: "<=", threshold: 1536}
+    report:
+      - {id: desktop, value: "${runs/translation/devices/bench_desktop.json:peak_rss_mb}"}
+
+  P1:
+    title: Punctuation restoration follow-up
+    triggers:
+      - id: punctuation-cost
+        description: start a punctuation-restoration follow-up if gold-punct beats gold-plain by >= 2.0 chrF++ (dev, te->en)
+        value: "${runs/translation/dev/paired_punct_en.json:delta}"
+        op: ">="
+        threshold: 2.0
+    report:
+      - {id: hi-punctuation-cost, value: "${runs/translation/dev/paired_punct_hi.json:delta}"}

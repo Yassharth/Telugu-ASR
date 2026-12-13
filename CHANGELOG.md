@@ -7,6 +7,11 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Speech translation on the edge, pre-registered (2026-12-13, before any translation ran): `docs/TRANSLATION.md`
+  and `configs/translation.yaml`. Telugu speech → English (IndicTrans2-Dist 200M) and Hindi (Indic-Indic-Dist
+  320M) on an Android phone and a Raspberry Pi, scored against FLEURS human references. Rules T1–T9 cover
+  exactness of the portable build, int8, beam vs greedy, which ASR feeds translation, edge vs full-size quality,
+  real-time factor and memory, plus a punctuation trigger (P1).
 - `docs/REPORT.md` (2026-12-04): the full report. It covers the questions, data, method and results (Telugu
   ladder, learning rate, seeds, Hindi replication, edge models), with a discussion, limitations, how to
   reproduce, and next steps. Four figures in `docs/figures/`, drawn by `tools/report_figures.py` from the
