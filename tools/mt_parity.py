@@ -154,9 +154,77 @@ def cmd_compare(args: argparse.Namespace) -> int:
     return 0 if ok else 1
 
 
+MODELS = {
+    "en": ("ai4bharat/indictrans2-indic-en-dist-200M", "d66a2122ad6d28184f3dc3797b652bd80ae3f65f"),
+    "hi": ("ai4bharat/indictrans2-indic-indic-dist-320M", "ffb7582b6d43791f1fb26b2153fc065f2e9ea575"),
+}
+
+
+def model_dir(tgt: str) -> Path:
+    from huggingface_hub import snapshot_download
+
+    rid, rev = MODELS[tgt]
+    return Path(snapshot_download(rid, revision=rev, allow_patterns=["*.json", "*.py", "model.SRC", "model.TGT"]))
+
+
+def cmd_prep(args: argparse.Namespace) -> int:
+    """Rule T1: portable preprocessing + encoding vs the official reference ids.
+
+    The reference ids come from ``tools/mt_reference.py ids`` in the WSL MT environment: the compiled
+    IndicTransToolkit 1.1.1 and the published IndicTransTokenizer, unmodified.
+    """
+    import sentencepiece as spm
+
+    sys.path.insert(0, str(REPO / "src"))
+    from telugu_asr.edge import textproc
+
+    corpus = _lines(Path(args.corpus_dir) / "parity_corpus.txt")
+    ref = json.loads(Path(args.ref).read_text(encoding="utf-8"))
+    if ref["n"] != len(corpus):
+        raise SystemExit(f"{args.ref} covers {ref['n']} sentences, the corpus has {len(corpus)}")
+    report: dict[str, Any] = {"n": len(corpus), "corpus": "parity_corpus.txt", "reference": Path(args.ref).name}
+    for tgt in textproc.TGT_TAGS:
+        d = model_dir(tgt)
+        sp = spm.SentencePieceProcessor(model_file=str(d / "model.SRC"))
+        src_vocab = json.loads((d / "dict.SRC.json").read_text(encoding="utf-8"))
+        strict = renumbered = 0
+        examples = []
+        for s, r in zip(corpus, ref[tgt], strict=True):
+            mine = textproc.preprocess(s, tgt)
+            my_ids = textproc.encode(mine.text, sp, src_vocab)
+            if my_ids == r["ids"]:
+                strict += 1
+                continue
+            if "canon_ids" in r and mine.text == r["canon_text"] and my_ids == r["canon_ids"]:
+                renumbered += 1
+                continue
+            if len(examples) < 5:
+                examples.append({"input": s, "ref_text": r["text"], "my_text": mine.text})
+        n = len(corpus)
+        report[tgt] = {
+            "identical": strict + renumbered,
+            "identical_frac": (strict + renumbered) / n,
+            "identical_strict": strict,
+            "renumbered_only": renumbered,
+            "examples": examples,
+        }
+        print(
+            f"{tgt}: {strict + renumbered}/{n} identical source ids ({strict} strictly, {renumbered} after renumbering)"
+        )
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return 0 if all(report[t]["identical_frac"] == 1.0 for t in textproc.TGT_TAGS) else 1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
+    pp = sub.add_parser("prep", help="rule T1: portable source ids vs the reference")
+    pp.add_argument("--corpus-dir", default=str(REPO / "data" / "translation"))
+    pp.add_argument("--ref", default=str(REPO / "runs" / "translation" / "parity" / "ref_ids.json"))
+    pp.add_argument("--out", default=str(REPO / "runs" / "translation" / "parity" / "prep.json"))
+    pp.set_defaults(fn=cmd_prep)
     d = sub.add_parser("dump", help="run the parity corpus through one IndicProcessor implementation")
     d.add_argument("--impl", choices=["official", "port"], required=True)
     d.add_argument("--corpus-dir", default=str(REPO / "data" / "translation"))
