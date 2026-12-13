@@ -411,6 +411,16 @@ code on all 3,910 golden vectors (`runs/translation/parity/kotlin.json`), run in
 postprocessing reproduces all 1,152 reference outputs. The app repeats the same check on the phone (Self-test),
 where the regexes run on Android's ICU engine.
 
+**The whole Kotlin MT against the Python runner (report-only).** The Kotlin `Translator` covers text processing,
+BPE, ONNX Runtime and greedy/beam search. It ran on the JVM with ONNX Runtime 1.23.2, on all 311 dev edge ASR
+transcripts, using the frozen int8 models and decoding (`runs/translation/parity/kotlin_mt.json`):
+- te→en greedy: 311 / 311 identical.
+- te→hi beam 5: 311 / 311 identical.
+
+The float32 log-softmax caveat in `Search.kt` changed no output here. On the JVM, Kotlin is slower than Python:
+215 and 638 ms per sentence, against about 130 and 460 ms. Most of the gap is copying the logits and the beam
+cache between Java and native memory each step. The phone bench will show whether that matters there.
+
 ## Known limits before starting
 
 1. FLEURS Telugu was translated from English, so the English references are the originals. The MT is scored on

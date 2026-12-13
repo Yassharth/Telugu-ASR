@@ -72,7 +72,9 @@ def main() -> int:
     kotlin = dict(tables)
     kotlin.update(regex_classes())
     OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
-    OUT_JSON.write_text(json.dumps({k: [list(r) for r in v] for k, v in kotlin.items()}) + "\n", encoding="utf-8", newline="\n")
+    OUT_JSON.write_text(
+        json.dumps({k: [list(r) for r in v] for k, v in kotlin.items()}) + "\n", encoding="utf-8", newline="\n"
+    )
     print({k: len(v) for k, v in kotlin.items()}, "->", OUT_PY.relative_to(REPO), OUT_JSON.relative_to(REPO))
     return 0
 

@@ -1426,6 +1426,30 @@ with tabs[8]:
         else:
             st.info("No translation results yet: run `python tools/translation_report.py --split dev`.")
 
+        benches = [b for p in sorted((TR_RUNS / "devices").glob("bench_*.json")) if (b := _tr_json(p))]
+        if benches:
+            st.subheader("Devices")
+            st.table(
+                pd.DataFrame(
+                    [
+                        {
+                            "Device": b["device"],
+                            "RTF (all stages)": f"{b['rtf']['total']:.3f}",
+                            **{k.replace("mt_", "MT "): f"{v:.3f}" for k, v in b["rtf"].items() if k != "total"},
+                            "Latency p50 / p90 (s)": f"{b['latency_ms']['p50'] / 1000:.2f} / "
+                            f"{b['latency_ms']['p90'] / 1000:.2f}",
+                            "Peak memory (MB)": f"{b['peak_rss_mb']:,.0f}",
+                        }
+                        for b in benches
+                    ]
+                ).set_index("Device")
+            )
+            st.caption(
+                "311 FLEURS dev clips, 4 threads, the VAD run as a live stream; real-time factor = compute time / "
+                "audio time. Rules T8 (RTF ≤ 1.0) and T9 (peak memory ≤ 1,536 MB) are decided on the phone and the "
+                "Pi; the desktop is for reference. Latency: from the end of a segment to both translations."
+            )
+
         st.subheader("Try it")
         pipe_cfg = _tr_json(BUNDLE / "pipeline.json")
         if not pipe_cfg:
