@@ -1,0 +1,8 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+*.iml
+.idea/
+# downloaded at build time, sha256-checked (app/build.gradle.kts)
+app/libs/

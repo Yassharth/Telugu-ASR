@@ -7,6 +7,24 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Edge speech translation on FLEURS test, decoded once after the freeze (2026-12-13).
+  - **T7 accepted.** The edge pipeline scores 55.6 chrF++ te→en and 41.8 te→hi. The full-size cascade scores
+    56.8 and 42.5, so the edge pipeline is −1.19 and −0.71 behind, within the 2.0 margin.
+  - Missing punctuation is the largest loss (−4.4 te→en). Whisper-small translate scores 20.4.
+  - RESPIN per-dialect consistency view: `mt_score.py consistency`.
+  - Desktop bench, full dev set: RTF 0.079, p50 latency 0.71 s, peak RSS 1,480 MB.
+  - `tools/bench_clips.py` puts the 311 dev clips inside the bundle for the Pi and the phone.
+- Android: `android/`, a Gradle project with a wrapper and JDK 17.
+  - `:core` is plain Kotlin/JVM: a port of the text processing, a SentencePiece BPE reader (protobuf, nmt_nfkc
+    charsmap trie, merges), the beam search, and an ONNX Runtime translator.
+  - **T1k accepted**: all 3,910 preprocessing/BPE golden vectors from `tools/golden_vectors.py` are identical, and
+    so are all 1,152 postprocessing vectors. The JVM tests need no SDK.
+  - The regexes use explicit code-point classes frozen from Python's `regex` module, so Android's ICU engine
+    cannot change the results.
+  - `:app` is the demo app: live translation with text-to-speech, the on-device golden self-test, dev eval, and
+    the T8/T9 benchmark. VAD and ASR run on sherpa-onnx 2.0.4 (its build with ONNX Runtime linked in) and MT on
+    onnxruntime-android 1.23.2. One shared ONNX Runtime was not possible; see the dated clarification in
+    TRANSLATION.md.
 - Edge speech translation, built and frozen on dev (2026-12-13). Everything below is checked against the
   official reference.
   - **Text processing.** `src/telugu_asr/edge/textproc.py` is a portable IndicProcessor + tokenizer. It passes

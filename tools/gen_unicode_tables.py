@@ -17,7 +17,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 OUT_PY = REPO / "src" / "telugu_asr" / "edge" / "unicode_tables.py"
-OUT_JSON = REPO / "android" / "app" / "src" / "main" / "assets" / "unicode_tables.json"
+OUT_JSON = REPO / "android" / "core" / "src" / "main" / "resources" / "unicode_tables.json"
 
 
 def ranges(chars: str) -> list[tuple[int, int]]:
@@ -66,10 +66,27 @@ def main() -> int:
         lines.append("")
     OUT_PY.parent.mkdir(parents=True, exist_ok=True)
     OUT_PY.write_text("\n".join(lines), encoding="utf-8", newline="\n")
+    # The Kotlin port also needs the classes the Python edge code gets from the `regex` module (\w, \d, \s) and
+    # str.isspace (strip, split). Android's java.util.regex is ICU, with its own \w and Unicode version, so the
+    # Kotlin patterns use these explicit ranges instead and match the Python code on every code point.
+    kotlin = dict(tables)
+    kotlin.update(regex_classes())
     OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
-    OUT_JSON.write_text(json.dumps({k: [list(r) for r in v] for k, v in tables.items()}) + "\n", encoding="utf-8")
-    print({k: len(v) for k, v in tables.items()}, "->", OUT_PY.relative_to(REPO), OUT_JSON.relative_to(REPO))
+    OUT_JSON.write_text(json.dumps({k: [list(r) for r in v] for k, v in kotlin.items()}) + "\n", encoding="utf-8", newline="\n")
+    print({k: len(v) for k, v in kotlin.items()}, "->", OUT_PY.relative_to(REPO), OUT_JSON.relative_to(REPO))
     return 0
+
+
+def regex_classes() -> dict[str, list[tuple[int, int]]]:
+    import regex
+
+    pats = {"WORD": regex.compile(r"\w"), "DIGIT": regex.compile(r"\d"), "SPACE": regex.compile(r"\s")}
+    out: dict[str, list[tuple[int, int]]] = {}
+    for name, pat in pats.items():
+        out[name] = ranges("".join(chr(c) for c in range(0x110000) if not 0xD800 <= c <= 0xDFFF and pat.match(chr(c))))
+    out["PYSPACE"] = ranges("".join(chr(c) for c in range(0x110000) if not 0xD800 <= c <= 0xDFFF and chr(c).isspace()))
+    out["_regex_version"] = [(int(x), 0) for x in version("regex").split(".")]
+    return out
 
 
 if __name__ == "__main__":

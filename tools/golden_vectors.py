@@ -1,6 +1,6 @@
 """Golden vectors for the Kotlin text processing and BPE (rule T1k; docs/TRANSLATION.md#devices-and-the-android-app).
 
-    python tools/golden_vectors.py      # -> android/app/src/test/resources/golden/{prep,post}.jsonl.gz
+    python tools/golden_vectors.py      # -> android/core/src/test/resources/golden/{prep,post}.jsonl.gz
 
 ``prep``: every parity-corpus sentence with both target tags: the input, the preprocessed model text, its
 SentencePiece pieces, the source ids and the placeholder map, all from the Python edge code (``edge.textproc``),
@@ -22,7 +22,7 @@ sys.path.insert(0, str(REPO / "src"))
 
 from telugu_asr.edge import textproc  # noqa: E402
 
-OUT = REPO / "android" / "app" / "src" / "test" / "resources" / "golden"
+OUT = REPO / "android" / "core" / "src" / "test" / "resources" / "golden"
 MODELS = REPO / "models" / "edge"
 
 

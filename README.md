@@ -38,6 +38,20 @@ models. WER (%) on the RESPIN test slice:
 - **Hindi:** no fine-tune beat the published model, so the Hindi edge model is its own CTC head, 1.3 points
   behind its RNNT decoder.
 
+**[Speech translation on the edge](docs/TRANSLATION.md)** (2026-12-13): Telugu speech → English and Hindi text.
+It runs offline on CPU: VAD, the CTC edge model, then IndicTrans2-Dist in int8. Scored on FLEURS test against human
+references, decoded once after a pre-registered freeze. chrF++:
+
+| | → English | → Hindi |
+|---|---|---|
+| Full-size cascade (RNNT + IndicTrans2-Dist fp32, beam 5) | 56.8 | 42.5 |
+| **Edge pipeline** (759 MB; ~13× real time on 4 desktop threads with both directions) | **55.6** | **41.8** |
+| MT alone, on the human transcript with punctuation (ceiling) | 64.1 | 47.3 |
+
+The edge pipeline is within the pre-registered 2-point margin of the full-size cascade. Missing punctuation costs
+more (4.4 points into English) than the whole edge build. The Kotlin port matches the Python code on every golden
+vector. Phone and Raspberry Pi measurements are pending.
+
 ## Status
 
 | Component | State |
@@ -54,7 +68,9 @@ models. WER (%) on the RESPIN test slice:
 | CTC-only edge export (ONNX, dynamic int8, onnxruntime / sherpa-onnx) | Done for Telugu and Hindi; int8 costs ≤ 0.5 WER ([EDGE.md](docs/EDGE.md)); private Hugging Face repos until the RESPIN licence is confirmed |
 | Dashboard: results, and transcription of uploaded audio with the edge models | `streamlit run app/ablation_dashboard.py` |
 | INT8 sensitivity scan, stratified calibration | Implemented; not run on Telugu |
-| ASR distillation, mobile app | Not started (MT student tooling exists: E5); edge speed not measured on a phone |
+| Edge speech translation (VAD → CTC → IndicTrans2-Dist int8, te→en + te→hi) | Done on desktop, rules T1–T7 + T1k decided ([TRANSLATION.md](docs/TRANSLATION.md)); bundle `models/edge/translate-te`, runner for Raspberry Pi |
+| Android demo app (`android/`) | Kotlin port tested on the JVM (golden vectors); app written, **not yet built or run on a phone** |
+| ASR distillation | Not started (MT student tooling exists: E5) |
 
 ## Quickstart
 ```bash
@@ -71,6 +87,7 @@ MT agglutination experiments (E1–E8, criteria pre-registered in `configs/mt_ex
 
 ## Docs
 - [REPORT.md](docs/REPORT.md) – **full report**: fine-tuning ablation, Hindi replication and edge models
+- [TRANSLATION.md](docs/TRANSLATION.md) – edge speech translation: pre-registered rules, the portable MT build, FLEURS results, devices, the Android app
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md) – pipeline, contracts, evaluation design, known gaps
 - [DECISIONS.md](docs/DECISIONS.md) – why each component was chosen and what would reverse it
 - [ROADMAP.md](docs/ROADMAP.md) – phases and exit criteria

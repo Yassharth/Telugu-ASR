@@ -18,7 +18,12 @@ The rules live in [`configs/translation.yaml`](../configs/translation.yaml) and 
 - [The edge MT build](#the-edge-mt-build)
 - [Devices and the Android app](#devices-and-the-android-app)
 - [Other parts of a whole pipeline](#other-parts-of-a-whole-pipeline)
+- [Dev-set decisions and the freeze](#dev-set-decisions-and-the-freeze-2026-12-13)
+- [Results on FLEURS test](#results-on-fleurs-test-2026-12-13-decoded-once)
+- [Devices](#devices)
 - [Known limits before starting](#known-limits-before-starting)
+- [Known limits found on the way](#known-limits-found-on-the-way)
+- [Running it](#running-it)
 
 ## The pipeline
 
@@ -237,6 +242,28 @@ real-time factor, latency percentiles and peak memory, for rules T8 and T9.
 
 The toolchain (JDK 17, Android SDK command-line tools, Gradle) installs on D:.
 
+> **Clarification (2026-12-13, after the freeze, before any device ran).**
+>
+> **The bench command.** The runner reads clips from a manifest. `tools/bench_clips.py` hard-links the 311 dev
+> clips into the bundle's `bench/` folder, unchanged (float32 WAV), and writes `bench/manifest.jsonl` with paths
+> starting `BENCH/`. A device maps that prefix to wherever the bundle is, so the frozen runner needs no change:
+>
+> ```
+> python runner/edge_translate.py bench --bundle . --verify --manifest bench/manifest.jsonl \
+>   --path-map BENCH=$PWD/bench --threads 4 --device "Raspberry Pi 5, 8 GB" --out bench_pi.json
+> ```
+>
+> **One ONNX Runtime copy is not possible.** sherpa-onnx 2.0.4 is the runner's version. Its shared Android
+> library binds ONNX Runtime 1.28.2 through versioned symbols (`OrtGetApiBase@VERS_1.28.2`), and Maven Central has
+> no `onnxruntime-android` 1.28.2, only 1.28.0 and 1.29.0. So the app uses two builds:
+> - VAD and ASR use sherpa-onnx's build with ORT linked in (`sherpa-onnx-static-link-onnxruntime-2.0.4.aar`,
+>   sha256-pinned). It exports no ORT symbols and needs no `libonnxruntime.so`, so it cannot clash with the other
+>   copy.
+> - MT uses `onnxruntime-android` 1.23.2, the Python runner's version.
+>
+> The second copy adds about 20 MB to the APK and its code pages to memory. T9 measures memory with both copies
+> loaded, which only makes it stricter.
+
 ## Other parts of a whole pipeline
 
 - **Punctuation.** ASR emits none, but the MT was trained on punctuated sentences. `gold-punct` against
@@ -305,14 +332,84 @@ default of 0.5 s of silence, the VAD cut 92 of 311 dev clips into more than one 
 at 1.0 s it cut 12. A sentence cut in two translates worse, so the bundle waits for 1.0 s of silence. That costs
 0.5 s of latency at the end of each segment.
 
-**Desktop, before the devices** (i7-14700K, WSL, 4 threads, 12 dev clips):
-- The real-time factor of VAD + ASR + both MT directions is 0.09.
-- Latency from the end of a segment to both translations is 0.58 s at p50 and 1.56 s at p90.
-- **Peak resident memory is 1,465 MB, close to T9's 1,536 MB limit.** The MT models alone peak at about
-  1,020 MB.
-- Turning off ONNX Runtime's weight prepacking and memory arena saved only 30 MB and ran 27% slower, so it is off.
-  `Translator(low_memory=True)` keeps it available.
-- The phone and the Pi decide T9.
+**Desktop memory, before the devices.** A 12-clip smoke test peaked at 1,465 MB of resident memory, close to T9's
+1,536 MB limit. The MT models alone peak at about 1,020 MB. Turning off ONNX Runtime's weight prepacking and memory
+arena saved only 30 MB and ran 27% slower, so it is off. `Translator(low_memory=True)` keeps it available.
+
+## Results on FLEURS test (2026-12-13, decoded once)
+
+The test set was decoded once, after the freeze commit (`f2488ef`). One step failed: the reference te→hi MT on the
+edge ASR transcripts hit a transient CUDA out-of-memory error. It was re-run with unchanged settings before any
+test output had been scored. Nothing was tuned on test.
+
+**T7 accepted.** On test, the edge pipeline is within 2.0 chrF++ of the full-size cascade:
+- te→en: −1.19 (−1.86 … −0.59), 472 clips.
+- te→hi: −0.71 (−1.19 … −0.20), 364 clips.
+
+The edge pipeline is measurably worse than the full-size cascade, but by less than the pre-registered margin.
+
+**Test, chrF++ (95% interval).** 472 clips and 302 sentences for te→en; 364 clips and 228 sentences for te→hi.
+
+| System | te→en | BLEU | te→hi | BLEU |
+|---|---|---|---|---|
+| `gold-punct` (MT ceiling) | 64.1 (62.3–65.7) | 41.4 | 47.3 (45.4–49.2) | 23.4 |
+| `gold-plain` | 59.7 (58.1–61.2) | 33.2 | 44.8 (43.1–46.5) | 19.0 |
+| `asr-full` (full-size cascade) | 56.8 (55.1–58.4) | 30.2 | 42.5 (40.8–44.2) | 17.0 |
+| `asr-edge` | 56.5 (54.9–58.1) | 30.0 | 42.1 (40.4–43.8) | 16.8 |
+| **`edge` (shipped)** | **55.6 (53.8–57.1)** | **28.4** | **41.8 (40.2–43.4)** | **16.2** |
+| `whisper` (Whisper-small, translate) | 20.4 (18.8–22.2) | 2.2 | — | — |
+
+**Where the chrF++ goes** (paired steps, test):
+
+| Step | te→en | te→hi |
+|---|---|---|
+| Missing punctuation (gold-plain − gold-punct) | −4.4 (−5.3 … −3.5) | −2.5 (−3.1 … −1.8) |
+| ASR errors, full-size RNNT (asr-full − gold-plain) | −2.9 (−3.6 … −2.2) | −2.3 (−3.0 … −1.7) |
+| Edge ASR instead of full-size (asr-edge − asr-full) | −0.2 (−0.6 … +0.2) | −0.4 (−0.8 … −0.0) |
+| Edge MT instead of the reference MT (edge − asr-edge) | −1.0 (−1.6 … −0.4) | −0.3 (−0.7 … +0.2) |
+
+Reading the decomposition:
+- **The largest cost is the lack of punctuation**, not the edge build. ASR output has no punctuation, and IndicTrans2
+  was trained on punctuated text. That is P1's question.
+- ASR errors come second.
+- The edge build costs about 1 chrF++ for te→en, mostly in the MT. te→en runs greedy (T5-en kept greedy on dev),
+  in int8, against the reference's beam 5 in fp32. On dev the same step cost only −0.3 with an interval through
+  0, so this is the one place where test is clearly less kind than dev.
+
+**ASR on test, WER (CER).**
+- Edge head on sherpa-onnx: 23.04 (7.86).
+- Full-size RNNT: 21.99 (7.65).
+- Difference: +1.05 (+0.37 … +1.68).
+
+**Whisper-small.** Its translate task does not handle Telugu (BLEU 2.2). It is a reference point, not a contender.
+
+**RESPIN consistency (report-only).** The edge pipeline translates RESPIN test-slice speech, and the result is
+scored against the reference MT's translation of the human transcript. The pseudo-references:
+- te→en: 66.4 chrF++ (64.4–68.4). Dialects D1 71.8, D2 68.0, D3 60.2, D4 65.3.
+- te→hi: 69.3 (67.2–71.5). D1 74.0, D2 68.6, D3 68.1, D4 66.1.
+
+D3 is the weakest dialect for te→en, as it is for ASR in the main study. These are agreement with a machine
+translation, not quality against human references.
+
+## Devices
+
+**Desktop** (i7-14700K, WSL2, 4 threads, all 311 dev clips, frozen bundle; `runs/translation/devices/bench_desktop.json`):
+
+| Real-time factor | VAD | ASR | MT te→en | MT te→hi | Total |
+|---|---|---|---|---|---|
+| | 0.004 | 0.015 | 0.013 | 0.047 | **0.079** |
+
+- Latency from the end of a segment to both translations: 0.71 s at p50, 1.17 s at p90 and 2.25 s at most.
+- Peak resident memory: 1,480 MB.
+- te→hi beam 5 is 60% of the compute. Phones and Pis are 5 to 15 times slower than this desktop per thread, so T8 has
+  room. **T9 is tight**: 56 MB of headroom on x86, and ARM builds of ONNX Runtime use memory differently.
+
+**Raspberry Pi and Android: pending** (T8, T9). Instructions are in the next section.
+
+**Kotlin port (rule T1k): accepted.** The Kotlin text processing and SentencePiece BPE reproduce the Python edge
+code on all 3,910 golden vectors (`runs/translation/parity/kotlin.json`), run in plain JVM unit tests. The Kotlin
+postprocessing reproduces all 1,152 reference outputs. The app repeats the same check on the phone (Self-test),
+where the regexes run on Android's ICU engine.
 
 ## Known limits before starting
 
@@ -324,3 +421,56 @@ at 1.0 s it cut 12. A sentence cut in two translates worse, so the bundle waits 
    train on FLORES, which is its evaluation set.
 4. COMET is not used: chrF++ only, plus BLEU.
 5. The device numbers come from one phone and one Raspberry Pi.
+
+## Known limits found on the way
+
+1. **VAD segmentation.** At the frozen 1.0 s silence threshold, 12 of 311 single-sentence dev clips are still cut
+   in two. A sentence cut in two translates worse. Long-form speech, where segments and sentences diverge more,
+   is not measured.
+2. **No punctuation.** Missing punctuation costs more than the whole edge build: 4.4 chrF++ te→en and 2.5 te→hi
+   on test (P1).
+3. **Device floating point.** Outputs on ARM can differ from the desktop in rare near-ties, because ONNX Runtime's
+   kernels differ by CPU. The app's Eval writes outputs that can be compared with
+   `runs/translation/dev/edge_dev.jsonl`.
+4. **Two ONNX Runtime copies on Android** (see the clarification under "Devices and the Android app").
+
+## Running it
+
+**Desktop or Raspberry Pi** (Python 3.10+, 64-bit OS; the bundle is `models/edge/translate-te`, 759 MB plus
+206 MB of bench clips):
+
+```
+pip install -r runner/requirements.txt
+python runner/edge_translate.py translate --bundle . my_telugu.wav         # VAD -> ASR -> en + hi
+python runner/edge_translate.py bench --bundle . --verify --manifest bench/manifest.jsonl \
+  --path-map BENCH=$PWD/bench --threads 4 --device "Raspberry Pi 5, 8 GB" --out bench_pi.json
+```
+
+Copy `bench_pi.json` back to `runs/translation/devices/`. `telugu-asr prereg --config configs/translation.yaml`
+then decides T8 and T9 for the Pi.
+
+**Android** (arm64 phone, Android 8+; build on Windows with JDK 17 and the Android SDK):
+
+```
+cd android
+gradlew :core:test                      # rule T1k on the JVM; no SDK needed
+gradlew :app:assembleRelease            # needs the SDK (platform 35, build-tools 35)
+adb install app/build/outputs/apk/release/app-release.apk
+adb push ../models/edge/translate-te /sdcard/Android/data/teluguasr.app/files/
+```
+
+Open the app once before pushing, so that Android creates its files folder. In the app:
+- **Load** checks every file's sha256 against `pipeline.json`, then loads the models.
+- **Record** translates live speech.
+- **Self-test** runs the golden vectors on the phone.
+- **Eval dev** runs the bench clips one clip per segment.
+- **Benchmark** runs the T8/T9 measurement. Start it from a fresh app start, so that load time and peak memory
+  are measured cold.
+
+Fetch the results:
+
+```
+adb pull /sdcard/Android/data/teluguasr.app/files/bench_android.json ../runs/translation/devices/
+adb pull /sdcard/Android/data/teluguasr.app/files/selftest_android.json ../runs/translation/devices/
+adb pull /sdcard/Android/data/teluguasr.app/files/eval_android.jsonl ../runs/translation/devices/
+```

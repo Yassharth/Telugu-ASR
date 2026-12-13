@@ -517,5 +517,6 @@ setup in WSL is in [ABLATION.md](ABLATION.md#track-m-in-wsl).
 | [ABLATION_RESULTS.md](ABLATION_RESULTS.md) | Every rule, contrast, per-dialect table, scaling fit and caveat |
 | [ABLATION.md](ABLATION.md) | Design, slices, prior, rule definitions, commands |
 | [EDGE.md](EDGE.md) | Edge pipeline, release files, shipping and comparison rules |
+| [TRANSLATION.md](TRANSLATION.md) | Edge speech translation (te→en, te→hi) built on the edge ASR: rules, FLEURS results, devices, Android app |
 | [RESULTS.md](RESULTS.md) | Zero-shot baseline of the 600M multilingual model: dialect, noise, gender, domain |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | The full speech-to-translation pipeline |
