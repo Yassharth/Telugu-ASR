@@ -100,6 +100,17 @@ the model card runs it.
 | `edge` | edge ASR chosen by T6 | edge MT (ONNX int8, portable pre/postprocessing, decoding chosen by T5) | **the shipped pipeline** |
 | `whisper` | audio | Whisper-small, `task=translate`, greedy | one-model baseline of similar size (te→en only, report-only) |
 
+> **Clarified 2026-12-13, before any edge ASR or edge MT result was read.**
+>
+> - On FLEURS, every clip is one segment. Each clip is a single read sentence, so the VAD would only trim
+>   silence. VAD compute is measured in the device benchmark (T8).
+> - `asr-edge` and `edge` share one set of edge ASR transcripts. They come from the bundle's runner
+>   (`telugu_asr.edge.pipeline eval`) with sherpa-onnx, as shipped.
+> - T6 decodes both CTC heads with the same runtime (`tools/ctc_onnx.py`, onnxruntime int8, NeMo-identical
+>   features), so the comparison is like for like.
+> - T5's greedy and beam runs translate those edge ASR transcripts with the edge MT, at the precision chosen
+>   by T4.
+
 The decomposition `gold-punct → gold-plain → asr-full → asr-edge → edge` splits the loss from text to edge into
 punctuation, ASR errors, the edge ASR and the edge MT. It mirrors the ASR report's "where the accuracy goes".
 
