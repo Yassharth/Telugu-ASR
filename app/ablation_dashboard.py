@@ -325,6 +325,42 @@ def gpu_panel() -> None:
     )
 
 
+# ---------------------------------------------------------------- translation, shared by sidebar, overview and tab
+TR_RUNS = REPO / "runs" / "translation"
+TR_CFG_PATH = REPO / "configs" / "translation.yaml"
+TGT_NAME = {"en": "English", "hi": "Hindi"}
+
+
+def _tr_json(path: Path) -> dict[str, Any] | None:
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
+def _tr_stamp() -> float:
+    """Newest change among the translation config and its result files: the cache key for anything derived."""
+    files = [TR_CFG_PATH, *TR_RUNS.rglob("*.json"), *TR_RUNS.rglob("*.jsonl")] if TR_RUNS.exists() else [TR_CFG_PATH]
+    return max((_mtime(p) for p in files if p.exists()), default=0.0)
+
+
+@st.cache_data(show_spinner=False)
+def translation_verdicts(_stamp: float) -> dict[str, Any] | None:
+    """configs/translation.yaml with its live verdicts; 'triggered' for a trigger rule whose condition holds."""
+    if not TR_CFG_PATH.exists():
+        return None
+    from telugu_asr.eval.prereg import check_prereg
+
+    tcfg = load_yaml(TR_CFG_PATH)
+    pr = check_prereg(tcfg, REPO)
+    labels = {}
+    for exp in tcfg["experiments"]:
+        crit = [r for r in pr["rows"] if r["experiment"] == exp and r["kind"] != "report"]
+        trig = any(r["kind"] == "trigger" and r["status"] == "PASS" for r in crit)
+        labels[exp] = "triggered" if trig else pr["verdicts"][exp]
+    decided = [e for e, v in labels.items() if v in ("accepted", "rejected")]
+    pending = [e for e, v in labels.items() if v == "incomplete"]
+    rules = [e for e, v in labels.items() if v not in ("triggered", "reported")]
+    return {"cfg": tcfg, "pr": pr, "labels": labels, "decided": decided, "pending": pending, "rules": rules}
+
+
 # ---------------------------------------------------------------- sidebar
 cfg = load_cfg(str(CFG_PATH), _mtime(CFG_PATH))
 # The arms each track runs in this language's config (Hindi: the grid and the lr 1e-5 ladder; Telugu adds its
@@ -358,6 +394,14 @@ with st.sidebar:
         done = sum(arm_status(t, a)["status"] == "done" for a in arms)
         st.markdown(f"**{t}** · {cfg['tracks'][t]['title']}  \n{done}/{len(arms)} arms done")
         st.progress(done / len(arms))
+    tv = None if HINDI else translation_verdicts(_tr_stamp())
+    if tv:
+        st.divider()
+        st.markdown("**Translation** · te→en, te→hi")
+        n_rules = len(tv["rules"])
+        waiting = f"  \nwaiting on the phone and the Pi: {', '.join(tv['pending'])}" if tv["pending"] else ""
+        st.markdown(f"{len(tv['decided'])}/{n_rules} rules decided{waiting}")
+        st.progress(len(tv["decided"]) / max(n_rules, 1))
     st.divider()
     gpu_sidebar()
 
@@ -470,8 +514,10 @@ def _repo_link(m: re.Match[str]) -> str:
     return f"]({GITHUB_BLOB}{posixpath.normpath('docs/' + m.group(1))})"
 
 
-def render_report(text: str) -> None:
-    """Render REPORT.md: headings keep GitHub's anchors, figures come from docs/figures/, repo links go to GitHub."""
+def render_report(text: str, base: Path | None = None) -> None:
+    """Render a doc under docs/ (REPORT.md by default): headings keep GitHub's anchors, figures come from the doc's
+    folder, repo links go to GitHub."""
+    base = base or REPORT.parent
     buf: list[str] = []
 
     def flush() -> None:
@@ -498,7 +544,7 @@ def render_report(text: str) -> None:
             continue
         elif not in_code and (im := _MD_IMG.match(line)):
             flush()
-            fig = REPORT.parent / im.group(2)
+            fig = base / im.group(2)
             if fig.exists():
                 st.image(str(fig), caption=im.group(1), width="stretch")
             else:
@@ -529,6 +575,39 @@ with tabs[0]:
     st.caption(
         "The whole study, both languages and the edge models, is written up in the **Report** tab (`docs/REPORT.md`)."
     )
+    tsum = None if HINDI else _tr_json(TR_RUNS / "test" / "summary.json")
+    if tsum and tv:
+        with st.container(border=True):
+            st.markdown(
+                "**The whole pipeline: Telugu speech → Telugu text → English and Hindi text, offline.** The edge model "
+                "from this study feeds IndicTrans2-Dist in int8; scored on FLEURS test against human references, "
+                "decoded once after a pre-registered freeze. Details: **Translation** tab."
+            )
+            c = st.columns(4)
+            for col, tgt in zip(c[:2], ("en", "hi"), strict=True):
+                s_ = tsum["targets"][tgt]["systems"]
+                e_, f_ = s_["edge"]["chrf"]["score"], s_["asr-full"]["chrf"]["score"]
+                col.metric(
+                    f"Speech → {TGT_NAME[tgt]} (chrF++)",
+                    f"{e_:.1f}",
+                    f"{e_ - f_:+.1f} vs the full-size cascade",
+                    help=f"Full-size cascade (RNNT + IndicTrans2-Dist fp32, beam 5): {f_:.1f}. Rule T7 allows −2.0.",
+                )
+            bd = _tr_json(TR_RUNS / "devices" / "bench_desktop.json")
+            if bd:
+                c[2].metric(
+                    "Desktop, 4 threads",
+                    f"{1 / bd['rtf']['total']:.0f}× real time",
+                    f"peak memory {bd['peak_rss_mb']:,.0f} MB",
+                    delta_color="off",
+                    help="VAD + ASR + both translation directions; rule T9's limit is 1,536 MB.",
+                )
+            c[3].metric(
+                "Translation rules decided",
+                f"{len(tv['decided'])} of {len(tv['rules'])}",
+                f"waiting: {', '.join(tv['pending'])} (phone, Pi)" if tv["pending"] else "all decided",
+                delta_color="off",
+            )
     if HINDI:
         st.info(
             "**Hindi replication of the Telugu study.** Same ladder, compute budget, statistics and runners, on "
@@ -1255,9 +1334,15 @@ with tabs[7]:
             exp = _edge_json(releases[name], "export.json") or {}
             c = _edge_json(releases[name] / "eval", "compare_test.json")
             lang = LANG_OF.get(str(exp.get("language", "")), "?")
-            wer = f", test WER {c['levels']['edge']['wer']:.2f}%" if c else " (trial: no comparison)"
+            wer = f", test WER {c['levels']['edge']['wer']:.2f}%" if c else ""
             tag = " · shipped" if shipped is not None and releases[name] == shipped else ""
+            if name == tr_asr:
+                tag += " · used by the translation pipeline (rule T6)"
+            elif not c:
+                wer = " (trial: no comparison)"
             return f"{lang} · {name}{wer}{tag}"
+
+        tr_asr = (_tr_json(EDGE_DIR / "translate-te" / "pipeline.json") or {}).get("asr", {}).get("release")
 
         order = sorted(releases, key=lambda n: (releases[n] != shipped, n))
         e1, e2 = st.columns([3, 1])
@@ -1314,8 +1399,10 @@ with tabs[7]:
                             )
 
 # ---------------------------------------------------------------- translation
-TR_RUNS = REPO / "runs" / "translation"
 BUNDLE = EDGE_DIR / "translate-te"
+TRANSLATION_DOC = REPO / "docs" / "TRANSLATION.md"
+TR_DATA = REPO / "data" / "translation"
+APK = REPO / "android" / "app" / "build" / "outputs" / "apk" / "release" / "app-release.apk"
 TR_SYSTEMS = {
     "gold-punct": "Reference transcript, punctuated → reference MT (the MT ceiling)",
     "gold-plain": "Reference transcript, as ASR writes it → reference MT",
@@ -1324,7 +1411,21 @@ TR_SYSTEMS = {
     "edge": "Edge ASR → edge MT: the shipped pipeline",
     "whisper": "Whisper-small, translate (one model; English only)",
 }
-TGT_NAME = {"en": "English", "hi": "Hindi"}
+TR_SHORT = {
+    "gold-punct": "MT ceiling",
+    "gold-plain": "reference transcript, unpunctuated",
+    "asr-full": "full-size cascade",
+    "asr-edge": "edge ASR + reference MT",
+    "edge": "shipped edge pipeline",
+    "whisper": "Whisper-small",
+}
+ASR_NAME = {
+    "edge_sherpa": "edge CTC int8 (sherpa-onnx, shipped)",
+    "rnnt_full": "full-size RNNT",
+    "release": "fine-tuned CTC head",
+    "zeroshot": "zero-shot CTC head",
+}
+DEVICE_NAME = {"android": "Android phone", "raspberry-pi": "Raspberry Pi"}
 
 
 @st.cache_resource(show_spinner="Loading the edge translator…")
@@ -1334,8 +1435,112 @@ def edge_translator(path: str, precision: str) -> Any:
     return Translator(Path(path), precision, threads=min(8, os.cpu_count() or 4))
 
 
-def _tr_json(path: Path) -> dict[str, Any] | None:
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+def _jsonl_by_id(path: Path) -> dict[str, dict[str, Any]]:
+    if not path.exists():
+        return {}
+    with path.open(encoding="utf-8") as f:
+        rows = (json.loads(line) for line in f if line.strip())
+        return {r["id"]: r for r in rows}
+
+
+@st.cache_data(show_spinner="Scoring each clip…")
+def translation_examples(split: str, _stamp: float) -> pd.DataFrame | None:
+    """One row per FLEURS clip: each system's transcript and translations, with sentence-level scores."""
+    from sacrebleu.metrics import CHRF
+
+    d = TR_RUNS / split
+    edge = _jsonl_by_id(d / f"edge_{split}.jsonl")
+    man = _jsonl_by_id(TR_DATA / f"fleurs_te_{split}.jsonl")
+    if not edge or not man:
+        return None
+    chrf = CHRF(word_order=2)
+    full_te = _jsonl_by_id(d / "asr_rnnt-full.jsonl")
+    refs = {t: _jsonl_by_id(TR_DATA / f"fleurs_te_{split}_{t}.jsonl") for t in TGT_NAME}
+    others = ("asr-full", "gold-punct", "whisper")
+    hyps = {(t, s): _jsonl_by_id(d / f"{s}_{t}.jsonl") for t in TGT_NAME for s in others}
+    rows = []
+    for cid, m in man.items():
+        e = edge.get(cid)
+        if e is None:
+            continue
+        wc = word_counts(m["text"], e["asr"])
+        row: dict[str, Any] = {
+            "id": cid,
+            "audio": m["audio_filepath"],
+            "duration": m["duration"],
+            "te_ref": refs["en"].get(cid, {}).get("src", m["text"]),
+            "te_edge": e["asr"],
+            "te_full": full_te.get(cid, {}).get("hyp"),
+            "wer_edge": 100 * wc.errors / max(wc.ref_len, 1),
+            "ms": e.get("ms") or {},
+        }
+        for t in TGT_NAME:
+            ref = refs[t].get(cid, {}).get("ref")
+            row[f"ref_{t}"] = ref
+            row[f"edge_{t}"] = e.get(f"hyp_{t}")
+            for s in others:
+                row[f"{s}_{t}"] = hyps[(t, s)].get(cid, {}).get("hyp")
+            for s in ("edge", *others):
+                h = row[f"{s}_{t}"]
+                row[f"chrf_{s}_{t}"] = chrf.sentence_score(h, [ref]).score if h is not None and ref else None
+            if row[f"chrf_asr-full_{t}"] is not None:
+                row[f"gap_{t}"] = row[f"chrf_edge_{t}"] - row[f"chrf_asr-full_{t}"]
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def _step_forest(dec: list[dict[str, Any]], xr: list[float]) -> go.Figure:
+    """Each step of the decomposition as its paired Δ chrF++ with a 95% interval; one series, so one colour."""
+    fig = go.Figure(
+        go.Scatter(
+            x=[d["delta"] for d in dec],
+            y=[d["step"] for d in dec],
+            mode="markers",
+            marker=dict(size=10, color="#57606a"),
+            error_x=dict(
+                type="data",
+                symmetric=False,
+                array=[d["ci_high"] - d["delta"] for d in dec],
+                arrayminus=[d["delta"] - d["ci_low"] for d in dec],
+                color="#57606a",
+                thickness=2,
+                width=0,
+            ),
+            customdata=[
+                [d["ci_low"], d["ci_high"], TR_SHORT.get(d["from"], d["from"]), TR_SHORT.get(d["to"], d["to"])]
+                for d in dec
+            ],
+            hovertemplate="%{y}<br>%{x:+.2f} chrF++ (95% CI %{customdata[0]:+.2f} … %{customdata[1]:+.2f})"
+            "<br>%{customdata[2]} → %{customdata[3]}<extra></extra>",
+        )
+    )
+    fig.add_vline(x=0, line_dash="dash", line_color="#6e7781")
+    fig.update_layout(
+        height=80 + 44 * len(dec),
+        margin=dict(l=10, r=10, t=10, b=10),
+        xaxis_title="Δ chrF++ (negative = the step costs)",
+        xaxis_range=xr,
+        yaxis=dict(autorange="reversed"),
+        showlegend=False,
+    )
+    return fig
+
+
+def _doc_section(path: Path, heading: str) -> str | None:
+    """The body of one '## heading' section of a Markdown doc."""
+    if not path.exists():
+        return None
+    m = re.search(rf"^## {re.escape(heading)}\n(.*?)(?=^## |\Z)", path.read_text(encoding="utf-8"), flags=re.M | re.S)
+    return m.group(1).strip() if m else None
+
+
+def _agreement(phone: dict[str, dict[str, Any]], desk: dict[str, dict[str, Any]]) -> str:
+    common = phone.keys() & desk.keys()
+    parts = [
+        f"{name} {sum(phone[i].get(f) == desk[i].get(f) for i in common)}/{len(common)}"
+        for f, name in (("asr", "Telugu"), ("hyp_en", "English"), ("hyp_hi", "Hindi"))
+    ]
+    return ", ".join(parts) + " identical"
 
 
 with tabs[8]:
@@ -1348,165 +1553,444 @@ with tabs[8]:
     )
     if HINDI:
         st.info("The translation stage takes Telugu speech. Switch the dashboard to Telugu to see it.")
+    elif not tv:
+        st.info("No `configs/translation.yaml`.")
     else:
-        from telugu_asr.eval.prereg import check_prereg
-
-        tr_cfg = load_yaml(REPO / "configs" / "translation.yaml")
-        pr = check_prereg(tr_cfg, REPO)
         st.subheader("Pre-registered rules")
         rows = []
-        for exp, spec in tr_cfg["experiments"].items():
-            crit = [r for r in pr["rows"] if r["experiment"] == exp and r["kind"] != "report"]
+        for exp, spec in tv["cfg"]["experiments"].items():
+            crit = [r for r in tv["pr"]["rows"] if r["experiment"] == exp and r["kind"] != "report"]
             shown = "; ".join(
                 f"{r['id']} {r['value']:+.3g} {r['op']} {r['threshold']:g}"
                 if r["value"] is not None
                 else f"{r['id']} –"
                 for r in crit
             )
-            verdict = pr["verdicts"][exp]
-            if any(r["kind"] == "trigger" and r["status"] == "PASS" for r in crit):
-                verdict = "triggered"
-            rows.append({"Rule": exp, "Claim": spec["title"], "Values": shown, "Verdict": verdict})
+            rows.append({"Rule": exp, "Claim": spec["title"], "Values": shown, "Verdict": tv["labels"][exp]})
         st.dataframe(pd.DataFrame(rows).set_index("Rule"), width="stretch")
         st.caption(
             "accepted / rejected = the rule's criteria passed / failed; incomplete = its measurement does not exist "
             "yet (device rules T8, T9 need the phone and the Pi). A triggered P1 starts the punctuation follow-up."
         )
 
-        splits = {s: _tr_json(TR_RUNS / s / "summary.json") for s in ("test", "dev")}
-        splits = {s: v for s, v in splits.items() if v}
-        if splits:
-            split = st.radio(
-                "FLEURS split",
-                list(splits),
-                horizontal=True,
-                format_func=lambda s: {"test": "test (decoded once, after the freeze)", "dev": "dev"}[s],
-                key="tr_split",
-            )
-            summ = splits[split]
-            cols = st.columns(2)
-            for col, (tgt, res) in zip(cols, summ["targets"].items(), strict=False):
-                with col:
-                    st.markdown(
-                        f"**Telugu → {TGT_NAME[tgt]}** · {res['clips']} clips, {res['sentences']} sentences · "
-                        "chrF++ with 95% intervals"
-                    )
-                    st.table(
-                        pd.DataFrame(
-                            [
-                                {
-                                    "System": TR_SYSTEMS.get(s, s),
-                                    "chrF++": f"{v['chrf']['score']:.1f} ({v['chrf']['ci_low']:.1f}–"
-                                    f"{v['chrf']['ci_high']:.1f})",
-                                    "BLEU": f"{v['bleu']['score']:.1f}",
-                                }
-                                for s, v in res["systems"].items()
-                            ]
-                        ).set_index("System")
-                    )
-                    if res["decomposition"]:
-                        st.markdown("Where the chrF++ goes, step by step (paired; negative = the step costs)")
+        sub = st.tabs(["Results", "Examples", "Devices & Android app", "Try it", "Write-up"])
+
+        # ------------------------------------------------ results
+        with sub[0]:
+            splits = {s: _tr_json(TR_RUNS / s / "summary.json") for s in ("test", "dev")}
+            splits = {s: v for s, v in splits.items() if v}
+            if not splits:
+                st.info("No translation results yet: run `python tools/translation_report.py --split dev`.")
+            else:
+                split = st.radio(
+                    "FLEURS split",
+                    list(splits),
+                    horizontal=True,
+                    format_func=lambda s: {"test": "test (decoded once, after the freeze)", "dev": "dev"}[s],
+                    key="tr_split",
+                )
+                summ = splits[split]
+                decs = [d for res in summ["targets"].values() for d in res["decomposition"]]
+                xr = (
+                    [min(d["ci_low"] for d in decs) - 0.5, max(0.0, *(d["ci_high"] for d in decs)) + 0.5]
+                    if decs
+                    else [-1.0, 1.0]
+                )
+                cols = st.columns(2)
+                for col, (tgt, res) in zip(cols, summ["targets"].items(), strict=False):
+                    with col:
+                        st.markdown(
+                            f"**Telugu → {TGT_NAME[tgt]}** · {res['clips']} clips, {res['sentences']} sentences · "
+                            "chrF++ with 95% intervals"
+                        )
                         st.table(
                             pd.DataFrame(
                                 [
                                     {
-                                        "Step": d["step"],
-                                        "Δ chrF++": f"{d['delta']:+.2f} ({d['ci_low']:+.2f} … {d['ci_high']:+.2f})",
+                                        "System": TR_SYSTEMS.get(s, s),
+                                        "chrF++": f"{v['chrf']['score']:.1f} ({v['chrf']['ci_low']:.1f}–"
+                                        f"{v['chrf']['ci_high']:.1f})",
+                                        "BLEU": f"{v['bleu']['score']:.1f}",
                                     }
-                                    for d in res["decomposition"]
+                                    for s, v in res["systems"].items()
                                 ]
-                            ).set_index("Step")
+                            ).set_index("System")
                         )
-            w = summ.get("asr_wer")
-            if w:
+                        if res["decomposition"]:
+                            st.markdown("**Where the chrF++ goes**, from the MT ceiling to the shipped pipeline")
+                            st.plotly_chart(
+                                _step_forest(res["decomposition"], xr), width="stretch", key=f"tr_steps_{split}_{tgt}"
+                            )
+                            with st.expander("Exact values"):
+                                st.table(
+                                    pd.DataFrame(
+                                        [
+                                            {
+                                                "Step": d["step"],
+                                                "Δ chrF++ (95% CI)": f"{d['delta']:+.2f} ({d['ci_low']:+.2f} … "
+                                                f"{d['ci_high']:+.2f})",
+                                            }
+                                            for d in res["decomposition"]
+                                        ]
+                                    ).set_index("Step")
+                                )
                 st.caption(
-                    "ASR WER on this split: "
-                    + " · ".join(f"{k} {w[k]['wer']:.2f}%" for k in w if isinstance(w[k], dict) and "wer" in w[k])
+                    "Each step swaps one stage and is a paired difference on the same sentences, with a bootstrap "
+                    "over sentences; the steps add up to the gap between the MT ceiling and the shipped pipeline."
                 )
-        else:
-            st.info("No translation results yet: run `python tools/translation_report.py --split dev`.")
+                w = summ.get("asr_wer") or {}
+                levels = [k for k, v in w.items() if isinstance(v, dict) and "wer_ci" in v]
+                if levels:
+                    st.caption(
+                        "ASR word error rate on this split: "
+                        + " · ".join(
+                            f"{ASR_NAME.get(k, k)} {w[k]['wer']:.2f}% ({w[k]['wer_ci'][0]:.2f}–{w[k]['wer_ci'][1]:.2f})"
+                            for k in levels
+                        )
+                        + (
+                            f". Edge minus full-size: {w['edge_sherpa_minus_rnnt_full']['wer']:+.2f} "
+                            f"({w['edge_sherpa_minus_rnnt_full']['ci_low']:+.2f} … "
+                            f"{w['edge_sherpa_minus_rnnt_full']['ci_high']:+.2f})."
+                            if "edge_sherpa_minus_rnnt_full" in w
+                            else ""
+                        )
+                    )
 
-        benches = [b for p in sorted((TR_RUNS / "devices").glob("bench_*.json")) if (b := _tr_json(p))]
-        if benches:
-            st.subheader("Devices")
-            st.table(
-                pd.DataFrame(
-                    [
-                        {
-                            "Device": b["device"],
-                            "RTF (all stages)": f"{b['rtf']['total']:.3f}",
-                            **{k.replace("mt_", "MT "): f"{v:.3f}" for k, v in b["rtf"].items() if k != "total"},
-                            "Latency p50 / p90 (s)": f"{b['latency_ms']['p50'] / 1000:.2f} / "
-                            f"{b['latency_ms']['p90'] / 1000:.2f}",
-                            "Peak memory (MB)": f"{b['peak_rss_mb']:,.0f}",
-                        }
-                        for b in benches
-                    ]
-                ).set_index("Device")
-            )
-            st.caption(
-                "311 FLEURS dev clips, 4 threads, the VAD run as a live stream; real-time factor = compute time / "
-                "audio time. Rules T8 (RTF ≤ 1.0) and T9 (peak memory ≤ 1,536 MB) are decided on the phone and the "
-                "Pi; the desktop is for reference. Latency: from the end of a segment to both translations."
-            )
+            cons = {t: _tr_json(TR_RUNS / "respin" / f"consistency_{t}.json") for t in TGT_NAME}
+            cons = {t: c for t, c in cons.items() if c}
+            if cons:
+                st.subheader("Across Telugu dialects (RESPIN)")
+                c0 = next(iter(cons.values()))
 
-        st.subheader("Try it")
-        pipe_cfg = _tr_json(BUNDLE / "pipeline.json")
-        if not pipe_cfg:
-            st.info(f"No bundle at `{BUNDLE}`: build it with `python tools/build_bundle.py`.")
-        else:
-            st.caption(
-                f"The bundle `{pipe_cfg['name']}` ({'frozen' if pipe_cfg.get('frozen') else 'draft'}): ASR "
-                f"`{pipe_cfg['asr']['release']}`, MT "
-                + ", ".join(
-                    f"{TGT_NAME[t]} {m['precision']} {'beam ' + str(m['beams']) if m['beams'] > 1 else 'greedy'}"
-                    for t, m in pipe_cfg["mt"].items()
+                def _sci(v: dict[str, Any]) -> str:
+                    return f"{v['score']:.1f} ({v['ci_low']:.1f}–{v['ci_high']:.1f})"
+
+                drows = [
+                    {
+                        "Dialect": DIALECT_NAME.get(g, g),
+                        "Clips": str(c0["groups"][g]["n"]),
+                        **{f"te→{t} chrF++": _sci(c["groups"][g]["chrf"]) for t, c in cons.items()},
+                    }
+                    for g in sorted(c0["groups"])
+                ]
+                drows.append(
+                    {
+                        "Dialect": "All",
+                        "Clips": str(c0["n"]),
+                        **{f"te→{t} chrF++": _sci(c["overall"]["chrf"]) for t, c in cons.items()},
+                    }
                 )
-                + ". The phone and the Pi run the same files; here the ASR runs on onnxruntime instead of sherpa-onnx."
-            )
+                drows.append(
+                    {
+                        "Dialect": "Gap, best − worst dialect",
+                        "Clips": "",
+                        **{
+                            f"te→{t} chrF++": f"{c['gap']['chrf']:.1f} ({c['gap']['ci_low']:.1f}–{c['gap']['ci_high']:.1f})"
+                            for t, c in cons.items()
+                        },
+                    }
+                )
+                st.table(pd.DataFrame(drows).set_index("Dialect"))
+                st.caption(
+                    "RESPIN has no translations. The pseudo-reference is the reference MT (IndicTrans2-Dist in "
+                    "PyTorch, beam 5) applied to the human Telugu transcript; the score says how close the shipped "
+                    "pipeline, run on the audio, comes to that. It measures robustness across dialects, not "
+                    f"translation quality. {c0['n']} clips of the frozen ablation test slice; 95% intervals from a "
+                    "speaker bootstrap."
+                )
 
-            def _translate_all(te: str) -> None:
-                outs = st.columns(len(pipe_cfg["mt"]))
-                for col, (tgt, m) in zip(outs, pipe_cfg["mt"].items(), strict=True):
-                    tr = edge_translator(str(BUNDLE / m["dir"]), m["precision"])
-                    t0 = time.perf_counter()
-                    text = tr.translate(te, beams=int(m["beams"]))
-                    col.markdown(f"**{TGT_NAME[tgt]}** · {1000 * (time.perf_counter() - t0):.0f} ms")
-                    col.success(text or "(empty)")
-
-            mode = st.radio("Input", ["Telugu text", "Telugu audio"], horizontal=True, key="tr_mode")
-            if mode == "Telugu text":
-                te = st.text_area("Telugu text", "వ్యవసాయ రుణాల కోసం రైతులు బ్యాంకుకు వెళ్లారు.", key="tr_text")
-                if te.strip():
-                    _translate_all(te)
+        # ------------------------------------------------ examples
+        with sub[1]:
+            ex_splits = [s for s in ("test", "dev") if (TR_RUNS / s / f"edge_{s}.jsonl").exists()]
+            if not ex_splits:
+                st.info("No pipeline outputs yet (`runs/translation/<split>/edge_<split>.jsonl`).")
             else:
-                asr_dir = EDGE_DIR / pipe_cfg["asr"]["release"]
-                up = st.file_uploader(
-                    "Audio file: WAV, FLAC, OGG or MP3; any sample rate",
-                    type=["wav", "flac", "ogg", "mp3"],
-                    key="tr_up",
+                orders = {
+                    "Edge pipeline vs full-size cascade, biggest English loss first": ("gap_en", True),
+                    "Edge pipeline vs full-size cascade, biggest Hindi loss first": ("gap_hi", True),
+                    "Edge ASR word error rate, worst first": ("wer_edge", False),
+                    "Edge pipeline English chrF++, lowest first": ("chrf_edge_en", True),
+                    "File order": (None, True),
+                }
+                e1, e2 = st.columns([1, 2])
+                ex_split = e1.radio("FLEURS split", ex_splits, horizontal=True, key="tr_ex_split")
+                order = e2.selectbox("Order", list(orders), key="tr_ex_order")
+                ex = translation_examples(ex_split, _tr_stamp())
+                if ex is None or ex.empty:
+                    st.info("No clips to show.")
+                else:
+                    col, asc = orders[order]
+                    view = ex if col is None or col not in ex else ex.sort_values(col, ascending=asc, kind="stable")
+                    view = view.reset_index(drop=True)
+                    table = pd.DataFrame(
+                        {
+                            "Telugu (reference)": view["te_ref"],
+                            "edge ASR WER": view["wer_edge"],
+                            "en: edge": view.get("chrf_edge_en"),
+                            "en: full-size": view.get("chrf_asr-full_en"),
+                            "hi: edge": view.get("chrf_edge_hi"),
+                            "hi: full-size": view.get("chrf_asr-full_hi"),
+                        }
+                    )
+                    num = st.column_config.NumberColumn(format="%.1f")
+                    event = st.dataframe(
+                        table,
+                        hide_index=True,
+                        width="stretch",
+                        height=280,
+                        on_select="rerun",
+                        selection_mode="single-row",
+                        key=f"tr_ex_table_{ex_split}_{list(orders).index(order)}",
+                        column_config={c: num for c in table.columns if c != "Telugu (reference)"},
+                    )
+                    st.caption(
+                        f"{len(view)} clips. Select a row to see it below. Sentence-level chrF++ is noisy: use it "
+                        "to find clips, and the corpus scores under Results to compare systems."
+                    )
+                    picked = event.selection.rows if event is not None else []
+                    r = view.iloc[picked[0] if picked else 0]
+                    ms = r["ms"] or {}
+                    stage = {"asr": "ASR", "mt_en": "English MT", "mt_hi": "Hindi MT"}
+                    lat = ", ".join(f"{stage.get(k, k)} {v:.0f} ms" for k, v in ms.items())
+                    st.markdown(f"**{r['id']}** · {r['duration']:.1f} s of audio · edge latency on the desktop: {lat}")
+                    if Path(r["audio"]).exists():
+                        st.audio(r["audio"])
+                    st.table(
+                        pd.DataFrame(
+                            [
+                                {"Telugu": "Reference (human)", "Text": r["te_ref"], "WER": ""},
+                                {"Telugu": "Edge ASR (CTC int8)", "Text": r["te_edge"], "WER": f"{r['wer_edge']:.1f}%"},
+                                {"Telugu": "Full-size ASR (RNNT)", "Text": r["te_full"] or "–", "WER": ""},
+                            ]
+                        ).set_index("Telugu")
+                    )
+                    tcols = st.columns(2)
+                    for tc, tgt in zip(tcols, TGT_NAME, strict=True):
+                        sys_rows = [{"System": "Reference (human)", "Text": r[f"ref_{tgt}"] or "–", "chrF++": ""}]
+                        for s in ("edge", "asr-full", "gold-punct", "whisper"):
+                            h = r.get(f"{s}_{tgt}")
+                            if isinstance(h, str):
+                                sc = r.get(f"chrf_{s}_{tgt}")
+                                sys_rows.append(
+                                    {
+                                        "System": TR_SHORT[s][0].upper() + TR_SHORT[s][1:],
+                                        "Text": h,
+                                        "chrF++": "" if pd.isna(sc) else f"{sc:.1f}",
+                                    }
+                                )
+                        tc.markdown(f"**{TGT_NAME[tgt]}**")
+                        tc.table(pd.DataFrame(sys_rows).set_index("System"))
+
+        # ------------------------------------------------ devices and the app
+        with sub[2]:
+            benches = [b for p in sorted((TR_RUNS / "devices").glob("bench_*.json")) if (b := _tr_json(p))]
+            st.subheader("Speed and memory")
+            if benches:
+                st.table(
+                    pd.DataFrame(
+                        [
+                            {
+                                "Device": b["device"],
+                                "RTF (all stages)": f"{b['rtf']['total']:.3f}",
+                                **{k.replace("mt_", "MT "): f"{v:.3f}" for k, v in b["rtf"].items() if k != "total"},
+                                "Latency p50 / p90 (s)": f"{b['latency_ms']['p50'] / 1000:.2f} / "
+                                f"{b['latency_ms']['p90'] / 1000:.2f}",
+                                "Peak memory (MB)": f"{b['peak_rss_mb']:,.0f}",
+                                "Load (s)": f"{b['load_s']:.1f}",
+                            }
+                            for b in benches
+                        ]
+                    ).set_index("Device")
                 )
-                if up is not None and (asr_dir / "features.npz").exists():
-                    import io
+                st.caption(
+                    f"{benches[0]['clips']} FLEURS dev clips, {benches[0]['threads']} threads, the VAD run as a live "
+                    "stream; real-time factor = compute time / audio time. Latency: from the end of a segment to "
+                    "both translations. The desktop is for reference; the rules are decided on the phone and the Pi."
+                )
+            else:
+                st.info("No benchmark yet (`runs/translation/devices/bench_*.json`).")
 
-                    import soundfile as sf
+            st.subheader("What the phone and the Pi still need")
+            by_id = {(r["experiment"], r["id"]): r for r in tv["pr"]["rows"] if r["experiment"] in ("T8", "T9")}
+            selftest = _tr_json(TR_RUNS / "devices" / "selftest_android.json")
+            phone_eval = _jsonl_by_id(TR_RUNS / "devices" / "eval_android.jsonl")
+            desk_eval = _jsonl_by_id(TR_RUNS / "dev" / "edge_dev.jsonl")
 
-                    from telugu_asr.audio.io import resample, to_mono
+            def _rule_cell(exp: str, dev: str, fmt: str) -> str:
+                r = by_id.get((exp, dev))
+                if r is None:
+                    return "–"
+                if r["value"] is None:
+                    return "waiting for the run"
+                mark = "pass" if r["status"] == "PASS" else "FAIL"
+                return f"{fmt.format(r['value'])} ({mark})"
 
-                    try:
-                        raw, sr = sf.read(io.BytesIO(up.getvalue()), dtype="float32")
-                    except Exception as exc:  # shown to the user, not raised
-                        st.error(f"Could not read {up.name}: {exc}")
-                    else:
-                        eng = edge_engine(str(asr_dir), True)
-                        wav = resample(to_mono(raw), int(sr), eng.sample_rate)
-                        st.audio(wav, sample_rate=eng.sample_rate)
+            status = []
+            for dev, name in DEVICE_NAME.items():
+                status.append(
+                    {
+                        "Device": name,
+                        "T8: real-time factor ≤ 1.0": _rule_cell("T8", dev, "{:.3f}"),
+                        "T9: peak memory ≤ 1,536 MB": _rule_cell("T9", dev, "{:,.0f} MB"),
+                        "Golden vectors on the device": (
+                            "n/a: runs the Python runner"
+                            if dev != "android"
+                            else f"{selftest['identical']}/{selftest['n']} prep, "
+                            f"{selftest['post_identical']}/{selftest['post_n']} post identical"
+                            if selftest
+                            else "waiting: Self-test in the app"
+                        ),
+                        "Outputs vs the desktop (dev)": (
+                            "–"
+                            if dev != "android"
+                            else _agreement(phone_eval, desk_eval)
+                            if phone_eval and desk_eval
+                            else "waiting: Eval dev in the app"
+                        ),
+                    }
+                )
+            st.table(pd.DataFrame(status).set_index("Device"))
+            st.caption(
+                "Read live from `runs/translation/devices/`: copy `bench_pi.json`, and the app's `bench_android.json`, "
+                "`selftest_android.json` and `eval_android.jsonl`, there and these cells and the rules fill in. The "
+                "phone's outputs can differ from the desktop's in rare near-ties, because ONNX Runtime's kernels "
+                "differ by CPU."
+            )
+
+            st.subheader("The Kotlin port the app runs")
+            k = _tr_json(TR_RUNS / "parity" / "kotlin.json")
+            km = _tr_json(TR_RUNS / "parity" / "kotlin_mt.json")
+            if k or km:
+                c = st.columns(4)
+                if k:
+                    c[0].metric(
+                        "Preprocessing (T1k)",
+                        f"{k['identical']:,}/{k['n']:,}",
+                        "identical to Python",
+                        delta_color="off",
+                        help="Normalised text, placeholders, SentencePiece pieces and ids, at every stage.",
+                    )
+                    c[1].metric(
+                        "Postprocessing", f"{k['post_identical']:,}/{k['post_n']:,}", "identical", delta_color="off"
+                    )
+                if km:
+                    for cc, tgt in zip(c[2:], TGT_NAME, strict=True):
+                        if tgt in km:
+                            m = km[tgt]
+                            beams = "greedy" if m["beams"] == 1 else f"beam {m['beams']}"
+                            cc.metric(
+                                f"te→{tgt} MT, {beams}",
+                                f"{m['identical']}/{m['n']}",
+                                f"identical tokens · {m['ms_per_sentence']:.0f} ms/sentence",
+                                delta_color="off",
+                                help="Output token ids from ONNX Runtime Java vs the Python runner, all dev sentences.",
+                            )
+                st.caption(
+                    "The app re-implements text processing, SentencePiece and beam search in Kotlin (Android has no "
+                    "Python). Golden vectors from `tools/golden_vectors.py` must match at every stage; MT parity runs "
+                    f"the int8 models through ONNX Runtime Java on the desktop JVM ({k['runtime'] if k else 'JVM'})."
+                )
+
+            st.subheader("Android app")
+            bench_phone = _tr_json(TR_RUNS / "devices" / "bench_android.json")
+            if APK.exists():
+                built = time.strftime("%Y-%m-%d %H:%M", time.localtime(APK.stat().st_mtime))
+                st.markdown(
+                    f"Release APK built {built}: `{APK.relative_to(REPO).as_posix()}`, {APK.stat().st_size / 1e6:.0f} "
+                    "MB, arm64-v8a, Android 8+ (API 26), signed with the debug key. "
+                    + (f"Benchmarked on **{bench_phone['device']}**." if bench_phone else "**Not yet run on a phone.**")
+                )
+            else:
+                st.info("The APK is not built on this machine; see below.")
+            st.caption(
+                "Load (checks every file's sha256 against pipeline.json), Record (live speech, Silero VAD, both "
+                "translations, read aloud by the phone's TTS), Benchmark (T8, T9), Self-test (golden vectors) and "
+                "Eval dev. Speech recognition on sherpa-onnx, translation on ONNX Runtime; all offline."
+            )
+            run_it = _doc_section(TRANSLATION_DOC, "Running it")
+            if run_it:
+                with st.expander("How to run it on a phone and on a Raspberry Pi"):
+                    st.markdown(run_it)
+
+        # ------------------------------------------------ try it
+        with sub[3]:
+            pipe_cfg = _tr_json(BUNDLE / "pipeline.json")
+            if not pipe_cfg:
+                st.info(f"No bundle at `{BUNDLE}`: build it with `python tools/build_bundle.py`.")
+            else:
+                st.caption(
+                    f"The bundle `{pipe_cfg['name']}` ({'frozen' if pipe_cfg.get('frozen') else 'draft'}): ASR "
+                    f"`{pipe_cfg['asr']['release']}`, MT "
+                    + ", ".join(
+                        f"{TGT_NAME[t]} {m['precision']} {'beam ' + str(m['beams']) if m['beams'] > 1 else 'greedy'}"
+                        for t, m in pipe_cfg["mt"].items()
+                    )
+                    + ". The phone and the Pi run the same files; here the ASR runs on onnxruntime instead of "
+                    "sherpa-onnx."
+                )
+
+                def _translate_all(te: str) -> None:
+                    outs = st.columns(len(pipe_cfg["mt"]))
+                    for col, (tgt, m) in zip(outs, pipe_cfg["mt"].items(), strict=True):
+                        tr = edge_translator(str(BUNDLE / m["dir"]), m["precision"])
                         t0 = time.perf_counter()
-                        te = eng.long(wav)
-                        st.markdown(f"**Telugu** · {1000 * (time.perf_counter() - t0):.0f} ms")
-                        st.info(te or "(no speech recognised)")
-                        if te:
-                            _translate_all(te)
+                        text = tr.translate(te, beams=int(m["beams"]))
+                        col.markdown(f"**{TGT_NAME[tgt]}** · {1000 * (time.perf_counter() - t0):.0f} ms")
+                        col.success(text or "(empty)")
+
+                mode = st.radio("Input", ["Telugu text", "Telugu audio"], horizontal=True, key="tr_mode")
+                if mode == "Telugu text":
+                    te = st.text_area("Telugu text", "వ్యవసాయ రుణాల కోసం రైతులు బ్యాంకుకు వెళ్లారు.", key="tr_text")
+                    if te.strip():
+                        _translate_all(te)
+                else:
+                    asr_dir = EDGE_DIR / pipe_cfg["asr"]["release"]
+                    up = st.file_uploader(
+                        "Audio file: WAV, FLAC, OGG or MP3; any sample rate",
+                        type=["wav", "flac", "ogg", "mp3"],
+                        key="tr_up",
+                    )
+                    if up is not None and (asr_dir / "features.npz").exists():
+                        import io
+
+                        import soundfile as sf
+
+                        from telugu_asr.audio.io import resample, to_mono
+
+                        try:
+                            raw, sr = sf.read(io.BytesIO(up.getvalue()), dtype="float32")
+                        except Exception as exc:  # shown to the user, not raised
+                            st.error(f"Could not read {up.name}: {exc}")
+                        else:
+                            eng = edge_engine(str(asr_dir), True)
+                            wav = resample(to_mono(raw), int(sr), eng.sample_rate)
+                            st.audio(wav, sample_rate=eng.sample_rate)
+                            t0 = time.perf_counter()
+                            te = eng.long(wav)
+                            st.markdown(f"**Telugu** · {1000 * (time.perf_counter() - t0):.0f} ms")
+                            st.info(te or "(no speech recognised)")
+                            if te:
+                                _translate_all(te)
+
+        # ------------------------------------------------ write-up
+        with sub[4]:
+            if not TRANSLATION_DOC.exists():
+                st.warning("`docs/TRANSLATION.md` is missing.")
+            else:
+                d1, d2 = st.columns([1, 3], vertical_alignment="center")
+                d1.download_button(
+                    "Download (Markdown)",
+                    TRANSLATION_DOC.read_bytes(),
+                    file_name="TRANSLATION.md",
+                    mime="text/markdown",
+                    key="tr_doc_download",
+                )
+                changed = time.strftime("%Y-%m-%d %H:%M", time.localtime(TRANSLATION_DOC.stat().st_mtime))
+                d2.caption(
+                    f"Design, decisions and results, read live from `docs/TRANSLATION.md` (last changed {changed}) · "
+                    f"[on GitHub]({GITHUB_BLOB}docs/TRANSLATION.md)."
+                )
+                render_report(TRANSLATION_DOC.read_text(encoding="utf-8"), base=TRANSLATION_DOC.parent)
 
 # ---------------------------------------------------------------- report
 # Before the Method tab, which stops the script early for Hindi.

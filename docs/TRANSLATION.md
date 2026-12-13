@@ -242,6 +242,9 @@ real-time factor, latency percentiles and peak memory, for rules T8 and T9.
 
 The toolchain (JDK 17, Android SDK command-line tools, Gradle) installs on D:.
 
+First build (2026-12-13): the release APK is 46 MB, arm64-v8a only, and Android Lint reports no errors. The build
+machine has no emulator (Windows Hypervisor Platform is off), so the app has not run anywhere yet.
+
 > **Clarification (2026-12-13, after the freeze, before any device ran).**
 >
 > **The bench command.** The runner reads clips from a manifest. `tools/bench_clips.py` hard-links the 311 dev

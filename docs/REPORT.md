@@ -22,6 +22,7 @@ is better. Intervals are 95% paired speaker-bootstrap intervals.
    - [Hindi replication](#43-hindi-replication)
    - [Seeds and speakers](#44-uncertainty-seeds-and-speakers)
    - [**Edge models**](#45-edge-models-ctc-only-int8)
+   - [Speech translation on the edge](#46-speech-translation-on-the-edge)
 6. [Discussion](#5-discussion)
 7. [Limitations](#6-limitations)
 8. [Reproducing](#7-reproducing)
@@ -62,6 +63,9 @@ is better. Intervals are 95% paired speaker-bootstrap intervals.
    budget tried.
 8. **Seed noise is as large as many effects.** Three seeds of the best Telugu arm span 0.84 points on dev. The
    reported best run is the luckiest of the three.
+9. **The edge model carries a whole speech-translation pipeline** (added 2026-12-13). With an int8 IndicTrans2-Dist
+   behind it, Telugu speech becomes English and Hindi text at 55.6 and 41.8 chrF++ on FLEURS test. That is within
+   1.2 points of the full-size cascade ([4.6](#46-speech-translation-on-the-edge)).
 
 ![Edge model vs fine-tuned vs off-the-shelf](figures/edge_vs_shelf_vs_finetuned.png)
 
@@ -434,6 +438,33 @@ WER):
   feature recipe, an upstream-NeMo `.nemo`, its evaluation files and a model card.
 - **sherpa-onnx.** It loads `model.int8.onnx` with `OfflineRecognizer.from_nemo_ctc` ([EDGE.md](EDGE.md#running-it)).
 
+### 4.6 Speech translation on the edge
+
+*Added 2026-12-13.* The edge Telugu model now feeds a translation stage. IndicTrans2-Dist (200M), exported to ONNX
+and quantised to int8, translates its output into English and Hindi on the device. The design, the pre-registered
+rules and every number are in [TRANSLATION.md](TRANSLATION.md). All decisions were made and frozen on FLEURS dev;
+FLEURS test was then decoded once, against human English and Hindi references.
+
+| chrF++ on FLEURS test (95% CI) | Telugu → English | Telugu → Hindi |
+|---|---|---|
+| Reference transcript, punctuated → reference MT (the MT ceiling) | 64.1 (62.3–65.7) | 47.3 (45.4–49.2) |
+| Full-size cascade: RNNT → reference MT | 56.8 (55.1–58.4) | 42.5 (40.8–44.2) |
+| **Edge pipeline:** CTC int8 → IndicTrans2-Dist int8 | **55.6** (53.8–57.1) | **41.8** (40.1–43.4) |
+| Whisper-small, translate (one model) | 20.4 (18.8–22.2) | – |
+
+There are 472 test clips for English and 364 for Hindi, because FLEURS has fewer Hindi references.
+
+- **The edge pipeline is within the pre-registered 2-point margin of the full-size cascade** (rule T7). It is
+  −1.19 chrF++ (−1.86 … −0.59) behind into English and −0.71 (−1.19 … −0.20) into Hindi.
+- **Missing punctuation costs more than the whole edge build.** The ASR writes no punctuation, which alone costs
+  4.4 chrF++ into English and 2.5 into Hindi. ASR errors cost 2.9 and 2.3. The edge ASR and the int8 MT together
+  cost 1.2 and 0.7.
+- **On one desktop CPU** (4 threads), VAD, ASR and both translations run 13× faster than real time, with 1,480 MB
+  peak memory. The Raspberry Pi runner and the Android app are built. Neither device has been measured yet, and
+  rules T8 (real time) and T9 (memory) wait for those runs.
+- **Across RESPIN's four dialects**, the edge pipeline's English output scores 60–72 chrF++ against a
+  pseudo-reference (the reference MT on the human transcript); Telangana (D3) is lowest.
+
 ## 5. Discussion
 
 - **For a deployed Telugu model, fine-tune short and gentle, and choose by the CTC head.**
@@ -505,7 +536,9 @@ setup in WSL is in [ABLATION.md](ABLATION.md#track-m-in-wsl).
    decode the chosen configuration once on the sealed test clips.
 2. **A better edge model.** Try a fine-tune with a higher CTC loss weight, or a CTC-only fine-tune, chosen by the
    same dev-slice rule. It could close part of the 1.8-point Telugu gap.
-3. **Measure the edge model on a device.** Run sherpa-onnx on an Android phone and a Raspberry Pi.
+3. **Measure the edge model on a device.** The translation bundle's benchmark covers the edge ASR too. Run it on a
+   Raspberry Pi, and the Android app on a phone ([TRANSLATION.md](TRANSLATION.md#running-it)); rules T8 and T9
+   wait for these runs.
 4. **Hindi labels.** Compare per-error zero-shot against a fine-tuned arm, and check the transcription conventions
    of Hindi `train_small` against dev and test. That would tell label mismatch from overfitting.
 5. **Licence.** Confirm the RESPIN terms, then make the edge repositories public.

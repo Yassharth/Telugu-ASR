@@ -25,6 +25,17 @@ All notable changes to this project are documented here. The format follows
     the T8/T9 benchmark. VAD and ASR run on sherpa-onnx 2.0.4 (its build with ONNX Runtime linked in) and MT on
     onnxruntime-android 1.23.2. One shared ONNX Runtime was not possible; see the dated clarification in
     TRANSLATION.md.
+  - The release APK builds: 46 MB, arm64-v8a, Android Lint 0 errors. It has not run on a phone yet.
+- Dashboard, Translation tab, now in five parts:
+  - **Results:** a forest plot of where the chrF++ goes, and RESPIN chrF++ per dialect.
+  - **Examples:** a per-clip browser with audio, both transcripts, every system's translations and sentence
+    chrF++.
+  - **Devices & Android app:** T8/T9 status per device, the on-phone self-test and agreement with the desktop
+    (filled in once the files arrive), Kotlin parity, the APK, and how to run it.
+  - **Try it** and **Write-up** (TRANSLATION.md).
+- Dashboard, elsewhere: the translation headline on the Overview, rule progress in the sidebar, and the
+  translation pipeline's ASR marked in the Edge models tab.
+- REPORT.md section 4.6, speech translation on the edge (summary item 9).
 - Edge speech translation, built and frozen on dev (2026-12-13). Everything below is checked against the
   official reference.
   - **Text processing.** `src/telugu_asr/edge/textproc.py` is a portable IndicProcessor + tokenizer. It passes

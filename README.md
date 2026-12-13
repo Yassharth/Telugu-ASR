@@ -69,7 +69,7 @@ vector. Phone and Raspberry Pi measurements are pending.
 | Dashboard: results, and transcription of uploaded audio with the edge models | `streamlit run app/ablation_dashboard.py` |
 | INT8 sensitivity scan, stratified calibration | Implemented; not run on Telugu |
 | Edge speech translation (VAD → CTC → IndicTrans2-Dist int8, te→en + te→hi) | Done on desktop, rules T1–T7 + T1k decided ([TRANSLATION.md](docs/TRANSLATION.md)); bundle `models/edge/translate-te`, runner for Raspberry Pi |
-| Android demo app (`android/`) | Kotlin port tested on the JVM (golden vectors); app written, **not yet built or run on a phone** |
+| Android demo app (`android/`) | Kotlin port tested on the JVM (golden vectors); release APK builds (46 MB, arm64-v8a), **not yet run on a phone** |
 | ASR distillation | Not started (MT student tooling exists: E5) |
 
 ## Quickstart
