@@ -123,9 +123,9 @@ def cmd_translate(args: argparse.Namespace) -> int:
                 pre = ip.preprocess_batch([src[i] for i in keep], src_lang=SRC_LANG, tgt_lang=tag)
                 enc = tok(pre, truncation=True, max_length=256, padding="longest", return_tensors="pt").to(device)
                 with torch.inference_mode():
-                    # As on the model card: max_length=256 counts the decoder start token.
+                    # configs/translation.yaml models.mt_reference: max_new_tokens 256.
                     gen = model.generate(
-                        **enc, use_cache=True, min_length=0, max_length=256, num_beams=args.beams,
+                        **enc, use_cache=True, min_length=0, max_new_tokens=256, num_beams=args.beams,
                         num_return_sequences=1, do_sample=False,
                     )  # fmt: skip
                 dec = tok.batch_decode(gen, skip_special_tokens=True, clean_up_tokenization_spaces=True)
@@ -138,7 +138,7 @@ def cmd_translate(args: argparse.Namespace) -> int:
                 fh.write(json.dumps({"id": r["id"], "hyp": h, "src_text": t, "out_ids": o}, ensure_ascii=False) + "\n")
     secs = time.perf_counter() - t0
     meta = {"model": MODELS[args.tgt][0], "revision": MODELS[args.tgt][1], "test_set": args.test_set,
-            "field": args.field, "beams": args.beams, "batch_size": args.batch_size, "max_length": 256,
+            "field": args.field, "beams": args.beams, "batch_size": args.batch_size, "max_new_tokens": 256,
             "device": device, "seconds": round(secs, 2), "n": len(rows), "versions": versions()}  # fmt: skip
     out_path.with_suffix(".meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     print(f"{len(rows)} sentences, beams={args.beams}, {device}, {secs:.1f} s -> {out_path}")

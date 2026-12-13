@@ -280,9 +280,70 @@ def cmd_post(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_export(args: argparse.Namespace) -> int:
+    """Rule T3: the edge runner's ONNX fp32 greedy decode vs PyTorch greedy, from the same source ids.
+
+    The source ids are the portable encoding of the reference's own preprocessed text (identical ids, rule T1), so
+    only the export and the decoding loop are compared. The logit difference comes from tools/export_mt.py.
+    """
+    sys.path.insert(0, str(REPO / "src"))
+    from telugu_asr.edge import textproc
+    from telugu_asr.edge.mt import Translator
+
+    report: dict[str, Any] = {}
+    for tgt in textproc.TGT_TAGS:
+        tr = Translator(Path(args.models).joinpath(f"indictrans2-dist-te-{tgt}"), "fp32", args.threads)
+        path = Path(args.ref.format(tgt=tgt))
+        n = same = 0
+        examples = []
+        for row in (json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()):
+            if not row["out_ids"]:
+                continue
+            ids = textproc.encode(row["src_text"], tr.sp, tr.src_vocab)
+            mine = tr.generate(ids, beams=1)
+            n += 1
+            if mine == row["out_ids"]:
+                same += 1
+            elif len(examples) < 5:
+                k = next((i for i, (a, b) in enumerate(zip(mine, row["out_ids"], strict=False)) if a != b), None)
+                examples.append({"id": row["id"], "first_diff_step": k, "ref": row["out_ids"], "mine": mine})
+        check = json.loads(Path(args.check.format(tgt=tgt)).read_text(encoding="utf-8"))
+        report[tgt] = {
+            "n": n,
+            "identical": same,
+            "identical_frac": same / n,
+            "max_abs_logit_diff": check["fp32"]["max_abs_logit_diff"],
+            "logit_check": {k: check[k] for k in ("sentences", "fp32", "int8") if k in check},
+            "reference": path.name,
+            "examples": examples,
+        }
+        print(f"{tgt}: {same}/{n} identical greedy outputs; max |logit diff| {check['fp32']['max_abs_logit_diff']:.3g}")
+        # Report-only: the beam search against the reference's beam 5 (transformers 4.46.3), same source ids.
+        bpath = Path(args.beam_ref.format(tgt=tgt))
+        bn = bsame = 0
+        for row in (json.loads(x) for x in bpath.read_text(encoding="utf-8").splitlines() if x.strip()):
+            if row["out_ids"]:
+                bn += 1
+                bsame += tr.generate(textproc.encode(row["src_text"], tr.sp, tr.src_vocab), beams=5) == row["out_ids"]
+        report[tgt]["beam5"] = {"reference": bpath.name, "n": bn, "identical": bsame, "identical_frac": bsame / bn}
+        print(f"{tgt}: beam 5 {bsame}/{bn} identical to the reference's beam 5")
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
+    ex = sub.add_parser("export", help="rule T3: ONNX fp32 greedy (edge runner) vs PyTorch greedy")
+    ex.add_argument("--models", default=str(REPO / "models" / "edge"))
+    ex.add_argument("--ref", default=str(REPO / "runs/translation/dev/ref-greedy_gold-plain_{tgt}.jsonl"))
+    ex.add_argument("--check", default=str(REPO / "runs/translation/parity/export_check_{tgt}.json"))
+    ex.add_argument("--beam-ref", default=str(REPO / "runs/translation/dev/gold-plain_{tgt}.jsonl"))
+    ex.add_argument("--threads", type=int, default=8)
+    ex.add_argument("--out", default=str(REPO / "runs/translation/parity/export.json"))
+    ex.set_defaults(fn=cmd_export)
     po = sub.add_parser("post", help="rule T2: portable decode/postprocess vs the reference's final text")
     po.add_argument(
         "--runs",

@@ -87,8 +87,7 @@ the model card runs it.
 
 > **Clarified 2026-12-13, after the dev reference translations were generated and before any was scored.** "MT
 > ref" is `tools/mt_reference.py`, run in the WSL MT environment: the published remote code unmodified,
-> transformers 4.46.3, the compiled IndicTransToolkit 1.1.1, torch 2.6 on CUDA, `max_length=256` as on the model
-> card. The remote code imports `transformers.onnx`, which transformers 5 removed, and it indexes the key/value
+> transformers 4.46.3, the compiled IndicTransToolkit 1.1.1, torch 2.6 on CUDA, `max_new_tokens=256`. The remote code imports `transformers.onnx`, which transformers 5 removed, and it indexes the key/value
 > cache as tuples, which 4.57's `generate` no longer passes. 4.46.3 is the newest release it runs on unchanged.
 > Each output file has a `.meta.json` with its settings and package versions.
 
