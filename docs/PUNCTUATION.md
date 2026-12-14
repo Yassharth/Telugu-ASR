@@ -12,6 +12,7 @@ Started 2026-12-14 by trigger P1 of the translation stage ([TRANSLATION.md](TRAN
 5. [The edge build](#the-edge-build)
 6. [Procedure](#procedure)
 7. [Known limits before starting](#known-limits-before-starting)
+8. [Results on dev text (2026-12-14)](#results-on-dev-text-2026-12-14)
 
 ## The question
 
@@ -133,3 +134,55 @@ follow-up may be added only with the owner's approval and a dated amendment writ
   and IndicVoices. FLORES sentences are not known to be in it, but this cannot be ruled out.
 - **Labels are on tokens, not words.** A mark can land after a sub-word token, inside a word. The reference
   keeps that behaviour, and so does the edge build.
+
+## Results on dev text (2026-12-14)
+
+The reference ran in WSL `~/punct-env`: torch 2.6.0, transformers 4.57.1, cadence-punctuation 1.1.0, Cadence-Fast
+revision `8971c5011e4fba5dcfbcac52744587d7da605534`, fp32, one sentence at a time (`tools/punct_reference.py`).
+Re-translating the unpunctuated input reproduced the translation stage's gold-plain outputs exactly (311/311 en,
+265/265 hi), so every difference below comes from the punctuation alone.
+
+### U0: the package runs the model with the wrong attention
+
+On transformers 4.57.1 the package's plain mask path is causal. A probe changed the last word of a sentence and
+the logits of the earlier tokens did not move (largest change 6e-6), and the output had a full stop after almost
+every token. With an explicit bidirectional mask the earlier logits moved by up to 0.80, and the sentence came out
+right. On 500 FLEURS train sentences:
+
+| Attention | Micro-F1 (. , ?) | Full stop | Comma | Question mark |
+|---|---|---|---|---|
+| **bidirectional (chosen)** | **0.730** | 0.873 | 0.496 | 0.800 |
+| causal (the package as installed today) | 0.037 | 0.038 | 0.000 | 0.029 |
+
+Anyone running `cadence-punctuation` with transformers 4.53 or later gets the causal result without any warning.
+
+### U1 and U2: rejected
+
+| FLEURS dev, gold-plain, reference MT | te→en chrF++ Δ (95% CI) | te→hi chrF++ Δ (95% CI) |
+|---|---|---|
+| Full stop − none | +0.16 (−0.53 … +0.95) | +0.60 (−0.29 … +1.47) |
+| Cadence-Fast − none (**U1**: ≥ +1.0, lower bound > 0) | +0.60 (−0.23 … +1.45) | +1.17 (+0.29 … +2.12) |
+| Cadence-Fast − full stop (**U2**: ≥ +0.5, lower bound > 0) | +0.43 (−0.26 … +1.17) | +0.57 (−0.10 … +1.27) |
+
+On the dev reference transcripts, Cadence-Fast's punctuation scores micro-F1 0.773 (full stop 0.907, comma 0.567,
+question mark 0; dev has almost no question marks). The full stop alone scores 0.639.
+
+### Where the punctuation cost goes (exploratory, not pre-registered)
+
+Two extra inputs, translated by the same reference MT and scored with the same paired bootstrap:
+- *normalised*: the human transcript with every gold-plain normalisation except punctuation removal;
+- *oracle*: the gold-plain words with the human . , ? put back after the words that carry them.
+
+| Step | te→en | te→hi |
+|---|---|---|
+| Normalisation (Latin case, zero-width joiners, digits), punctuation kept | −0.36 (−0.72 … −0.06) | +0.05 (−0.08 … +0.20) |
+| Removing the punctuation | −2.57 (−3.41 … −1.75) | −2.48 (−3.55 … −1.43) |
+| Putting back the human . , ? (oracle) | +1.98 (+1.26 … +2.77) | +2.13 (+1.24 … +3.05) |
+| Putting back Cadence-Fast's punctuation | +0.60 (−0.23 … +1.45) | +1.17 (+0.29 … +2.12) |
+| Oracle − Cadence-Fast | +1.38 (+0.63 … +2.07) | +0.95 (+0.28 … +1.65) |
+
+- **P1's gap is punctuation, not normalisation.** Normalisation explains 0.36 of the 2.93 into English.
+- **Three marks recover most of it.** A full stop at the end is worth little (+0.16), because the MT already ends
+  sentences well. The gain is in the commas and sentence breaks inside a sentence.
+- **Cadence-Fast is not accurate enough there.** Its errors cost 1.4 chrF++ into English against the oracle.
+  Into Hindi it recovers about half of what the oracle does.
