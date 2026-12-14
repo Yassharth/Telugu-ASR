@@ -346,13 +346,13 @@ def cmd_freeze(args: argparse.Namespace) -> int:
             "holdout": stats["holdout"],
             "sources": stats["sources"],
             "excluded_sentences": stats["excluded_sentences"],
-        },  # fmt: skip
+        },
         "selection": {
             "base": log["evals"][0],
             "best": log["best"],
             "steps": log["steps"],
             "seconds": log["seconds"],
-        },  # fmt: skip
+        },
         "location": str(dest),
         "files": files,
     }
