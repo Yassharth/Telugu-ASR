@@ -46,6 +46,13 @@
 #                    decoded exactly as cadence (PyTorch fp32, bidirectional)
 #   cadence-ft-edge  the edge build of cadence-ft (same procedure as U5's note)
 #   oracle           the plain words with the human . , ? put back (report only: the ceiling for three marks)
+#
+# Note of 2026-12-14, written after V0-V6 and U6 were read. No criterion, threshold or system changed. V4 and U6
+# are rejected, so the version 2 ship logic gives "nothing ships" whatever V7 and V8 say; they are marked "not run"
+# instead of being measured. Two run details fixed before any IN22 score existed: the reference MT runs at batch
+# size 8 for every IN22 system (at 16, in22conv_0754 without punctuation degenerates to 189 tokens and the 1B model
+# runs out of the GPU's 12 GB); the cadence-ft checkpoint is step 6000 (configs/punctuation-cadence-ft.json) and its
+# edge build is int8 (configs/punctuation-cadence-ft-edge.json).
 version: 2
 registered: "2026-12-14"
 amended: "2026-12-14"
@@ -243,12 +250,16 @@ experiments:
 
   V7:
     title: Fits the same memory ceiling as T9 with cadence-ft-edge loaded (desktop bench, 4 threads, peak RSS <= 1,536 MB; U7's note applies)
-    criteria:
+    status: not run
+    not_run: 2026-12-14, after V4 was rejected; no ship outcome depends on V7 any more (see the note at the top)
+    criteria_not_run:
       - {id: desktop, value: "${runs/punctuation/devices/bench_desktop_ft.json:peak_rss_mb}", op: "<=", threshold: 1536}
-    report:
+    report_not_run:
       - {id: rtf, value: "${runs/punctuation/devices/bench_desktop_ft.json:rtf.total}"}
 
   V8:
     title: The Kotlin tokenizer and decoding give the Python edge build's output (golden vectors)
-    criteria:
+    status: not run
+    not_run: 2026-12-14, after V4 was rejected; no ship outcome depends on V8 any more (see the note at the top)
+    criteria_not_run:
       - {id: identical, value: "${runs/punctuation/parity/kotlin_ft.json:identical_frac}", op: ">=", threshold: 1.0}

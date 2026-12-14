@@ -361,6 +361,81 @@ def translation_verdicts(_stamp: float) -> dict[str, Any] | None:
     return {"cfg": tcfg, "pr": pr, "labels": labels, "decided": decided, "pending": pending, "rules": rules}
 
 
+# ---------------------------------------------------------------- punctuation follow-up (P1), shown in the tab
+PUNCT_CFG_PATH = REPO / "configs" / "punctuation.yaml"
+PUNCT_DOC = REPO / "docs" / "PUNCTUATION.md"
+PUNCT_RUNS = REPO / "runs" / "punctuation"
+# (label, file pattern with {t} for the target): the rows of the tab's contrast table.
+PUNCT_CONTRASTS = [
+    ("IN22: oracle (human . , ?) − none", "in22/paired_oracle_vs_none_{t}.json"),
+    ("IN22: full stop − none", "in22/paired_stop_vs_none_{t}.json"),
+    ("IN22: Cadence-Fast − none", "in22/paired_cadence_vs_none_{t}.json"),
+    ("IN22: cadence-ft − none (V1)", "in22/paired_cadence-ft_vs_none_{t}.json"),
+    ("IN22: cadence-ft − Cadence-Fast (V2)", "in22/paired_cadence-ft_vs_cadence_{t}.json"),
+    ("IN22: cadence-ft − full stop (V3)", "in22/paired_cadence-ft_vs_stop_{t}.json"),
+    ("Dev pipeline: full stop − none (U6)", "dev/paired_asr_stop_vs_none_{t}.json"),
+    ("Dev pipeline: Cadence-Fast − none", "dev/paired_asr_cadence_vs_none_{t}.json"),
+    ("Dev pipeline: cadence-ft-edge − none (V4)", "dev/paired_asr_cadence-ft-edge_vs_none_{t}.json"),
+    ("Dev pipeline: cadence-ft-edge − full stop (V5)", "dev/paired_asr_cadence-ft-edge_vs_stop_{t}.json"),
+    ("Dev pipeline: int8 − fp32 cadence-ft (V6)", "dev/paired_asr_cadence-ft-edge_vs_cadence-ft_{t}.json"),
+]
+
+
+def _punct_stamp() -> float:
+    files = [PUNCT_CFG_PATH, *PUNCT_RUNS.rglob("*.json")] if PUNCT_RUNS.exists() else [PUNCT_CFG_PATH]
+    return max((_mtime(p) for p in files if p.exists()), default=0.0)
+
+
+@st.cache_data(show_spinner=False)
+def punctuation_verdicts(stamp: float) -> dict[str, Any] | None:
+    """configs/punctuation.yaml with its live verdicts (stamp is hashed: a new result file refreshes it)."""
+    if not PUNCT_CFG_PATH.exists():
+        return None
+    from telugu_asr.eval.prereg import check_prereg
+
+    pcfg = load_yaml(PUNCT_CFG_PATH)
+    pr = check_prereg(pcfg, REPO)
+    return {"cfg": pcfg, "pr": pr, "labels": dict(pr["verdicts"])}
+
+
+def _punct_outcome(lab: dict[str, str]) -> str | None:
+    """The version 2 ship logic of configs/punctuation.yaml; None while a rule it depends on is unread."""
+
+    def acc(*e: str) -> bool:
+        return all(lab.get(x) == "accepted" for x in e)
+
+    if acc("V1", "V4", "V5", "V6", "V7"):
+        return "cadence-ft-edge ships, on by default"
+    if acc("V1", "V4", "V5") and lab.get("V7") == "rejected":
+        return "cadence-ft-edge ships as an optional stage, off by default"
+    restorer_out = any(lab.get(x) == "rejected" for x in ("V1", "V4", "V5")) or (
+        acc("V1", "V4", "V5") and lab.get("V6") == "rejected"
+    )
+    if not restorer_out:
+        return None
+    if lab.get("U6") == "accepted":
+        return "the full stop ships"
+    if lab.get("U6") == "rejected":
+        return "nothing ships; the pipeline stays translate-te-v1, with no punctuation stage"
+    return None
+
+
+def _punct_contrasts() -> list[dict[str, str]]:
+    def cell(path: Path) -> str:
+        j = _tr_json(path)
+        if not j:
+            return "–"
+        g = j["groups"]["ALL"]
+        return f"{g['delta']:+.2f} ({g['ci_low']:+.2f} … {g['ci_high']:+.2f})"
+
+    rows = []
+    for label, pattern in PUNCT_CONTRASTS:
+        cells = {f"te→{t}": cell(PUNCT_RUNS / pattern.format(t=t)) for t in ("en", "hi")}
+        if any(c != "–" for c in cells.values()):
+            rows.append({"Comparison": label, **cells})
+    return rows
+
+
 # ---------------------------------------------------------------- sidebar
 cfg = load_cfg(str(CFG_PATH), _mtime(CFG_PATH))
 # The arms each track runs in this language's config (Hindi: the grid and the lr 1e-5 ladder; Telugu adds its
@@ -1573,7 +1648,7 @@ with tabs[8]:
             "yet (device rules T8, T9 need the phone and the Pi). A triggered P1 starts the punctuation follow-up."
         )
 
-        sub = st.tabs(["Results", "Examples", "Devices & Android app", "Try it", "Write-up"])
+        sub = st.tabs(["Results", "Examples", "Devices & Android app", "Try it", "Punctuation", "Write-up"])
 
         # ------------------------------------------------ results
         with sub[0]:
@@ -1974,6 +2049,52 @@ with tabs[8]:
 
         # ------------------------------------------------ write-up
         with sub[4]:
+            pv = punctuation_verdicts(_punct_stamp())
+            if not pv:
+                st.info("No `configs/punctuation.yaml`.")
+            else:
+                st.caption(
+                    "The follow-up P1 started: can restoring . , ? before the edge MT recover the cost of missing "
+                    f"punctuation? Rules in `configs/punctuation.yaml`, write-up in "
+                    f"[docs/PUNCTUATION.md]({GITHUB_BLOB}docs/PUNCTUATION.md)."
+                )
+                outcome = _punct_outcome(pv["labels"])
+                if outcome:
+                    st.markdown(f"**Ship decision:** {outcome}.")
+                else:
+                    st.markdown("**Ship decision:** open; the rules it depends on are not all read yet.")
+                p_rows = []
+                for exp, spec in pv["cfg"]["experiments"].items():
+                    crit = [r for r in pv["pr"]["rows"] if r["experiment"] == exp and r["kind"] != "report"]
+                    shown = "; ".join(
+                        f"{r['id']} {r['value']:+.3g} {r['op']} {r['threshold']:g}"
+                        if r["value"] is not None
+                        else f"{r['id']} –"
+                        for r in crit
+                    )
+                    p_rows.append(
+                        {"Rule": exp, "Claim": spec["title"], "Values": shown or "–", "Verdict": pv["labels"][exp]}
+                    )
+                st.dataframe(pd.DataFrame(p_rows).set_index("Rule"), width="stretch")
+                st.caption(
+                    "U rules: version 1, the base model (U3–U5, U7, U8 withdrawn unread). V rules: version 2, the "
+                    "model fine-tuned on BPCC-Human + FLEURS train. V7 and V8 were not run: once V4 was rejected no "
+                    "ship outcome depends on them."
+                )
+                contrasts = _punct_contrasts()
+                if contrasts:
+                    st.subheader("Paired chrF++ differences")
+                    st.dataframe(pd.DataFrame(contrasts).set_index("Comparison"), width="stretch")
+                    st.caption(
+                        "Δ chrF++ with its 95% paired bootstrap interval (2,000 draws, clustered by sentence). IN22: "
+                        "2,527 reference sentences translated by the reference MT. Dev pipeline: FLEURS dev edge ASR "
+                        "output, edge MT as shipped (311 en, 265 hi)."
+                    )
+                if PUNCT_DOC.exists():
+                    with st.expander("Write-up (docs/PUNCTUATION.md)"):
+                        render_report(PUNCT_DOC.read_text(encoding="utf-8"), base=PUNCT_DOC.parent)
+
+        with sub[5]:
             if not TRANSLATION_DOC.exists():
                 st.warning("`docs/TRANSLATION.md` is missing.")
             else:

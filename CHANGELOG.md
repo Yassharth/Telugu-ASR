@@ -22,6 +22,26 @@ All notable changes to this project are documented here. The format follows
   - New rules V0–V8 for Cadence-Fast fine-tuned on BPCC-Human and FLEURS train text (`tools/punct_train.py`).
   - V1–V3 are read on IN22, which is new to the project. V4–V8 repeat the pipeline rules with the fine-tuned
     model.
+- Version 2 results (2026-12-14). **Nothing ships**, so the pipeline stays `translate-te-v1` with no punctuation
+  stage.
+  - The fine-tuned restorer is `cadence-ft`. It was trained on 177,847 sentences and kept at step 6,000, with
+    held-out F1 0.893 against 0.786 for the base model. Its manifest is `configs/punctuation-cadence-ft.json`.
+    The trimmed int8 ONNX build (108 MB) is in `configs/punctuation-cadence-ft-edge.json`. Both were frozen
+    before the rules they feed were read.
+  - **V1 and V3 accepted** on IN22, with the reference MT, te→en:
+    - cadence-ft − none is +1.24 (+0.97 … +1.51), against the bar of half the oracle's +2.19;
+    - cadence-ft − full stop is +0.82.
+  - **V2 rejected.** cadence-ft − Cadence-Fast is +0.10 (−0.10 … +0.30), although punctuation F1 rose from
+    0.722 to 0.786.
+  - **V4 rejected** in the dev pipeline. cadence-ft-edge − none is +0.76 te→en (−0.05 … +1.53), against a bar
+    of ≥ +1.0 with the lower bound above 0.
+  - **V5 and V6 accepted:**
+    - V5: +0.86 over the full stop;
+    - V6: the trim changes no label, and int8 vs fp32 is +0.11.
+  - **U6 rejected:** the full stop − none in the pipeline is −0.10.
+  - V7 and V8 were not run, because no outcome depends on them.
+  - `tools/punct_edge.py` and `src/telugu_asr/edge/punct.py` hold the edge build and its runtime. They are not
+    part of the bundle.
 - Edge speech translation on FLEURS test, decoded once after the freeze (2026-12-13).
   - **T7 accepted.** The edge pipeline scores 55.6 chrF++ te→en and 41.8 te→hi. The full-size cascade scores
     56.8 and 42.5, so the edge pipeline is −1.19 and −0.71 behind, within the 2.0 margin.
