@@ -1,0 +1,146 @@
+{
+  "name": "cadence-ft",
+  "rules": "configs/punctuation.yaml (version 2)",
+  "base": {
+    "id": "ai4bharat/Cadence-Fast",
+    "revision": "8971c5011e4fba5dcfbcac52744587d7da605534"
+  },
+  "recipe": {
+    "min_words": 3,
+    "max_words": 80,
+    "min_telugu_share": 0.5,
+    "require_mark": true,
+    "holdout_frac": 0.02,
+    "holdout_min": 500,
+    "holdout_max": 2000,
+    "concat_prob": 0.3,
+    "lr": 2e-05,
+    "weight_decay": 0.01,
+    "warmup_frac": 0.05,
+    "epochs": 2,
+    "batch_size": 32,
+    "max_tokens": 128,
+    "eval_every": 500,
+    "freeze_embeddings": true
+  },
+  "data": {
+    "train": {
+      "sentences": 177847,
+      "words": 2145855,
+      ".": 186562,
+      ",": 115612,
+      "?": 2261
+    },
+    "holdout": {
+      "sentences": 2000,
+      "words": 24230,
+      ".": 2075,
+      ",": 1363,
+      "?": 36
+    },
+    "sources": {
+      "bpcc-wiki": {
+        "malformed_rows": 1,
+        "read": 29725,
+        "filtered": 9,
+        "excluded": 0,
+        "duplicate": 18,
+        "unaligned": 0,
+        "no_mark": 111,
+        "kept": 29587
+      },
+      "bpcc-daily": {
+        "malformed_rows": 0,
+        "read": 8512,
+        "filtered": 452,
+        "excluded": 0,
+        "duplicate": 19,
+        "unaligned": 0,
+        "no_mark": 5420,
+        "kept": 2621
+      },
+      "bpcc-ilci": {
+        "malformed_rows": 0,
+        "read": 73569,
+        "filtered": 218,
+        "excluded": 0,
+        "duplicate": 3633,
+        "unaligned": 0,
+        "no_mark": 339,
+        "kept": 69379
+      },
+      "bpcc-seed": {
+        "malformed_rows": 6087,
+        "read": 98086,
+        "filtered": 5043,
+        "excluded": 0,
+        "duplicate": 15785,
+        "unaligned": 0,
+        "no_mark": 308,
+        "kept": 76950
+      },
+      "fleurs-train": {
+        "malformed_rows": 0,
+        "read": 1315,
+        "filtered": 1,
+        "excluded": 0,
+        "duplicate": 1,
+        "unaligned": 0,
+        "no_mark": 3,
+        "kept": 1310
+      }
+    },
+    "excluded_sentences": 2959
+  },
+  "selection": {
+    "base": {
+      "step": 0,
+      "precision": 0.8029394121175765,
+      "recall": 0.7705814622913069,
+      "f1": 0.786427732079906
+    },
+    "best": {
+      "step": 6000,
+      "precision": 0.9137775097980102,
+      "recall": 0.8724812895797351,
+      "f1": 0.8926520394639964
+    },
+    "steps": 7674,
+    "seconds": 11932.9
+  },
+  "location": "/mnt/d/Yash/Telugu-ASR model checkpoints/punctuation/cadence-ft",
+  "files": {
+    "config.json": {
+      "sha256": "410d50f1357a1e814ee9d688410bbef8c2e5d245e97004e3813a359e1247cbce",
+      "bytes": 2804
+    },
+    "generation_config.json": {
+      "sha256": "5332762cc865caf9917367cfddbfc9aa78acbf44bc3905d73d543b74ff6a303a",
+      "bytes": 168
+    },
+    "model.safetensors": {
+      "sha256": "a3436923054076b6e5cd9dbe341173584e87aab98b97493df7a9aac865af2141",
+      "bytes": 1072498892
+    },
+    "modeling_gemma3_punctuation.py": {
+      "sha256": "177ffd66a7986b467e341193b9dee3cebd824be60759fb1ff28c618df00bb5a7",
+      "bytes": 10125
+    },
+    "special_tokens_map.json": {
+      "sha256": "2f7b0adf4fb469770bb1490e3e35df87b1dc578246c5e7e6fc76ecf33213a397",
+      "bytes": 662
+    },
+    "tokenizer.json": {
+      "sha256": "4667f2089529e8e7657cfb6d1c19910ae71ff5f28aa7ab2ff2763330affad795",
+      "bytes": 33384568
+    },
+    "tokenizer_config.json": {
+      "sha256": "90bf45a9862a34f542cc077d8fe1bed7febeea340d32c51da5905c52b1b8e017",
+      "bytes": 1155377
+    },
+    "train_log.json": {
+      "sha256": "9658d63be1f45d040d8d36927a8462e55175906d51f9dd7c5f627dfb51f07906",
+      "bytes": 3982
+    }
+  }
+}
