@@ -63,16 +63,22 @@ RECIPE: dict[str, Any] = {
 
 
 # ------------------------------------------------------------------ data
-def read_source(spec: str) -> tuple[str, list[str]]:
-    """NAME=PATH[:COLUMN]: a TSV column (0-based) or, without COLUMN, one sentence per line."""
+def read_source(spec: str) -> tuple[str, list[str], int]:
+    """NAME=PATH[:COLUMN]: a TSV column (0-based) or, without COLUMN, one sentence per line. For a TSV only rows
+    with the header's number of fields are read (a text with a line break splits its row); returns the number of
+    other rows too."""
     name, rest = spec.split("=", 1)
     path, col = rest, None
     m = re.fullmatch(r"(.+):(\d+)", rest)
     if m and not Path(rest).exists():
         path, col = m.group(1), int(m.group(2))
     lines = Path(path).read_text(encoding="utf-8").splitlines()
-    texts = [ln.split("\t")[col] if col is not None else ln for ln in lines]
-    return name, [t.strip() for t in texts if t.strip()]
+    if col is None:
+        return name, [t.strip() for t in lines if t.strip()], 0
+    width = len(lines[0].split("\t"))
+    rows = [ln.split("\t") for ln in lines[1:]]
+    good = [r[col].strip() for r in rows if len(r) == width]
+    return name, [t for t in good if t], len(rows) - len(good)
 
 
 def keep(text: str) -> bool:
@@ -100,8 +106,17 @@ def cmd_prepare(args: argparse.Namespace) -> int:
     seen: set[str] = set()
     rows: list[dict[str, Any]] = []
     for spec in args.source:
-        name, texts = read_source(spec)
-        s = {"read": len(texts), "filtered": 0, "excluded": 0, "duplicate": 0, "unaligned": 0, "no_mark": 0, "kept": 0}
+        name, texts, malformed = read_source(spec)
+        s = {
+            "malformed_rows": malformed,
+            "read": len(texts),
+            "filtered": 0,
+            "excluded": 0,
+            "duplicate": 0,
+            "unaligned": 0,
+            "no_mark": 0,
+            "kept": 0,
+        }
         for t in texts:
             if not keep(t):
                 s["filtered"] += 1
@@ -302,6 +317,50 @@ def save(model: Any, tok: Any, out: Path) -> None:
     shutil.copy2(snap / "modeling_gemma3_punctuation.py", out / "modeling_gemma3_punctuation.py")
 
 
+def cmd_freeze(args: argparse.Namespace) -> int:
+    """Copy the selected checkpoint to its permanent place and write the committed manifest: every file's sha256,
+    the base revision, the recipe, the data counts and the selection result."""
+    import hashlib
+
+    from huggingface_hub import snapshot_download
+
+    src, dest = Path(args.ckpt), Path(args.dest)
+    dest.mkdir(parents=True, exist_ok=True)
+    files = {}
+    for f in sorted(p for p in src.iterdir() if p.is_file()):
+        shutil.copy2(f, dest / f.name)
+        h = hashlib.sha256()
+        with (dest / f.name).open("rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+        files[f.name] = {"sha256": h.hexdigest(), "bytes": (dest / f.name).stat().st_size}
+    log = json.loads((src / "train_log.json").read_text(encoding="utf-8"))
+    stats = json.loads((Path(args.data) / "stats.json").read_text(encoding="utf-8"))
+    manifest = {
+        "name": "cadence-ft",
+        "rules": "configs/punctuation.yaml (version 2)",
+        "base": {"id": MODEL, "revision": Path(snapshot_download(MODEL, local_files_only=True)).name},
+        "recipe": log["recipe"],
+        "data": {
+            "train": stats["train"],
+            "holdout": stats["holdout"],
+            "sources": stats["sources"],
+            "excluded_sentences": stats["excluded_sentences"],
+        },  # fmt: skip
+        "selection": {
+            "base": log["evals"][0],
+            "best": log["best"],
+            "steps": log["steps"],
+            "seconds": log["seconds"],
+        },  # fmt: skip
+        "location": str(dest),
+        "files": files,
+    }
+    Path(args.manifest).write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"{len(files)} files -> {dest}; manifest {args.manifest}")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -313,8 +372,13 @@ def main() -> int:
     t.add_argument("--data", required=True)
     t.add_argument("--out", required=True)
     t.add_argument("--max-steps", type=int, default=0, help="stop early (smoke tests only)")
+    f = sub.add_parser("freeze")
+    f.add_argument("--ckpt", required=True, help="the train --out directory")
+    f.add_argument("--data", required=True, help="the prepare --out directory")
+    f.add_argument("--dest", required=True, help="permanent location of the checkpoint")
+    f.add_argument("--manifest", required=True, help="committed JSON with every file's sha256")
     args = ap.parse_args()
-    return {"prepare": cmd_prepare, "train": cmd_train}[args.cmd](args)
+    return {"prepare": cmd_prepare, "train": cmd_train, "freeze": cmd_freeze}[args.cmd](args)
 
 
 if __name__ == "__main__":
