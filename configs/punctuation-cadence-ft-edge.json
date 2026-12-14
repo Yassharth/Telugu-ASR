@@ -1,0 +1,98 @@
+{
+  "name": "cadence-ft-edge",
+  "rules": "configs/punctuation.yaml (version 2, V4-V8)",
+  "checkpoint": {
+    "manifest": "configs/punctuation-cadence-ft.json",
+    "model.safetensors": {
+      "sha256": "a3436923054076b6e5cd9dbe341173584e87aab98b97493df7a9aac865af2141",
+      "bytes": 1072498892
+    }
+  },
+  "build": {
+    "source": {
+      "id": "ai4bharat/Cadence-Fast",
+      "revision": "8971c5011e4fba5dcfbcac52744587d7da605534",
+      "checkpoint": "/mnt/d/Yash/Telugu-ASR model checkpoints/punctuation/cadence-ft"
+    },
+    "vocab": {
+      "kept": 2037,
+      "of": 262144,
+      "merges": 2832
+    },
+    "export": {
+      "opset": 17,
+      "exporter": "torchscript",
+      "attention": "bidirectional (zero mask in graph)"
+    },
+    "quantisation": {
+      "scheme": "dynamic",
+      "weight_type": "QInt8",
+      "ops": [
+        "MatMul",
+        "Gemm"
+      ],
+      "per_channel": true
+    },
+    "bytes": {
+      "model.fp32.onnx": 407458757,
+      "model.int8.onnx": 107722658
+    },
+    "seconds": 22.1,
+    "versions": {
+      "torch": "2.6.0+cu124",
+      "onnx": "1.19.1"
+    }
+  },
+  "checks_on_fleurs_train_text": {
+    "trim": {
+      "test_set": "runs/punctuation/calib/train_sentences.jsonl",
+      "field": "plain",
+      "n": 343,
+      "skipped_not_telugu": 157,
+      "identical_frac": 1.0,
+      "tokenizer_identical_frac": 1.0,
+      "decode_identical_frac": 1.0
+    },
+    "quant": {
+      "test_set": "runs/punctuation/calib/train_sentences.jsonl",
+      "field": "plain",
+      "n": 343,
+      "identical_frac": 0.9154518950437318,
+      "labels_identical_frac": 0.9154518950437318,
+      "token_label_agreement": 0.9975218658892129,
+      "fp32": {
+        "identical_frac": 1.0,
+        "labels_identical_frac": 1.0,
+        "token_label_agreement": 1.0
+      },
+      "seconds": 76.5
+    }
+  },
+  "location": "/mnt/d/Yash/Telugu-ASR model checkpoints/punctuation/cadence-ft-edge",
+  "files": {
+    "build.json": {
+      "sha256": "dcc88acd61570c8d52330a75c8a777b6b0f5c42c31dd1b31a5154efbb144d86a",
+      "bytes": 721
+    },
+    "model.fp32.onnx": {
+      "sha256": "0e1b6c951afaefcf248575903a7b63e575d8602f5ae0f7b54f3ce8e771fe5e47",
+      "bytes": 407458757
+    },
+    "model.int8.onnx": {
+      "sha256": "ef83dd6331946dd34fe15ab0fbdf14c0522a9f9d4176606e122c47a944af5a82",
+      "bytes": 107722658
+    },
+    "punct.json": {
+      "sha256": "80886cbcdfcec76203ca0c5b783c766a741cbf9198a09bf4b5fbd16b240d2cf3",
+      "bytes": 120385
+    },
+    "quant_train.json": {
+      "sha256": "d9cd429350e20635c9131511c73d4d121f45c536dc02f30a7b8b5676b7e4ee27",
+      "bytes": 7214
+    },
+    "trim_train.json": {
+      "sha256": "ffabf614b370e07e6246f1faa38f85c035cb2f0dd764877be20c30dc1cdd9a7a",
+      "bytes": 218
+    }
+  }
+}
