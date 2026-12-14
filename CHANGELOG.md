@@ -11,6 +11,17 @@ All notable changes to this project are documented here. The format follows
   `configs/punctuation.yaml` and `docs/PUNCTUATION.md`. It compares ai4bharat/Cadence-Fast and a plain full
   stop, on gold transcripts and in the shipped pipeline (rules U0–U8). Choices are made on FLEURS train text,
   rules are read on dev, and test is not used.
+  - **U0:** the package runs the model causally on transformers ≥ 4.53, because its `_update_causal_mask`
+    override is no longer called. Micro-F1 is 0.037 causal and 0.730 with an explicit bidirectional mask
+    (`tools/punct_reference.py`).
+  - **U1 and U2 rejected** on dev text. Cadence-Fast − none is +0.60 te→en (−0.23 … +1.45) and +1.17 te→hi;
+    Cadence-Fast − full stop is +0.43 te→en.
+  - Exploratory: the human . , ? alone recover +1.98 te→en and +2.13 te→hi.
+- Version 2 of the punctuation rules (2026-12-14), pre-registered before any fine-tuning run or IN22 read:
+  - Withdrawn unread: U3–U5, U7 and U8.
+  - New rules V0–V8 for Cadence-Fast fine-tuned on BPCC-Human and FLEURS train text (`tools/punct_train.py`).
+  - V1–V3 are read on IN22, which is new to the project. V4–V8 repeat the pipeline rules with the fine-tuned
+    model.
 - Edge speech translation on FLEURS test, decoded once after the freeze (2026-12-13).
   - **T7 accepted.** The edge pipeline scores 55.6 chrF++ te→en and 41.8 te→hi. The full-size cascade scores
     56.8 and 42.5, so the edge pipeline is −1.19 and −0.71 behind, within the 2.0 margin.

@@ -121,7 +121,7 @@ def f1_summary(all_counts: list[dict[str, dict[str, int]]]) -> dict[str, Any]:
 class Cadence:
     """The package's PunctuationModel, with the attention mode under our control."""
 
-    def __init__(self, device: str) -> None:
+    def __init__(self, device: str, checkpoint: str | None = None) -> None:
         import torch
         from cadence.punctuation_model import PunctuationModel
 
@@ -131,6 +131,12 @@ class Cadence:
             sliding_window=False, max_length=MAX_LENGTH,
         )  # fmt: skip
         self.device = self.pm.device
+        if checkpoint:  # a fine-tuned model (tools/punct_train.py): same tokenizer, labels and decoding
+            from transformers import AutoModel
+
+            self.pm.model = AutoModel.from_pretrained(
+                checkpoint, trust_remote_code=True, dtype=torch.float32, attn_implementation="eager"
+            ).to(self.device).eval()  # fmt: skip
 
     def logits(self, text: str, mode: str) -> tuple[list[int], Any]:
         torch = self.torch
@@ -207,13 +213,13 @@ def cmd_attention(args: argparse.Namespace) -> int:
 def cmd_restore(args: argparse.Namespace) -> int:
     mode = args.mode or json.loads(Path(args.attention).read_text(encoding="utf-8"))["chosen"]
     rows = read_jsonl(args.test_set)
-    m = Cadence(args.device)
+    m = Cadence(args.device, args.checkpoint)
     t0 = time.perf_counter()
     out = [{"id": r["id"], "text": m.punctuate(str(r[args.field]), mode)} for r in rows]
     write_jsonl(args.out, out)
-    meta = {"model": MODEL, "revision": snapshot_revision(), "mode": mode, "dtype": "float32",
-            "device": str(m.device), "test_set": args.test_set, "field": args.field, "n": len(rows),
-            "seconds": round(time.perf_counter() - t0, 1), "versions": versions()}  # fmt: skip
+    meta = {"model": MODEL, "revision": snapshot_revision(), "checkpoint": args.checkpoint, "mode": mode,
+            "dtype": "float32", "device": str(m.device), "test_set": args.test_set, "field": args.field,
+            "n": len(rows), "seconds": round(time.perf_counter() - t0, 1), "versions": versions()}  # fmt: skip
     Path(args.out).with_suffix(".meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     print(f"{len(rows)} texts, {mode}, {meta['seconds']} s -> {args.out}")
     return 0
@@ -223,6 +229,45 @@ def cmd_stop(args: argparse.Namespace) -> int:
     rows = read_jsonl(args.test_set)
     write_jsonl(args.out, [{"id": r["id"], "text": full_stop(str(r[args.field]))} for r in rows])
     print(f"{len(rows)} texts -> {args.out}")
+    return 0
+
+
+def oracle(text: str) -> str | None:
+    """The plain words (as gold-plain) with the human . , ? put back after the words that carry them; None if the
+    words do not line up with normalize_for_scoring's."""
+    from telugu_asr.text.normalize import normalize_for_scoring
+
+    words, labels = word_labels(text)
+    if words != normalize_for_scoring(text).split():
+        return None
+    return " ".join(w + ("" if lab == "O" else lab) for w, lab in zip(words, labels, strict=True))
+
+
+def cmd_oracle(args: argparse.Namespace) -> int:
+    """Report-only ceiling for three marks: the human . , ? on the plain words (the plain text where they do not
+    line up, counted in the output)."""
+    rows = read_jsonl(args.test_set)
+    out, unaligned = [], 0
+    for r in rows:
+        o = oracle(str(r["src"]))
+        unaligned += o is None
+        out.append({"id": r["id"], "text": o if o is not None else str(r["src_plain"])})
+    write_jsonl(args.out, out)
+    print(f"{len(rows)} texts, {unaligned} left plain (words did not line up) -> {args.out}")
+    return 0
+
+
+def cmd_f1(args: argparse.Namespace) -> int:
+    """Word-level punctuation F1 over . , ? (U0's measure) of restored texts against the test set's ``src``."""
+    gold = {r["id"]: str(r["src"]) for r in read_jsonl(args.test_set)}
+    res: dict[str, Any] = {"test_set": args.test_set, "marks": list(MARKS)}
+    for spec in args.system:
+        name, path = spec.split("=", 1)
+        pred = {r["id"]: r["text"] for r in read_jsonl(path)}
+        res[name] = f1_summary([label_counts(gold[i], pred[i]) for i in gold])
+        print(f"{name}: micro-F1 {res[name]['f1']:.4f}")
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).write_text(json.dumps(res, indent=2) + "\n", encoding="utf-8")
     return 0
 
 
@@ -238,15 +283,25 @@ def main() -> int:
     r.add_argument("--field", required=True)
     r.add_argument("--mode", choices=["bidirectional", "causal"], help="default: U0's choice")
     r.add_argument("--attention", default=str(REPO / "runs" / "punctuation" / "calib" / "attention.json"))
+    r.add_argument("--checkpoint", help="a fine-tuned checkpoint directory (tools/punct_train.py); default: the base")
     r.add_argument("--out", required=True)
     s = sub.add_parser("stop", help="the full-stop option")
     s.add_argument("--test-set", required=True)
     s.add_argument("--field", required=True)
     s.add_argument("--out", required=True)
+    o = sub.add_parser("oracle", help="the human . , ? on the plain words (report only)")
+    o.add_argument("--test-set", required=True)
+    o.add_argument("--out", required=True)
+    f = sub.add_parser("f1", help="word-level punctuation F1 of restored texts against the test set's src")
+    f.add_argument("--test-set", required=True)
+    f.add_argument("--system", action="append", required=True, help="NAME=restored.jsonl")
+    f.add_argument("--out", required=True)
     for x in (p, a, r):
         x.add_argument("--device", default="cuda", choices=["cuda", "cpu"])
     args = ap.parse_args()
-    return {"probe": cmd_probe, "attention": cmd_attention, "restore": cmd_restore, "stop": cmd_stop}[args.cmd](args)
+    cmds = {"probe": cmd_probe, "attention": cmd_attention, "restore": cmd_restore, "stop": cmd_stop,
+            "oracle": cmd_oracle, "f1": cmd_f1}  # fmt: skip
+    return cmds[args.cmd](args)
 
 
 if __name__ == "__main__":

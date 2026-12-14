@@ -1,7 +1,8 @@
 # Punctuation for the edge translation pipeline
 
 Started 2026-12-14 by trigger P1 of the translation stage ([TRANSLATION.md](TRANSLATION.md)). The rules are in
-`configs/punctuation.yaml`, written before any punctuation was restored on any FLEURS split.
+`configs/punctuation.yaml`, written before any punctuation was restored on any FLEURS split. Version 2 (same day)
+withdraws the base model's edge build and pre-registers a fine-tuned model; see [section 9](#version-2-a-fine-tuned-restorer).
 
 ## Contents
 
@@ -13,6 +14,7 @@ Started 2026-12-14 by trigger P1 of the translation stage ([TRANSLATION.md](TRAN
 6. [Procedure](#procedure)
 7. [Known limits before starting](#known-limits-before-starting)
 8. [Results on dev text (2026-12-14)](#results-on-dev-text-2026-12-14)
+9. [Version 2: a fine-tuned restorer](#version-2-a-fine-tuned-restorer)
 
 ## The question
 
@@ -186,3 +188,74 @@ Two extra inputs, translated by the same reference MT and scored with the same p
   sentences well. The gain is in the commas and sentence breaks inside a sentence.
 - **Cadence-Fast is not accurate enough there.** Its errors cost 1.4 chrF++ into English against the oracle.
   Into Hindi it recovers about half of what the oracle does.
+
+## Version 2: a fine-tuned restorer
+
+Pre-registered 2026-12-14, after U0–U2 and the decomposition above were read. Nothing below had been run:
+- no fine-tuning beyond a 20-step smoke test on FLEURS train text;
+- no IN22 sentence punctuated or translated;
+- no punctuation applied to the dev ASR output.
+
+**Why.** The human . , ? are worth about +2.0 chrF++ in both directions, and Cadence-Fast gets a third (en) to a
+half (hi) of that. The gap is in commas and sentence breaks, which training on text like FLEURS should improve.
+In the smoke test, 20 steps on FLEURS train text moved held-out F1 from 0.73 to 0.79. That is train-only, but
+the model clearly learns from this kind of text.
+
+**What changes in version 1.**
+- U3, U4, U5, U7 and U8 are **withdrawn unread**: the base model's edge build is not made. Their text stays in
+  the config.
+- U0, U1, U2 and U6 stand unchanged. U6 (the full stop in the pipeline) is still read and still decides if
+  nothing else ships.
+
+**Data.** IN22 and BPCC are gated on the Hugging Face Hub. Their text stays on D: and is not committed.
+
+| Role | Data |
+|---|---|
+| Training | Telugu side of BPCC-Human: wiki, daily, ILCI, bpcc-seed-latest (not MASSIVE, whose utterances carry no punctuation). Plus FLEURS te train. |
+| Kept out of training | Every sentence whose plain form matches one in FLEURS te dev or test, IN22-Gen or IN22-Conv |
+| Checkpoint selection | 2% of the training text (500–2,000 sentences), held out |
+| Fresh evaluation (V1–V3) | IN22-Gen (1,024) + IN22-Conv (1,503): Telugu source, English and Hindi references. Never used by this project before. |
+| Pipeline (V4–V6) | FLEURS dev edge ASR, edge MT as shipped, as in version 1 |
+
+**Recipe** (fixed in `tools/punct_train.py`, `RECIPE`):
+- Input and labels: the plain words; each word's first . , ? goes on its last token, and every other token is
+  O.
+- Data handling: sentences with no mark are dropped. 30% of examples join the next 1–2 sentences, so breaks
+  inside a segment are seen.
+- Training: bidirectional attention; embeddings frozen; AdamW at 2e-5 with 5% warm-up and linear decay; 2
+  epochs; batch 32; bf16 autocast.
+- Selection: the checkpoint with the best held-out micro-F1, evaluated every 500 steps, is kept.
+
+| Rule | Question | Accepted if |
+|---|---|---|
+| V0 | Which checkpoint? | best held-out micro-F1 (recorded, not a rule); IN22 punctuation F1 of the base and fine-tuned models reported |
+| V1 | Does it recover the cost on fresh text? | IN22 te→en: cadence-ft − none ≥ **half of oracle − none**, lower bound > 0 |
+| V2 | Did fine-tuning help? | IN22 te→en: cadence-ft − cadence lower bound > 0 |
+| V3 | Does it beat a full stop? | IN22 te→en: cadence-ft − stop ≥ **+0.5**, lower bound > 0 |
+| V4 | Does it pay in the pipeline? | U3's thresholds, with cadence-ft-edge |
+| V5 | Does it beat a full stop in the pipeline? | U4's thresholds, with cadence-ft-edge |
+| V6 | Is the edge build faithful? | U5's thresholds and fallbacks, against cadence-ft |
+| V7 | Does it fit? | U7's ceiling (1,536 MB), with cadence-ft-edge |
+| V8 | Is the Kotlin port exact? | U8's test |
+
+V1 is relative because IN22's punctuation cost is unknown until it is read. On dev, the base model recovered
+30% (en) and 55% (hi) of the oracle's gain.
+
+**Order.**
+1. The checkpoint is frozen (hash committed) before V1–V3 are computed.
+2. **If V1 is rejected,** the edge build and V4–V8 are skipped, and U6 decides alone.
+3. Otherwise the edge build is made on FLEURS train text and frozen before V4–V6 are computed.
+
+**What ships:**
+- **cadence-ft-edge, on by default,** if V1, V4, V5, V6 and V7 are accepted (V8 before the app uses it).
+- **cadence-ft-edge as an optional stage, off by default,** if V1, V4 and V5 are accepted but V7 fails.
+- **Otherwise the full stop** if U6 is accepted, or nothing.
+
+**Known limits.**
+- **Dev has been read.** The pipeline rules (V4–V6) use FLEURS dev, whose text-level results (U1, U2, the
+  decomposition) led to this version. Only the ASR side of dev is unread. V1 on IN22 is the fresh check and gates
+  shipping for that reason.
+- **IN22 is text, not speech.** V1–V3 measure punctuation on perfect transcripts. Only V4–V6 include ASR errors.
+- **Training-text overlap.** IndicTrans2 was trained on BPCC, so the MT has seen the restorer's training
+  sentences. This does not touch the evaluation, which uses IN22. Cadence's web training data could hold IN22
+  text; this cannot be ruled out.

@@ -24,8 +24,31 @@
 # translated by the edge MT exactly as shipped (int8; en greedy, hi beam 5).
 #
 # Value syntax: ${<file>.json:<dotted.key>} references, combined with + - * / and numbers.
-version: 1
+#
+# Version 2, 2026-12-14. Written after U0, U1, U2 and the exploratory decomposition in docs/PUNCTUATION.md were
+# read, and BEFORE: any fine-tuning run beyond a 20-step smoke test on FLEURS train text, any IN22 sentence was
+# punctuated or translated, and any punctuation was applied to the ASR side of dev. Reason: U1 and U2 rejected the
+# base model on dev text, while the human marks alone are worth about +2.0 chrF++ (oracle, exploratory); the owner
+# chose to build a better restorer (fine-tune Cadence-Fast) instead of finishing the base model's edge build.
+# Changes: U3, U4, U5, U7 and U8 are withdrawn unread (their text is kept below); U0, U1, U2 and U6 stand
+# unchanged. New: V0-V8 for the fine-tuned model, with V1-V3 on a fresh set, IN22, because dev text has been read.
+#
+# Version 2 data: training = the Telugu side of BPCC-Human (wiki, daily, ilci, bpcc-seed-latest; not MASSIVE,
+# whose utterances carry no punctuation) plus FLEURS te train, minus every sentence whose plain form equals one in
+# FLEURS te dev or test, IN22-Gen or IN22-Conv. Held out: 2% of it (500-2,000 sentences) for checkpoint selection
+# only. Evaluation: IN22-Gen (1,024) + IN22-Conv (1,503) pooled, Telugu source, English and Hindi references,
+# cluster = sentence, translated by the reference MT (beam 5); the pipeline rules stay on FLEURS dev (edge ASR,
+# edge MT as shipped). IN22 and BPCC text stays on D: and is not committed (gated datasets). The recipe is fixed in
+# tools/punct_train.py (RECIPE) as of this commit.
+#
+# Systems added in version 2:
+#   cadence-ft       Cadence-Fast fine-tuned by tools/punct_train.py, the checkpoint with the best held-out F1,
+#                    decoded exactly as cadence (PyTorch fp32, bidirectional)
+#   cadence-ft-edge  the edge build of cadence-ft (same procedure as U5's note)
+#   oracle           the plain words with the human . , ? put back (report only: the ceiling for three marks)
+version: 2
 registered: "2026-12-14"
+amended: "2026-12-14"
 
 models:
   punctuation: {id: ai4bharat/Cadence-Fast, base: google/gemma-3-270m, params: 268M, licence: MIT}
@@ -38,9 +61,15 @@ rules:
   - Every rule is read on FLEURS dev. Choices made before dev (U0, the edge build) use FLEURS train text only.
   - A chrF++ delta is always paired (same sentences) and reported with its 95% interval.
   - The edge build is frozen (files and hashes committed) before any of U3-U6 is computed.
-  - "Ship logic: Cadence-Fast is on by default if U3, U4, U5 and U7 are accepted (U8 before the app uses it). If U3
-    and U4 are accepted but U7 fails, it ships as an optional stage, off by default. Otherwise the full-stop rule
-    ships if U6 is accepted, and nothing ships if U6 is rejected."
+  - "Ship logic (version 1, superseded): Cadence-Fast is on by default if U3, U4, U5 and U7 are accepted (U8 before
+    the app uses it). If U3 and U4 are accepted but U7 fails, it ships as an optional stage, off by default.
+    Otherwise the full-stop rule ships if U6 is accepted, and nothing ships if U6 is rejected."
+  - "Version 2 order: the cadence-ft checkpoint is frozen (hash committed) before any of V1-V3 is computed; V1-V3
+    are read; the edge build is made from it on FLEURS train text and frozen (hashes committed) before any of V4-V6
+    is computed. If V1 is rejected, the edge build and V4-V8 are not run, and U6 decides alone."
+  - "Ship logic (version 2): cadence-ft-edge is on by default if V1, V4, V5, V6 and V7 are accepted (V8 before the
+    app uses it). If V1, V4 and V5 are accepted but V7 fails, it ships as an optional stage, off by default.
+    Otherwise the full stop ships if U6 is accepted, and nothing ships if U6 is rejected."
 
 experiments:
   U0:
@@ -75,19 +104,23 @@ experiments:
 
   U3:
     title: "It pays in the shipped pipeline: cadence-edge >= +1.0 chrF++ over none, lower bound > 0, and Hindi not worse by more than 0.5 (dev, edge ASR, edge MT)"
-    criteria:
+    status: withdrawn
+    withdrawn: 2026-12-14, unread, version 2 (the base model's edge build is not made; see V4-V8)
+    criteria_withdrawn:
       - {id: en-gain, value: "${runs/punctuation/dev/paired_asr_cadence-edge_vs_none_en.json:delta}", op: ">=", threshold: 1.0}
       - {id: en-lower-bound, value: "${runs/punctuation/dev/paired_asr_cadence-edge_vs_none_en.json:groups.ALL.ci_low}", op: ">", threshold: 0.0}
       - {id: hi-non-inferior, value: "${runs/punctuation/dev/paired_asr_cadence-edge_vs_none_hi.json:groups.ALL.ci_low}", op: ">=", threshold: -0.5}
-    report:
+    report_withdrawn:
       - {id: hi-gain, value: "${runs/punctuation/dev/paired_asr_cadence-edge_vs_none_hi.json:delta}"}
 
   U4:
     title: "It beats a full stop in the pipeline: cadence-edge >= +0.5 chrF++ over stop, lower bound > 0 (dev, te->en, edge ASR, edge MT)"
-    criteria:
+    status: withdrawn
+    withdrawn: 2026-12-14, unread, version 2 (the base model's edge build is not made; see V4-V8)
+    criteria_withdrawn:
       - {id: gain, value: "${runs/punctuation/dev/paired_asr_cadence-edge_vs_stop_en.json:delta}", op: ">=", threshold: 0.5}
       - {id: lower-bound, value: "${runs/punctuation/dev/paired_asr_cadence-edge_vs_stop_en.json:groups.ALL.ci_low}", op: ">", threshold: 0.0}
-    report:
+    report_withdrawn:
       - {id: hi-gain, value: "${runs/punctuation/dev/paired_asr_cadence-edge_vs_stop_hi.json:delta}"}
 
   U5:
@@ -98,10 +131,12 @@ experiments:
       the trim is exact by construction; the check confirms it on every dev ASR output. On a quantisation FAIL,
       re-test once with the embeddings and the classifier in fp32 (version 2 of this rule, files *_int8b.json);
       if that fails too, the model ships fp16. U3 and U4 are read on the build this rule selects.
-    criteria:
+    status: withdrawn
+    withdrawn: 2026-12-14, unread, version 2 (the base model's edge build is not made; see V4-V8)
+    criteria_withdrawn:
       - {id: trim-identical, value: "${runs/punctuation/parity/trim.json:identical_frac}", op: ">=", threshold: 1.0}
       - {id: quantisation, value: "${runs/punctuation/dev/paired_asr_cadence-edge_vs_cadence_en.json:delta}", op: ">=", threshold: -0.5}
-    report:
+    report_withdrawn:
       - {id: label-agreement, value: "${runs/punctuation/parity/quant.json:identical_frac}"}
 
   U6:
@@ -117,12 +152,103 @@ experiments:
     note: >-
       Changes elsewhere in the pipeline that leave every output identical on dev (session options, load order) may
       be made before U7 is measured. The phone and the Pi repeat it under T9's device rule.
-    criteria:
+    status: withdrawn
+    withdrawn: 2026-12-14, unread, version 2 (the base model's edge build is not made; see V4-V8)
+    criteria_withdrawn:
       - {id: desktop, value: "${runs/punctuation/devices/bench_desktop.json:peak_rss_mb}", op: "<=", threshold: 1536}
-    report:
+    report_withdrawn:
       - {id: rtf, value: "${runs/punctuation/devices/bench_desktop.json:rtf.total}"}
 
   U8:
     title: The Kotlin tokenizer and decoding give the Python edge build's output (golden vectors)
-    criteria:
+    status: withdrawn
+    withdrawn: 2026-12-14, unread, version 2 (the base model's edge build is not made; see V4-V8)
+    criteria_withdrawn:
       - {id: identical, value: "${runs/punctuation/parity/kotlin.json:identical_frac}", op: ">=", threshold: 1.0}
+
+  # ---------------------------------------------------------------- version 2 (2026-12-14): the fine-tuned model
+  V0:
+    title: Checkpoint selection on the held-out 2% of the training text (a recorded choice, not a rule)
+    note: >-
+      tools/punct_train.py keeps the checkpoint with the highest token-level micro-F1 over . , ? on the held-out
+      sentences (a mark inside a word counts as a false positive); step 0 is the base model. Also reported: the
+      word-level punctuation F1 on IN22 (U0's measure) of cadence and cadence-ft.
+    report:
+      - {id: base-heldout-f1, value: "${runs/punctuation/train/train_log.json:evals.0.f1}"}
+      - {id: best-heldout-f1, value: "${runs/punctuation/train/train_log.json:best.f1}"}
+      - {id: best-step, value: "${runs/punctuation/train/train_log.json:best.step}"}
+      - {id: in22-f1-cadence, value: "${runs/punctuation/in22/punct_f1.json:cadence.f1}"}
+      - {id: in22-f1-cadence-ft, value: "${runs/punctuation/in22/punct_f1.json:cadence-ft.f1}"}
+
+  V1:
+    title: "On fresh text the fine-tuned model recovers at least half of what the human marks recover: cadence-ft - none >= 0.5 x (oracle - none), lower bound > 0 (IN22, te->en, reference MT)"
+    note: >-
+      Relative, because IN22's punctuation cost is not known before it is read. On dev the base model recovered
+      0.60 of the oracle's 1.98 into English (30%) and 1.17 of 2.13 into Hindi (55%).
+    criteria:
+      - {id: half-of-oracle, value: "${runs/punctuation/in22/paired_cadence-ft_vs_none_en.json:delta} - 0.5 * ${runs/punctuation/in22/paired_oracle_vs_none_en.json:delta}", op: ">=", threshold: 0.0}
+      - {id: lower-bound, value: "${runs/punctuation/in22/paired_cadence-ft_vs_none_en.json:groups.ALL.ci_low}", op: ">", threshold: 0.0}
+    report:
+      - {id: gain, value: "${runs/punctuation/in22/paired_cadence-ft_vs_none_en.json:delta}"}
+      - {id: oracle-gain, value: "${runs/punctuation/in22/paired_oracle_vs_none_en.json:delta}"}
+      - {id: gold-punct-gain, value: "${runs/punctuation/in22/paired_gold-punct_vs_none_en.json:delta}"}
+      - {id: hi-gain, value: "${runs/punctuation/in22/paired_cadence-ft_vs_none_hi.json:delta}"}
+      - {id: hi-oracle-gain, value: "${runs/punctuation/in22/paired_oracle_vs_none_hi.json:delta}"}
+      - {id: hi-lower-bound, value: "${runs/punctuation/in22/paired_cadence-ft_vs_none_hi.json:groups.ALL.ci_low}"}
+
+  V2:
+    title: "Fine-tuning improved on the base model: cadence-ft - cadence lower bound > 0 (IN22, te->en, reference MT)"
+    criteria:
+      - {id: lower-bound, value: "${runs/punctuation/in22/paired_cadence-ft_vs_cadence_en.json:groups.ALL.ci_low}", op: ">", threshold: 0.0}
+    report:
+      - {id: gain, value: "${runs/punctuation/in22/paired_cadence-ft_vs_cadence_en.json:delta}"}
+      - {id: base-gain-over-none, value: "${runs/punctuation/in22/paired_cadence_vs_none_en.json:delta}"}
+      - {id: hi-gain, value: "${runs/punctuation/in22/paired_cadence-ft_vs_cadence_hi.json:delta}"}
+      - {id: hi-lower-bound, value: "${runs/punctuation/in22/paired_cadence-ft_vs_cadence_hi.json:groups.ALL.ci_low}"}
+
+  V3:
+    title: "The fine-tuned model beats a full stop: cadence-ft >= +0.5 chrF++ over stop, lower bound > 0 (IN22, te->en, reference MT)"
+    criteria:
+      - {id: gain, value: "${runs/punctuation/in22/paired_cadence-ft_vs_stop_en.json:delta}", op: ">=", threshold: 0.5}
+      - {id: lower-bound, value: "${runs/punctuation/in22/paired_cadence-ft_vs_stop_en.json:groups.ALL.ci_low}", op: ">", threshold: 0.0}
+    report:
+      - {id: stop-vs-none, value: "${runs/punctuation/in22/paired_stop_vs_none_en.json:delta}"}
+      - {id: hi-gain, value: "${runs/punctuation/in22/paired_cadence-ft_vs_stop_hi.json:delta}"}
+
+  V4:
+    title: "It pays in the shipped pipeline: cadence-ft-edge >= +1.0 chrF++ over none, lower bound > 0, and Hindi not worse by more than 0.5 (dev, edge ASR, edge MT; U3's thresholds)"
+    criteria:
+      - {id: en-gain, value: "${runs/punctuation/dev/paired_asr_cadence-ft-edge_vs_none_en.json:delta}", op: ">=", threshold: 1.0}
+      - {id: en-lower-bound, value: "${runs/punctuation/dev/paired_asr_cadence-ft-edge_vs_none_en.json:groups.ALL.ci_low}", op: ">", threshold: 0.0}
+      - {id: hi-non-inferior, value: "${runs/punctuation/dev/paired_asr_cadence-ft-edge_vs_none_hi.json:groups.ALL.ci_low}", op: ">=", threshold: -0.5}
+    report:
+      - {id: hi-gain, value: "${runs/punctuation/dev/paired_asr_cadence-ft-edge_vs_none_hi.json:delta}"}
+      - {id: base-gain, value: "${runs/punctuation/dev/paired_asr_cadence_vs_none_en.json:delta}"}
+
+  V5:
+    title: "It beats a full stop in the pipeline: cadence-ft-edge >= +0.5 chrF++ over stop, lower bound > 0 (dev, te->en, edge ASR, edge MT; U4's thresholds)"
+    criteria:
+      - {id: gain, value: "${runs/punctuation/dev/paired_asr_cadence-ft-edge_vs_stop_en.json:delta}", op: ">=", threshold: 0.5}
+      - {id: lower-bound, value: "${runs/punctuation/dev/paired_asr_cadence-ft-edge_vs_stop_en.json:groups.ALL.ci_low}", op: ">", threshold: 0.0}
+    report:
+      - {id: hi-gain, value: "${runs/punctuation/dev/paired_asr_cadence-ft-edge_vs_stop_hi.json:delta}"}
+
+  V6:
+    title: "The edge build punctuates like cadence-ft: the vocabulary trim changes no label, and quantisation costs at most 0.5 chrF++ (dev, te->en, edge ASR, edge MT; U5's thresholds and fallbacks)"
+    criteria:
+      - {id: trim-identical, value: "${runs/punctuation/parity/trim_ft.json:identical_frac}", op: ">=", threshold: 1.0}
+      - {id: quantisation, value: "${runs/punctuation/dev/paired_asr_cadence-ft-edge_vs_cadence-ft_en.json:delta}", op: ">=", threshold: -0.5}
+    report:
+      - {id: label-agreement, value: "${runs/punctuation/parity/quant_ft.json:identical_frac}"}
+
+  V7:
+    title: Fits the same memory ceiling as T9 with cadence-ft-edge loaded (desktop bench, 4 threads, peak RSS <= 1,536 MB; U7's note applies)
+    criteria:
+      - {id: desktop, value: "${runs/punctuation/devices/bench_desktop_ft.json:peak_rss_mb}", op: "<=", threshold: 1536}
+    report:
+      - {id: rtf, value: "${runs/punctuation/devices/bench_desktop_ft.json:rtf.total}"}
+
+  V8:
+    title: The Kotlin tokenizer and decoding give the Python edge build's output (golden vectors)
+    criteria:
+      - {id: identical, value: "${runs/punctuation/parity/kotlin_ft.json:identical_frac}", op: ">=", threshold: 1.0}
