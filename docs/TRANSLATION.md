@@ -299,7 +299,7 @@ bundle's `pipeline.json`, with every file's sha256.
 | T5-en | beam 5 − greedy on edge ASR output: +0.23 (−0.39 … +0.82) | rejected | te→en ships **greedy** |
 | T5-hi | beam 5 − greedy: +0.73 (+0.23 … +1.24) | accepted | te→hi ships **beam 5** |
 | T6 | FLEURS dev WER: RESPIN release 23.43, zero-shot head 22.29; margin +1.14 (+0.21 … +2.08) | accepted | the **zero-shot** CTC head ships |
-| P1 | gold-punct − gold-plain: +2.93 (+2.05 … +3.85) te→en; +2.43 te→hi | triggered | the punctuation follow-up starts |
+| P1 | gold-punct − gold-plain: +2.93 (+2.05 … +3.85) te→en; +2.43 te→hi | triggered | the punctuation follow-up starts: pre-registered 2026-12-14 in [PUNCTUATION.md](PUNCTUATION.md) |
 
 Report-only checks:
 - **Beam search.** The edge beam search reproduces transformers 4.46.3's beam 5 on 311 / 311 and 265 / 265 dev

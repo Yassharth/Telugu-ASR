@@ -551,5 +551,6 @@ setup in WSL is in [ABLATION.md](ABLATION.md#track-m-in-wsl).
 | [ABLATION.md](ABLATION.md) | Design, slices, prior, rule definitions, commands |
 | [EDGE.md](EDGE.md) | Edge pipeline, release files, shipping and comparison rules |
 | [TRANSLATION.md](TRANSLATION.md) | Edge speech translation (te→en, te→hi) built on the edge ASR: rules, FLEURS results, devices, Android app |
+| [PUNCTUATION.md](PUNCTUATION.md) | The punctuation follow-up (trigger P1): Cadence-Fast against a full stop, rules U0–U8 |
 | [RESULTS.md](RESULTS.md) | Zero-shot baseline of the 600M multilingual model: dialect, noise, gender, domain |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | The full speech-to-translation pipeline |

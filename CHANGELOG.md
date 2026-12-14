@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- The punctuation follow-up, pre-registered (2026-12-14) before any punctuation was restored:
+  `configs/punctuation.yaml` and `docs/PUNCTUATION.md`. It compares ai4bharat/Cadence-Fast and a plain full
+  stop, on gold transcripts and in the shipped pipeline (rules U0–U8). Choices are made on FLEURS train text,
+  rules are read on dev, and test is not used.
 - Edge speech translation on FLEURS test, decoded once after the freeze (2026-12-13).
   - **T7 accepted.** The edge pipeline scores 55.6 chrF++ te→en and 41.8 te→hi. The full-size cascade scores
     56.8 and 42.5, so the edge pipeline is −1.19 and −0.71 behind, within the 2.0 margin.

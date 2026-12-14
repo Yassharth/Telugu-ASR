@@ -88,6 +88,7 @@ MT agglutination experiments (E1–E8, criteria pre-registered in `configs/mt_ex
 ## Docs
 - [REPORT.md](docs/REPORT.md) – **full report**: fine-tuning ablation, Hindi replication and edge models
 - [TRANSLATION.md](docs/TRANSLATION.md) – edge speech translation: pre-registered rules, the portable MT build, FLEURS results, devices, the Android app
+- [PUNCTUATION.md](docs/PUNCTUATION.md) – punctuation restoration before translation (Cadence-Fast vs a full stop): pre-registered rules, the edge build plan
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md) – pipeline, contracts, evaluation design, known gaps
 - [DECISIONS.md](docs/DECISIONS.md) – why each component was chosen and what would reverse it
 - [ROADMAP.md](docs/ROADMAP.md) – phases and exit criteria

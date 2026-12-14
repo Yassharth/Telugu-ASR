@@ -1,0 +1,128 @@
+# Pre-registered rules for the punctuation follow-up (docs/PUNCTUATION.md), started by trigger P1 of
+# configs/translation.yaml (gold-punct beat gold-plain by +2.93 chrF++ on FLEURS dev, te->en).
+#
+# Written 2026-12-14, BEFORE any punctuation was restored on any FLEURS split. Do not edit a threshold after a
+# result exists: add a new version with a dated reason instead. Checked by:
+#   telugu-asr prereg --config configs/punctuation.yaml
+#
+# Data: FLEURS te_in dev for every rule. FLEURS train transcripts (no sentence shared with dev or test) for the
+# choices made before dev: the attention mode (U0) and the edge build (vocabulary trim, quantisation). FLEURS test
+# is NOT used; adding one decode of it later needs the owner's approval and a dated amendment written before it
+# runs. Bootstrap, references and chrF++ exactly as configs/translation.yaml: 2,000 draws, 95%, seed 13,
+# cluster = FLORES sentence id, paired; sacrebleu CHRF(word_order=2).
+#
+# Punctuation options, applied to Telugu text before translation:
+#   none          the text as it is (the shipped pipeline translate-te-v1)
+#   stop          append "." unless the text is empty; the references end in "." in 131 of 140 dev sentences
+#   cadence       ai4bharat/Cadence-Fast as its package runs it (punctuation_model.py: argmax per token,
+#                 reconstruction, post_process_cleaned_text, _final_spacing_cleanup), PyTorch fp32, attention mode
+#                 from U0
+#   cadence-edge  the edge build of cadence: ONNX, vocabulary trimmed to Telugu, int8 (U5 may change the
+#                 precision), with the same decoding written portably
+# Inputs: gold-plain (src_plain, the reference transcript as a perfect ASR would write it) translated by the
+# reference MT (PyTorch, beam 5); and the edge ASR output (runs/translation/dev/edge_dev.jsonl, field asr)
+# translated by the edge MT exactly as shipped (int8; en greedy, hi beam 5).
+#
+# Value syntax: ${<file>.json:<dotted.key>} references, combined with + - * / and numbers.
+version: 1
+registered: "2026-12-14"
+
+models:
+  punctuation: {id: ai4bharat/Cadence-Fast, base: google/gemma-3-270m, params: 268M, licence: MIT}
+  package: {name: cadence-punctuation, version: 1.1.0}
+  mt: configs/translation.yaml
+
+bootstrap: {n_resamples: 2000, ci: 0.95, seed: 13, cluster: sentence}
+
+rules:
+  - Every rule is read on FLEURS dev. Choices made before dev (U0, the edge build) use FLEURS train text only.
+  - A chrF++ delta is always paired (same sentences) and reported with its 95% interval.
+  - The edge build is frozen (files and hashes committed) before any of U3-U6 is computed.
+  - "Ship logic: Cadence-Fast is on by default if U3, U4, U5 and U7 are accepted (U8 before the app uses it). If U3
+    and U4 are accepted but U7 fails, it ships as an optional stage, off by default. Otherwise the full-stop rule
+    ships if U6 is accepted, and nothing ships if U6 is rejected."
+
+experiments:
+  U0:
+    title: Attention mode of the reference, chosen on FLEURS train text before any dev run
+    note: >-
+      The model code makes Gemma 3 attention bidirectional by overriding _update_causal_mask, which newer
+      transformers no longer call for Gemma 3, so the mode depends on the library version. Both modes are run on
+      up to 500 FLEURS train sentences (punctuation removed as for gold-plain), and the one with the higher
+      micro-F1 over . , ? (word-level, against the raw transcript) is the reference. A recorded choice, not a rule.
+    report:
+      - {id: bidirectional-f1, value: "${runs/punctuation/calib/attention.json:bidirectional.f1}"}
+      - {id: causal-f1, value: "${runs/punctuation/calib/attention.json:causal.f1}"}
+
+  U1:
+    title: "Restoration recovers part of the punctuation cost: cadence >= +1.0 chrF++ over none, lower bound > 0 (dev, te->en, gold-plain, reference MT)"
+    note: +1.0 is about a third of the +2.93 that full human punctuation buys on the same sentences (P1).
+    criteria:
+      - {id: gain, value: "${runs/punctuation/dev/paired_gold_cadence_vs_none_en.json:delta}", op: ">=", threshold: 1.0}
+      - {id: lower-bound, value: "${runs/punctuation/dev/paired_gold_cadence_vs_none_en.json:groups.ALL.ci_low}", op: ">", threshold: 0.0}
+    report:
+      - {id: hi-gain, value: "${runs/punctuation/dev/paired_gold_cadence_vs_none_hi.json:delta}"}
+      - {id: hi-lower-bound, value: "${runs/punctuation/dev/paired_gold_cadence_vs_none_hi.json:groups.ALL.ci_low}"}
+
+  U2:
+    title: "The model beats a full stop: cadence >= +0.5 chrF++ over stop, lower bound > 0 (dev, te->en, gold-plain, reference MT)"
+    criteria:
+      - {id: gain, value: "${runs/punctuation/dev/paired_gold_cadence_vs_stop_en.json:delta}", op: ">=", threshold: 0.5}
+      - {id: lower-bound, value: "${runs/punctuation/dev/paired_gold_cadence_vs_stop_en.json:groups.ALL.ci_low}", op: ">", threshold: 0.0}
+    report:
+      - {id: stop-vs-none-en, value: "${runs/punctuation/dev/paired_gold_stop_vs_none_en.json:delta}"}
+      - {id: hi-gain, value: "${runs/punctuation/dev/paired_gold_cadence_vs_stop_hi.json:delta}"}
+
+  U3:
+    title: "It pays in the shipped pipeline: cadence-edge >= +1.0 chrF++ over none, lower bound > 0, and Hindi not worse by more than 0.5 (dev, edge ASR, edge MT)"
+    criteria:
+      - {id: en-gain, value: "${runs/punctuation/dev/paired_asr_cadence-edge_vs_none_en.json:delta}", op: ">=", threshold: 1.0}
+      - {id: en-lower-bound, value: "${runs/punctuation/dev/paired_asr_cadence-edge_vs_none_en.json:groups.ALL.ci_low}", op: ">", threshold: 0.0}
+      - {id: hi-non-inferior, value: "${runs/punctuation/dev/paired_asr_cadence-edge_vs_none_hi.json:groups.ALL.ci_low}", op: ">=", threshold: -0.5}
+    report:
+      - {id: hi-gain, value: "${runs/punctuation/dev/paired_asr_cadence-edge_vs_none_hi.json:delta}"}
+
+  U4:
+    title: "It beats a full stop in the pipeline: cadence-edge >= +0.5 chrF++ over stop, lower bound > 0 (dev, te->en, edge ASR, edge MT)"
+    criteria:
+      - {id: gain, value: "${runs/punctuation/dev/paired_asr_cadence-edge_vs_stop_en.json:delta}", op: ">=", threshold: 0.5}
+      - {id: lower-bound, value: "${runs/punctuation/dev/paired_asr_cadence-edge_vs_stop_en.json:groups.ALL.ci_low}", op: ">", threshold: 0.0}
+    report:
+      - {id: hi-gain, value: "${runs/punctuation/dev/paired_asr_cadence-edge_vs_stop_hi.json:delta}"}
+
+  U5:
+    title: "The edge build punctuates like the reference: the vocabulary trim changes no label, and quantisation costs at most 0.5 chrF++ (dev, te->en, edge ASR, edge MT)"
+    note: >-
+      Trim: tokens made only of Telugu-block characters, the space marker, the 256 byte tokens and the special
+      tokens are kept. Byte-pair tokens are substrings of their input, so for the edge ASR's output (Telugu only)
+      the trim is exact by construction; the check confirms it on every dev ASR output. On a quantisation FAIL,
+      re-test once with the embeddings and the classifier in fp32 (version 2 of this rule, files *_int8b.json);
+      if that fails too, the model ships fp16. U3 and U4 are read on the build this rule selects.
+    criteria:
+      - {id: trim-identical, value: "${runs/punctuation/parity/trim.json:identical_frac}", op: ">=", threshold: 1.0}
+      - {id: quantisation, value: "${runs/punctuation/dev/paired_asr_cadence-edge_vs_cadence_en.json:delta}", op: ">=", threshold: -0.5}
+    report:
+      - {id: label-agreement, value: "${runs/punctuation/parity/quant.json:identical_frac}"}
+
+  U6:
+    title: "The full stop ships if it beats none with the lower bound above 0 (dev, te->en, edge ASR, edge MT)"
+    criteria:
+      - {id: lower-bound, value: "${runs/punctuation/dev/paired_asr_stop_vs_none_en.json:groups.ALL.ci_low}", op: ">", threshold: 0.0}
+    report:
+      - {id: gain, value: "${runs/punctuation/dev/paired_asr_stop_vs_none_en.json:delta}"}
+      - {id: hi-gain, value: "${runs/punctuation/dev/paired_asr_stop_vs_none_hi.json:delta}"}
+
+  U7:
+    title: Fits the same memory ceiling as T9 with punctuation loaded (desktop bench, 4 threads, peak RSS <= 1,536 MB)
+    note: >-
+      Changes elsewhere in the pipeline that leave every output identical on dev (session options, load order) may
+      be made before U7 is measured. The phone and the Pi repeat it under T9's device rule.
+    criteria:
+      - {id: desktop, value: "${runs/punctuation/devices/bench_desktop.json:peak_rss_mb}", op: "<=", threshold: 1536}
+    report:
+      - {id: rtf, value: "${runs/punctuation/devices/bench_desktop.json:rtf.total}"}
+
+  U8:
+    title: The Kotlin tokenizer and decoding give the Python edge build's output (golden vectors)
+    criteria:
+      - {id: identical, value: "${runs/punctuation/parity/kotlin.json:identical_frac}", op: ">=", threshold: 1.0}
